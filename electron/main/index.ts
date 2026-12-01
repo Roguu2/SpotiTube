@@ -1,5 +1,6 @@
 import { app, BrowserWindow, ipcMain, session } from 'electron'
 import { electronApp, optimizer } from '@electron-toolkit/utils'
+import { Agent, setGlobalDispatcher } from 'undici'
 import { IpcChannels, type PresenceInfo, type TrackNotice } from '@core/ipc'
 import { createMainWindow } from './window'
 import { registerWindowIpc } from './ipc/window'
@@ -40,6 +41,15 @@ import { HybridProvider } from './providers/hybrid/HybridProvider'
 import { DemoProvider } from './providers/demo/DemoProvider'
 
 const APP_ID = 'com.spotitube.app'
+
+/**
+ * YouTube now answers with more than 16 KB of response headers, Node's default
+ * limit, so every request to it failed with UND_ERR_HEADERS_OVERFLOW: nothing
+ * could be matched and every song fell back to the synthesized preview.
+ * `fetch` (YouTube, Spotify, lyrics…) goes through this dispatcher.
+ */
+const MAX_RESPONSE_HEADER_BYTES = 256 * 1024
+setGlobalDispatcher(new Agent({ maxHeaderSize: MAX_RESPONSE_HEADER_BYTES }))
 
 // Before the app is ready: the page loads your companion picture from this scheme.
 registerMediaScheme()
