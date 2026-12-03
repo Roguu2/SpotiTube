@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react'
-import { Compass, History, Library, Plus, RadioTower, Search, Settings, Volume2 } from 'lucide-react'
+import { useEffect, useState, type FormEvent } from 'react'
+import { Compass, History, Library, Plus, RadioTower, Search, Settings, Sparkles, Volume2 } from 'lucide-react'
 import type { UnifiedPlaylist } from '@core/types'
 import { Artwork } from '@/components/ui/Artwork'
 import { UpdateBanner } from './UpdateBanner'
@@ -8,6 +8,7 @@ import { SourceBadge } from '@/components/ui/SourceBadge'
 import { useLibraryStore, type LibraryFilter } from '@/store/useLibraryStore'
 import { usePlayerStore } from '@/store/usePlayerStore'
 import { useSettingsStore } from '@/store/useSettingsStore'
+import { seasonYear, useRecapStore } from '@/store/useRecapStore'
 import { cx, formatTrackCount } from '@/lib/format'
 
 const FILTERS: { id: Exclude<LibraryFilter, 'split'>; label: string }[] = [
@@ -60,6 +61,7 @@ export function Sidebar() {
         <NavButton icon={<History size={18} />} active={view.kind === 'history'} onClick={() => navigate({ kind: 'history' })}>
           Recently played
         </NavButton>
+        <RecapButton />
       </nav>
 
       <div className="flex items-center justify-between px-5 pt-2 pb-2">
@@ -150,6 +152,30 @@ export function Sidebar() {
           ))}
       </footer>
     </aside>
+  )
+}
+
+/** In December (and January, for the year before) the year's Recap gets its own entry. */
+function RecapButton() {
+  const years = useRecapStore((s) => s.years)
+  const loadYears = useRecapStore((s) => s.loadYears)
+  const openRecap = useRecapStore((s) => s.openRecap)
+  const year = seasonYear()
+
+  useEffect(() => {
+    if (year !== null) void loadYears()
+  }, [year, loadYears])
+
+  if (year === null || !years.includes(year)) return null
+  return (
+    <button
+      type="button"
+      onClick={() => void openRecap(year)}
+      className="group mt-2 flex w-full items-center gap-3 rounded-lg bg-gradient-to-r from-fuchsia-600/80 via-purple-600/80 to-indigo-600/80 px-3 py-2 text-[14px] font-bold text-white shadow-lg shadow-purple-900/30 transition hover:brightness-115 active:scale-[0.98]"
+    >
+      <Sparkles size={18} className="transition-transform duration-200 group-hover:rotate-12" />
+      Your {year} Recap
+    </button>
   )
 }
 

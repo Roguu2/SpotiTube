@@ -20,6 +20,7 @@ import { CozyView } from './components/cozy/CozyView'
 import { QueuePanel } from './components/queue/QueuePanel'
 import { SettingsModal } from './components/settings/SettingsModal'
 import { NowPlayingView } from './components/nowplaying/NowPlayingView'
+import { RecapView } from './components/recap/RecapView'
 import { Toasts } from './components/ui/Toasts'
 import { useAppBootstrap } from './hooks/useAppBootstrap'
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts'
@@ -28,6 +29,7 @@ import { usePresenceBridge } from './hooks/usePresenceBridge'
 import { useTrackNotifications } from './hooks/useTrackNotifications'
 import { useLibraryStore } from './store/useLibraryStore'
 import { useSettingsStore } from './store/useSettingsStore'
+import { useRecapStore } from './store/useRecapStore'
 
 export function App() {
   useAppBootstrap()
@@ -75,6 +77,7 @@ export function App() {
 function FullLayout({ platform, mainRef }: { platform: DesktopPlatform; mainRef: RefObject<HTMLElement | null> }) {
   const queueOpen = useSettingsStore((s) => s.queueOpen)
   const nowPlayingOpen = useSettingsStore((s) => s.nowPlayingOpen)
+  const recapOpen = useRecapStore((s) => s.open)
   const view = useLibraryStore((s) => s.view)
 
   return (
@@ -99,6 +102,7 @@ function FullLayout({ platform, mainRef }: { platform: DesktopPlatform; mainRef:
         </main>
         <AnimatePresence initial={false}>{queueOpen && <QueuePanel key="queue" />}</AnimatePresence>
         <AnimatePresence>{nowPlayingOpen && <NowPlayingView key="now-playing" />}</AnimatePresence>
+        <AnimatePresence>{recapOpen && <RecapView key="recap" />}</AnimatePresence>
       </div>
       <PlayerBar />
     </>

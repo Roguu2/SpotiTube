@@ -100,7 +100,12 @@ export const IpcChannels = {
   radioGetSaved: 'radio:get-saved',
   radioSetFavorite: 'radio:set-favorite',
   radioAddRecent: 'radio:add-recent',
-  radioNowPlaying: 'radio:now-playing'
+  radioNowPlaying: 'radio:now-playing',
+
+  statsRecord: 'stats:record',
+  statsGetRecap: 'stats:get-recap',
+  statsGetYears: 'stats:get-years',
+  statsSaveImage: 'stats:save-image'
 } as const
 
 export type IpcChannel = (typeof IpcChannels)[keyof typeof IpcChannels]
@@ -426,6 +431,65 @@ export interface RadioNowPlaying {
   title: string
 }
 
+/** Listening since the last report, for one track or station. */
+export interface ListeningEntry {
+  track: UnifiedTrack
+  seconds: number
+  /** Plays that counted (heard for 30 s, or half of a shorter song). */
+  plays: number
+}
+
+export interface RecapTrack {
+  track: UnifiedTrack
+  plays: number
+  minutes: number
+}
+
+export interface RecapArtist {
+  name: string
+  plays: number
+  minutes: number
+  /** Cover of their most played song, standing in for a photo. */
+  artworkUrl?: string
+}
+
+/** A year of listening, for the end-of-year Recap. */
+export interface Recap {
+  year: number
+  /** Songs and radio together. */
+  minutes: number
+  songMinutes: number
+  radioMinutes: number
+  plays: number
+  uniqueTracks: number
+  uniqueArtists: number
+  topTracks: RecapTrack[]
+  topArtists: RecapArtist[]
+  topStations: { track: UnifiedTrack; minutes: number }[]
+  /** Local date ("2026-07-14") of the day with the most listening. */
+  biggestDay: { date: string; minutes: number } | null
+  /** Most days in a row with some listening. */
+  longestStreak: number
+  /** Hour of the day (0–23) with the most listening. */
+  peakHour: number | null
+  /** Minutes per month, January first. */
+  months: number[]
+  /** Minutes per day of the year, 1 January first. */
+  days: number[]
+  /** Minutes per hour of the day, midnight first. */
+  hours: number[]
+  /** The year's first song. */
+  firstTrack: { track: UnifiedTrack; at: number } | null
+}
+
+/** Part of the window, in CSS pixels, to save as a picture. */
+export interface CaptureRect {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
 export interface ElectronAPI {
   app: {
     getInfo(): Promise<AppInfo>
@@ -564,5 +628,15 @@ export interface ElectronAPI {
     /** Resolves to the new list of recent stations. */
     addRecent(station: RadioStation): Promise<RadioStation[]>
     onNowPlaying(listener: (info: RadioNowPlaying) => void): Unsubscribe
+  }
+  stats: {
+    /** Adds listening time and plays to this year's Recap. */
+    record(entries: ListeningEntry[]): Promise<void>
+    /** `null` when nothing was listened to that year. */
+    getRecap(year: number): Promise<Recap | null>
+    /** Years with a Recap, newest first. */
+    getYears(): Promise<number[]>
+    /** Saves part of the window as a PNG, asking where; resolves to the file, or null when cancelled. */
+    saveImage(rect: CaptureRect, fileName: string): Promise<string | null>
   }
 }

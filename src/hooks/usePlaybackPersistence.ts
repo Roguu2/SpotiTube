@@ -4,12 +4,15 @@ import { useAudioEngineStore } from '@/store/useAudioEngineStore'
 import { useHistoryStore } from '@/store/useHistoryStore'
 import { usePlayerStore } from '@/store/usePlayerStore'
 import { useSettingsStore } from '@/store/useSettingsStore'
+import { addListening, countPlay, reportListening } from '@/lib/listeningStats'
 
 /** A play counts once this much of the track has been heard (or half of a shorter track). */
 const PLAY_THRESHOLD_SECONDS = 30
 /** Queue edits are batched; the playhead is saved at most this often while playing. */
 const QUEUE_SAVE_DEBOUNCE_MS = 1_000
 const POSITION_SAVE_INTERVAL_MS = 5_000
+/** Playhead moves longer than this between updates are seeks, not listening. */
+const MAX_TICK_SECONDS = 3
 
 function snapshot(): PlaybackSession | null {
   const { queue, order, position, manual, context, shuffle, repeat, current, status, resumeAt } = usePlayerStore.getState()
@@ -96,6 +99,8 @@ export function usePlaybackPersistence(): void {
     // One history entry per time a track is heard; repeat-one and replays count again.
     let recordedKey: string | null = null
     let playKey: string | null = null
+    /** Where the playhead was at the last update, to count only time actually heard (not seeks). */
+    let lastTick: { key: string; time: number } | null = null
     const offTransport = useAudioEngineStore.subscribe((state, prev) => {
       const { current, position, status, context } = usePlayerStore.getState()
       const { currentTime, duration, isPlaying } = state.transport
@@ -112,14 +117,29 @@ export function usePlaybackPersistence(): void {
         if (currentTime >= threshold) {
           recordedKey = key
           useHistoryStore.getState().record(current, context)
+          countPlay(current)
         }
       }
 
-      if (prev.transport.isPlaying && !isPlaying) save()
+      if (current && key && status === 'ready' && isPlaying) {
+        const heard = lastTick?.key === key ? currentTime - lastTick.time : 0
+        if (heard > 0 && heard < MAX_TICK_SECONDS) addListening(current, heard)
+        lastTick = { key, time: currentTime }
+      } else {
+        lastTick = null
+      }
+
+      if (prev.transport.isPlaying && !isPlaying) {
+        save()
+        reportListening()
+      }
       else if (isPlaying && Date.now() - lastPositionSave >= POSITION_SAVE_INTERVAL_MS) save()
     })
 
-    const onUnload = (): void => save()
+    const onUnload = (): void => {
+      save()
+      reportListening()
+    }
     window.addEventListener('beforeunload', onUnload)
 
     return () => {

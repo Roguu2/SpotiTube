@@ -140,6 +140,13 @@ It works straight away with sample playlists, and you can connect your own accou
 - **Sleep timer** — the moon button in the player bar stops playback after 15–90 minutes or at the end of the track.
 - **Recently played** — every track you listen to for 30 s or more (or half of a shorter one), grouped by day, with
   **Jump back in** cards for the playlists you played from. Clear it any time in Settings.
+- **Recap** — your year pressed on vinyl. Every groove of a spinning record is a day of your year (one turn per
+  month, brighter the more you listened) and the tonearm travels through it as the liner notes play out, Side A and
+  Side B: minutes listened, your heavy rotation, the rest of the tracklist, your lineup poster, your sound (genres
+  from MusicBrainz), your peak hour, the loudest day (its groove lights up) and your top radio station. The hidden
+  track is a sleeve made from your year, front and back, to save as a picture; play the record or save it as a
+  playlist. In the sidebar in December and January; *Your year so far* in Recently played opens it any time. Counted
+  on this computer only, from the time you actually listen.
 - **Resume where you left off** — the queue, shuffle/repeat and the playing track come back on launch, paused at the
   same spot. Drag the seek bar before pressing play to start somewhere else. Can be turned off in Settings. The window
   size and position and the last open view are restored too.
@@ -457,8 +464,8 @@ Everything is stored locally in the app's user-data directory:
 
 `spotitube.json` holds settings, encrypted secrets, hybrid playlists and pinned stream sources. `history.json` holds
 up to 500 recent plays, `session.json` the saved queue, `window-state.json` the window size and position,
-`ytmusic-sync.json` the state of playlist sync, `radio.json` your favorite and recent stations and `radio-map.json`
-the globe's stations (refreshed weekly). Deleting the folder resets the app.
+`ytmusic-sync.json` the state of playlist sync, `radio.json` your favorite and recent stations, `radio-map.json`
+the globe's stations (refreshed weekly) and `stats/<year>.json` each year's listening for the Recap. Deleting the folder resets the app.
 
 ### Troubleshooting
 

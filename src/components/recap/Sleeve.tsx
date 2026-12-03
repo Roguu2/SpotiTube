@@ -1,0 +1,203 @@
+import { useRef, useState, type ReactNode } from 'react'
+import { motion } from 'framer-motion'
+import { Download, ListPlus, LoaderCircle, Play } from 'lucide-react'
+import type { Recap } from '@core/ipc'
+import { artistLine } from '@core/types'
+import { VinylRecord } from './VinylRecord'
+import { EASE, Rise, number, personality } from './parts'
+import { usePlayerStore } from '@/store/usePlayerStore'
+import { useLibraryStore } from '@/store/useLibraryStore'
+import { toast } from '@/store/useToastStore'
+import { cx } from '@/lib/format'
+
+/** A barcode whose bars are your months: wider for the months you listened more. */
+function Barcode({ months, catalog }: { months: number[]; catalog: string }) {
+  const max = Math.max(1, ...months)
+  const bars = months.flatMap((m, i) => [1 + Math.round((m / max) * 3), 1 + ((i * 7) % 3)])
+  return (
+    <div className="flex flex-col items-start">
+      <div className="flex h-9 items-stretch gap-[1.5px]">
+        {bars.map((w, i) => (
+          <span key={i} className={i % 2 ? 'bg-transparent' : 'bg-zinc-900'} style={{ width: w * 1.5 }} />
+        ))}
+      </div>
+      <span className="mt-1 font-mono text-[8px] tracking-[0.2em] text-zinc-600">{catalog}</span>
+    </div>
+  )
+}
+
+/**
+ * The record's sleeve, made from your year: the front shows your headliner with
+ * the record sliding out, the back is the liner notes with your top songs.
+ * Saved together as one picture.
+ */
+export function Sleeve({ recap, genres, size }: { recap: Recap; genres: string[] | null; size: number }) {
+  const artRef = useRef<HTMLDivElement>(null)
+  const playQueue = usePlayerStore((s) => s.playQueue)
+  const createHybrid = useLibraryStore((s) => s.createHybrid)
+  const [saving, setSaving] = useState(false)
+
+  const headliner = recap.topArtists[0]
+  const vibe = recap.peakHour !== null ? personality(recap.peakHour) : null
+  const tracks = recap.topTracks.map((t) => t.track)
+  const catalog = `ST-${recap.year}-${String(recap.minutes).padStart(5, '0')}`
+  // As many Side B songs as the back cover has room for, so no line is cut off.
+  const sides = [recap.topTracks.slice(0, 5), recap.topTracks.slice(5, size >= 470 ? 10 : size >= 400 ? 7 : 5)]
+
+  const saveImage = async (): Promise<void> => {
+    const rect = artRef.current?.getBoundingClientRect()
+    if (!rect) return
+    setSaving(true)
+    try {
+      const file = await window.electronAPI.stats.saveImage(
+        { x: rect.left, y: rect.top, width: rect.width, height: rect.height },
+        `SpotiTube Recap ${recap.year}`
+      )
+      if (file) toast.success('Saved your sleeve')
+    } catch (error) {
+      toast.error(`Couldn't save the picture: ${error instanceof Error ? error.message : String(error)}`)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-7">
+      <div ref={artRef} className="flex items-center gap-8 p-5">
+        {/* Front cover, with the record peeking out to the right. */}
+        <div className="relative" style={{ width: size * 1.42, height: size }}>
+          <motion.div
+            className="absolute top-[4%] left-0"
+            initial={{ x: 0, rotate: 0 }}
+            animate={{ x: size * 0.46, rotate: 160 }}
+            transition={{ duration: 1.6, delay: 0.5, ease: EASE }}
+          >
+            <VinylRecord size={size * 0.92} days={recap.days} spinning={false} label={<div className="size-full bg-gradient-to-br from-amber-200 to-amber-500" />} />
+          </motion.div>
+          <motion.div
+            initial={{ opacity: 0, y: 30 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.9, ease: EASE }}
+            className="absolute top-0 left-0 overflow-hidden rounded-[6px] shadow-[0_30px_70px_-20px_rgba(0,0,0,0.9)]"
+            style={{ width: size, height: size }}
+          >
+            {headliner?.artworkUrl && <img src={headliner.artworkUrl} alt="" className="absolute inset-0 size-full scale-110 object-cover blur-[2px] saturate-150" />}
+            <div className="absolute inset-0 bg-gradient-to-br from-fuchsia-700/80 via-purple-900/70 to-black/85 mix-blend-multiply" />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/30" />
+            <div className="relative flex h-full flex-col justify-between p-[7%] text-white">
+              <div className="flex items-start justify-between">
+                <span className="text-[10px] font-black tracking-[0.3em] uppercase">SpotiTube Pressings</span>
+                <span className="font-mono text-[9px] text-white/60">{catalog}</span>
+              </div>
+              <div>
+                <p className="font-cozy leading-[0.85] font-bold tracking-tighter italic" style={{ fontSize: size * 0.3 }}>
+                  {recap.year}
+                </p>
+                {vibe && <p className="mt-2 text-[11px] font-bold tracking-[0.25em] text-amber-200 uppercase">{vibe.edition}</p>}
+                {headliner && (
+                  <p className="mt-3 truncate text-[13px] text-white/80">
+                    feat. {recap.topArtists.slice(0, 3).map((a) => a.name).join(', ')}
+                  </p>
+                )}
+              </div>
+            </div>
+          </motion.div>
+        </div>
+
+        {/* Back cover: the liner notes. */}
+        <motion.div
+          initial={{ opacity: 0, rotateY: -70 }}
+          animate={{ opacity: 1, rotateY: 0 }}
+          transition={{ duration: 1.1, delay: 0.3, ease: EASE }}
+          className="relative flex flex-col overflow-hidden rounded-[6px] bg-[#f1ebe0] p-[6%] text-zinc-900 shadow-[0_30px_70px_-20px_rgba(0,0,0,0.9)]"
+          style={{ width: size, height: size, transformPerspective: 1200 }}
+        >
+          <div className="flex items-baseline justify-between border-b border-zinc-900/20 pb-2">
+            <span className="font-cozy text-[22px] font-bold italic">{recap.year}</span>
+            <span className="text-[9px] font-black tracking-[0.25em] uppercase">Your year, in grooves</span>
+          </div>
+          <div className="mt-2.5 min-h-0 flex-1 space-y-2 overflow-hidden">
+            {sides.map((side, s) =>
+              side.length ? (
+                <div key={s}>
+                  <p className="mb-1 text-[9px] font-black tracking-[0.3em] text-zinc-500 uppercase">Side {s ? 'B' : 'A'}</p>
+                  <ol className="space-y-px">
+                    {side.map((t, i) => (
+                      <li key={t.track.id} className="flex items-baseline gap-2 text-[11px] leading-[1.45]">
+                        <span className="w-4 shrink-0 font-mono text-[9px] text-zinc-500">{s ? 'B' : 'A'}{i + 1}</span>
+                        <span className="min-w-0 truncate">
+                          <b>{t.track.title}</b> <span className="text-zinc-600">{artistLine(t.track)}</span>
+                        </span>
+                        <span className="mb-[3px] min-w-3 flex-1 border-b border-dotted border-zinc-900/25" />
+                        <span className="shrink-0 font-mono text-[10px] tabular-nums">{number(t.plays)}×</span>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              ) : null
+            )}
+          </div>
+          <div className="mt-2 flex items-end justify-between gap-4 border-t border-zinc-900/20 pt-2.5">
+            <p className="text-[10px] leading-snug text-zinc-700">
+              Pressed from <b>{number(recap.minutes)}</b> minutes of listening.
+              {genres?.[0] && (
+                <>
+                  {' '}
+                  Mostly <b className="capitalize">{genres[0]}</b>.
+                </>
+              )}
+              <br />
+              {number(recap.uniqueTracks)} songs · {number(recap.uniqueArtists)} artists
+            </p>
+            <Barcode months={recap.months} catalog={catalog} />
+          </div>
+        </motion.div>
+      </div>
+
+      <Rise delay={1.2} className="flex items-center gap-3">
+        <SleeveButton primary onClick={() => void playQueue(tracks, 0, { label: `Your ${recap.year} record` })} disabled={!tracks.length} icon={<Play size={16} fill="currentColor" />}>
+          Play the record
+        </SleeveButton>
+        <SleeveButton
+          disabled={!tracks.length}
+          onClick={() => void createHybrid(`Your ${recap.year} record`, tracks).then((p) => p && toast.success(`Saved “${p.name}”`))}
+          icon={<ListPlus size={16} />}
+        >
+          Save as playlist
+        </SleeveButton>
+        <SleeveButton disabled={saving} onClick={() => void saveImage()} icon={saving ? <LoaderCircle size={16} className="animate-spin" /> : <Download size={16} />}>
+          Save the sleeve
+        </SleeveButton>
+      </Rise>
+    </div>
+  )
+}
+
+function SleeveButton({
+  primary = false,
+  disabled,
+  onClick,
+  icon,
+  children
+}: {
+  primary?: boolean
+  disabled?: boolean
+  onClick: () => void
+  icon: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      className={cx(
+        'flex h-11 items-center gap-2.5 rounded-full px-5 text-[14px] font-bold transition hover:scale-[1.03] active:scale-95 disabled:opacity-40',
+        primary ? 'bg-amber-300 text-black hover:bg-amber-200' : 'bg-white/10 text-white hover:bg-white/16'
+      )}
+    >
+      {icon}
+      {children}
+    </button>
+  )
+}

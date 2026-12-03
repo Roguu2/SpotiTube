@@ -14,6 +14,8 @@ import { registerStorageIpc } from './ipc/storage'
 import { registerYtSyncIpc } from './ipc/ytsync'
 import { registerCozyIpc } from './ipc/cozy'
 import { registerRadioIpc } from './ipc/radio'
+import { registerStatsIpc } from './ipc/stats'
+import { flushStats } from './services/yearStats'
 import { registerMediaScheme, serveMedia } from './services/companionImage'
 import { YtMusicSync } from './services/ytmusicSync'
 import { DiscordPresence } from './services/discord'
@@ -147,6 +149,7 @@ async function bootstrap(): Promise<void> {
   serveMedia()
   registerCozyIpc()
   registerRadioIpc()
+  registerStatsIpc()
   cleanUpRemovedFeatures()
 
   const ytSync = new YtMusicSync({ youtube, matcher, listAccountPlaylists: () => ytmusic.getPlaylists() })
@@ -183,6 +186,7 @@ async function bootstrap(): Promise<void> {
   })
 
   app.on('will-quit', () => {
+    flushStats()
     unregisterMediaKeys()
     presence.destroy()
     ytSync.stop()

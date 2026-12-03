@@ -141,6 +141,12 @@ const electronAPI: ElectronAPI = {
     setFavorite: (station, favorite) => invoke(IpcChannels.radioSetFavorite, station, favorite),
     addRecent: (station) => invoke(IpcChannels.radioAddRecent, station),
     onNowPlaying: (listener) => subscribe<[RadioNowPlaying]>(IpcChannels.radioNowPlaying, listener)
+  },
+  stats: {
+    record: (entries) => invoke(IpcChannels.statsRecord, entries),
+    getRecap: (year) => invoke(IpcChannels.statsGetRecap, year),
+    getYears: () => invoke(IpcChannels.statsGetYears),
+    saveImage: (rect, fileName) => invoke(IpcChannels.statsSaveImage, rect, fileName)
   }
 }
 

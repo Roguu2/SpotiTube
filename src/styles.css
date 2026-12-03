@@ -197,6 +197,23 @@
   }
 }
 
+/* ── Recap story progress ─────────────────────────────────────────────── */
+
+@keyframes st-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes st-recap-progress {
+  from {
+    width: 0%;
+  }
+  to {
+    width: 100%;
+  }
+}
+
 /* ── Now playing backdrop ─────────────────────────────────────────────── */
 
 @keyframes st-drift {
