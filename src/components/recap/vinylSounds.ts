@@ -99,6 +99,50 @@ export function playNeedleDrop(): void {
   dust.start(now + 0.05, 0, 2)
 }
 
+let lastScratch = 0
+
+/**
+ * A DJ scratch while the record is dragged: a burst of filtered noise whose pitch
+ * follows how fast (and which way) the record is pushed. `speed` is degrees per
+ * millisecond, negative backwards.
+ */
+export function playScratch(speed: number): void {
+  const ctx = audio()
+  const volume = level()
+  if (!ctx || volume <= 0) return
+  const nowMs = performance.now()
+  if (nowMs - lastScratch < 55) return
+  lastScratch = nowMs
+  const now = ctx.currentTime + 0.005
+  const amount = Math.min(1, Math.abs(speed) / 1.2)
+  const from = speed >= 0 ? 700 : 2_400
+  const to = (speed >= 0 ? 2_400 : 700) * (0.6 + amount)
+
+  const scratch = ctx.createBufferSource()
+  scratch.buffer = noiseBuffer(ctx)
+  const sweep = ctx.createBiquadFilter()
+  sweep.type = 'bandpass'
+  sweep.Q.value = 6
+  sweep.frequency.setValueAtTime(from, now)
+  sweep.frequency.exponentialRampToValueAtTime(Math.max(200, to), now + 0.09)
+  scratch.connect(sweep)
+  sweep.connect(envelope(ctx, volume * (0.6 + amount * 1.4), 0.004, 0.03, 0.06, now))
+  scratch.start(now, Math.random() * 0.5, 0.12)
+
+  // The "wikka": a pitched voice sliding with the hand.
+  const voice = ctx.createOscillator()
+  voice.type = 'sawtooth'
+  voice.frequency.setValueAtTime(speed >= 0 ? 160 : 420, now)
+  voice.frequency.exponentialRampToValueAtTime((speed >= 0 ? 420 : 160) * (0.7 + amount * 0.6), now + 0.09)
+  const muffle = ctx.createBiquadFilter()
+  muffle.type = 'lowpass'
+  muffle.frequency.value = 1_400
+  voice.connect(muffle)
+  muffle.connect(envelope(ctx, volume * 0.35 * amount, 0.004, 0.03, 0.05, now))
+  voice.start(now)
+  voice.stop(now + 0.14)
+}
+
 /** The needle lifting off: a short scratch. */
 export function playNeedleLift(): void {
   const ctx = audio()

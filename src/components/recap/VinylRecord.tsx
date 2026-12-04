@@ -1,4 +1,5 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { playScratch } from './vinylSounds'
 import { cx } from '@/lib/format'
 
 /** Where the year's spiral starts and ends, as fractions of the record's radius. */
@@ -122,6 +123,10 @@ interface VinylRecordProps {
   label?: ReactNode
   /** Words set in a circle around the label. */
   ring?: string
+  /** Grab and drag the record to scratch it, DJ style. */
+  scratchable?: boolean
+  /** Called on the first scratch, e.g. to hide a hint. */
+  onScratch?: () => void
   className?: string
 }
 
@@ -130,8 +135,47 @@ interface VinylRecordProps {
  * groove, one turn per month, brighter and wider the more you listened. The
  * light on the record stays still while it turns, like a real one.
  */
-export function VinylRecord({ size, days, highlight = null, spinning = true, label, ring, className }: VinylRecordProps) {
+export function VinylRecord({ size, days, highlight = null, spinning = true, label, ring, scratchable = false, onScratch, className }: VinylRecordProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const handRef = useRef<HTMLDivElement>(null)
+  const hand = useRef({ angle: 0, last: null as number | null, at: 0, pointer: null as number | null })
+  const [scratching, setScratching] = useState(false)
+
+  const pointerAngle = (event: ReactPointerEvent<HTMLDivElement>): number => {
+    const rect = event.currentTarget.getBoundingClientRect()
+    return (Math.atan2(event.clientY - rect.top - rect.height / 2, event.clientX - rect.left - rect.width / 2) * 180) / Math.PI
+  }
+
+  const grab = (event: ReactPointerEvent<HTMLDivElement>): void => {
+    if (!scratchable || event.button !== 0) return
+    event.stopPropagation()
+    event.currentTarget.setPointerCapture(event.pointerId)
+    hand.current = { ...hand.current, last: pointerAngle(event), at: performance.now(), pointer: event.pointerId }
+    setScratching(true)
+    onScratch?.()
+  }
+
+  const move = (event: ReactPointerEvent<HTMLDivElement>): void => {
+    const h = hand.current
+    if (h.pointer !== event.pointerId || h.last === null) return
+    const angle = pointerAngle(event)
+    let delta = angle - h.last
+    if (delta > 180) delta -= 360
+    if (delta < -180) delta += 360
+    const now = performance.now()
+    h.angle += delta
+    if (handRef.current) handRef.current.style.transform = `rotate(${h.angle}deg)`
+    if (Math.abs(delta) > 0.6) playScratch(delta / Math.max(8, now - h.at))
+    h.last = angle
+    h.at = now
+  }
+
+  const release = (event: ReactPointerEvent<HTMLDivElement>): void => {
+    if (hand.current.pointer !== event.pointerId) return
+    event.stopPropagation()
+    hand.current = { ...hand.current, last: null, pointer: null }
+    setScratching(false)
+  }
 
   useEffect(() => {
     if (canvasRef.current) paint(canvasRef.current, size, days, highlight)
@@ -139,10 +183,20 @@ export function VinylRecord({ size, days, highlight = null, spinning = true, lab
 
   const ringRadius = size * LABEL * 0.5 + 12
   return (
-    <div className={cx('relative shrink-0 rounded-full', className)} style={{ width: size, height: size }}>
+    <div
+      className={cx('relative shrink-0 rounded-full', scratchable && 'cursor-grab touch-none active:cursor-grabbing', className)}
+      style={{ width: size, height: size }}
+      onPointerDown={grab}
+      onPointerMove={move}
+      onPointerUp={release}
+      onPointerCancel={release}
+      onClick={(event) => scratchable && event.stopPropagation()}
+    >
+      {/* Your hand on the record turns it on top of the motor's spin, which stops while you hold it. */}
+      <div ref={handRef} className="absolute inset-0 rounded-full">
       <div
         className="absolute inset-0 rounded-full shadow-[0_30px_80px_-20px_rgba(0,0,0,0.9)]"
-        style={{ animation: 'st-spin 7s linear infinite', animationPlayState: spinning ? 'running' : 'paused' }}
+        style={{ animation: 'st-spin 7s linear infinite', animationPlayState: spinning && !scratching ? 'running' : 'paused' }}
       >
         <canvas ref={canvasRef} className="absolute inset-0 size-full rounded-full" style={{ width: size, height: size }} />
         <div
@@ -165,6 +219,7 @@ export function VinylRecord({ size, days, highlight = null, spinning = true, lab
             </text>
           </svg>
         )}
+      </div>
       </div>
       {/* Studio light: still while the record turns. */}
       <div

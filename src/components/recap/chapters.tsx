@@ -4,7 +4,7 @@ import { Check } from 'lucide-react'
 import type { Recap } from '@core/ipc'
 import { artistLine, type UnifiedTrack } from '@core/types'
 import { Artwork } from '@/components/ui/Artwork'
-import { EASE, Rise, number } from './parts'
+import { Burst, EASE, Rise, number } from './parts'
 import { cx } from '@/lib/format'
 
 /** One side of an LP: about this many minutes of music. */
@@ -57,17 +57,8 @@ export function BoxSet({ minutes }: { minutes: number }) {
           </p>
         </Rise>
         <Rise delay={0.9}>
-          <p className="mt-6 max-w-[440px] text-[17px] leading-relaxed text-white/70">
-            Your year would fill {number(lps)} record{lps === 1 ? '' : 's'}.{' '}
-            {taller ? (
-              <>
-                Stacked up, that's {height}, taller than {taller}.
-              </>
-            ) : lps >= CRATE ? (
-              <>That's {number(Math.floor(lps / CRATE))} full record crate{lps >= 2 * CRATE ? 's' : ''}.</>
-            ) : (
-              <>A shelf's worth, and counting.</>
-            )}
+          <p className="mt-5 text-[19px] font-semibold text-white/75">
+            {taller ? `${height} tall. Taller than ${taller}.` : lps >= CRATE ? `${number(Math.floor(lps / CRATE))} full crates.` : 'A shelf’s worth.'}
           </p>
         </Rise>
       </div>
@@ -75,82 +66,101 @@ export function BoxSet({ minutes }: { minutes: number }) {
   )
 }
 
-/** Three covers, one of them your most played song. Picking one plays it. */
-export function GuessTheTopSong({
+/** One answer in a pick-one game: a song cover, or an artist (round picture). */
+export interface PickOption {
+  id: string
+  title: string
+  sub?: string
+  artworkUrl?: string
+}
+
+/**
+ * A quick game: three choices, one of them right. Picking one reveals the answer
+ * (with confetti when you got it). `onPick` lets the chapter play something.
+ */
+export function PickOne({
+  question,
   options,
   answerId,
   picked,
+  round = false,
   onPick
 }: {
-  options: UnifiedTrack[]
+  question: string
+  options: PickOption[]
   answerId: string
   picked: string | null
-  onPick: (track: UnifiedTrack) => void
+  round?: boolean
+  onPick: (id: string) => void
 }) {
-  const answer = options.find((t) => t.id === answerId)
+  const answer = options.find((o) => o.id === answerId)
+  const right = picked === answerId
   return (
-    <div className="w-full">
+    <div className="relative w-full">
       <Rise>
-        <h2 className="font-cozy text-[clamp(38px,4.2vw,66px)] leading-none font-semibold tracking-tight italic">
-          Which one did you play the most?
-        </h2>
+        <h2 className="font-cozy text-[clamp(38px,4.4vw,70px)] leading-none font-semibold tracking-tight italic">{question}</h2>
       </Rise>
-      <div className="mt-9 flex gap-6">
-        {options.map((track, i) => {
-          const right = picked !== null && track.id === answerId
-          const wrong = picked === track.id && track.id !== answerId
+      <div className="mt-10 flex gap-7">
+        {options.map((option, i) => {
+          const isAnswer = picked !== null && option.id === answerId
+          const wrong = picked === option.id && option.id !== answerId
           return (
-            <Rise key={track.id} delay={0.3 + i * 0.12}>
-              <button
+            <Rise key={option.id} delay={0.25 + i * 0.12}>
+              <motion.button
                 type="button"
                 disabled={picked !== null}
                 onClick={(event) => {
                   event.stopPropagation()
-                  onPick(track)
+                  onPick(option.id)
                 }}
-                className={cx(
-                  'group w-[clamp(130px,12vw,190px)] text-left transition',
-                  picked !== null && !right && 'opacity-45',
-                  picked === null && 'hover:-translate-y-1'
-                )}
+                whileHover={picked === null ? { y: -8, rotate: i === 1 ? 0 : i === 0 ? -3 : 3 } : undefined}
+                whileTap={picked === null ? { scale: 0.94 } : undefined}
+                animate={isAnswer ? { scale: 1.08, y: -6 } : wrong ? { x: [0, -10, 10, -6, 6, 0], opacity: 0.4 } : picked !== null ? { opacity: 0.35 } : {}}
+                transition={{ duration: 0.5 }}
+                className="group w-[clamp(130px,13vw,200px)] text-left"
               >
                 <div
                   className={cx(
-                    'relative overflow-hidden rounded-lg shadow-[0_20px_50px_-20px_rgba(0,0,0,0.9)] ring-2 transition',
-                    right ? 'ring-amber-300' : wrong ? 'ring-rose-400' : 'ring-transparent group-hover:ring-white/40'
+                    'relative overflow-hidden shadow-[0_20px_50px_-20px_rgba(0,0,0,0.9)] ring-4 transition',
+                    round ? 'rounded-full' : 'rounded-xl',
+                    isAnswer ? 'ring-amber-300' : wrong ? 'ring-rose-400' : 'ring-transparent group-hover:ring-white/40'
                   )}
                 >
-                  <Artwork src={track.artworkUrl} alt="" className="aspect-square w-full rounded-none! object-cover" />
-                  {right && (
+                  <Artwork src={option.artworkUrl} alt="" className="aspect-square w-full rounded-none! object-cover" />
+                  {isAnswer && (
                     <motion.span
-                      initial={{ scale: 0 }}
-                      animate={{ scale: 1 }}
-                      className="absolute top-2 right-2 grid size-8 place-items-center rounded-full bg-amber-300 text-black"
+                      initial={{ scale: 0, rotate: -90 }}
+                      animate={{ scale: 1, rotate: 0 }}
+                      className="absolute inset-0 m-auto grid size-12 place-items-center rounded-full bg-amber-300 text-black shadow-lg"
                     >
-                      <Check size={18} strokeWidth={3} />
+                      <Check size={26} strokeWidth={3} />
                     </motion.span>
                   )}
                 </div>
-                <p className="mt-3 line-clamp-2 text-[15px] font-semibold">{track.title}</p>
-                <p className="truncate text-[13px] text-white/55">{artistLine(track)}</p>
-              </button>
+                <p className={cx('mt-3 line-clamp-2 text-[16px] font-bold', round && 'text-center')}>{option.title}</p>
+                {option.sub && <p className="truncate text-[13px] text-white/55">{option.sub}</p>}
+              </motion.button>
             </Rise>
           )
         })}
       </div>
-      <div className="mt-7 h-7">
-        <AnimatePresence>
-          {picked !== null && answer && (
-            <motion.p initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="text-[17px] text-white/80">
-              {picked === answerId ? 'You know yourself. ' : 'Not quite. '}
-              It was <b className="text-white">{answer.title}</b>.
-            </motion.p>
-          )}
-        </AnimatePresence>
-        {picked === null && <p className="text-[14px] text-white/45">Pick a cover to hear it.</p>}
+      <div className="mt-8 h-8">
+        {picked !== null && answer ? (
+          <motion.p initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} className="font-cozy text-[26px] font-semibold italic">
+            {right ? 'Nailed it.' : `Nope, it's ${answer.title}.`}
+          </motion.p>
+        ) : (
+          <p className="text-[14px] text-white/45">Pick one.</p>
+        )}
       </div>
+      {right && <Burst />}
     </div>
   )
+}
+
+/** The pick-one game for your most played song: the cover you pick plays. */
+export function songOptions(tracks: UnifiedTrack[]): PickOption[] {
+  return tracks.map((t) => ({ id: t.id, title: t.title, sub: artistLine(t), artworkUrl: t.artworkUrl }))
 }
 
 /** Flipping through a crate: your top artists from fifth up to second, one sleeve at a time. */
@@ -204,7 +214,7 @@ export function CrateDigging({ artists }: { artists: Recap['topArtists'] }) {
       <div className="min-w-0">
         <Rise>
           <h2 className="font-cozy text-[clamp(38px,4.2vw,66px)] leading-none font-semibold tracking-tight italic">
-            The ones you kept reaching for
+            Your crate
           </h2>
         </Rise>
         <ol className="mt-7 space-y-1.5">

@@ -15,8 +15,10 @@ export function clipStart(track: UnifiedTrack): number | undefined {
 }
 
 interface Options {
-  /** What this chapter plays: a song or a station; null for silence; undefined keeps what plays. */
+  /** What plays: a song or a station; null for silence; undefined keeps what plays. */
   sound: UnifiedTrack | null | undefined
+  /** Songs that follow it, so the music keeps going on its own instead of changing with every chapter. */
+  then?: UnifiedTrack[]
   /** The needle is up: the music pauses. */
   lifted: boolean
   enabled: boolean
@@ -29,7 +31,7 @@ interface Options {
  * back when the Recap closes (playing again if it was playing), and the clips
  * don't count as listening.
  */
-export function useRecapSoundtrack({ sound, lifted, enabled, label }: Options): void {
+export function useRecapSoundtrack({ sound, then = [], lifted, enabled, label }: Options): void {
   const before = useRef<{ session: PlaybackSession | null; playing: boolean } | null>(null)
   const playingId = useRef<string | null>(null)
 
@@ -91,8 +93,8 @@ export function useRecapSoundtrack({ sound, lifted, enabled, label }: Options): 
     takeOver()
     playingId.current = sound.id
     playNeedleDrop()
-    void player.playQueue([sound], 0, { label }, { startAt: clipStart(sound) })
-    // `label` only names the queue; a new label alone shouldn't restart the song.
+    void player.playQueue([sound, ...then.filter((t) => t.id !== sound.id)], 0, { label }, { startAt: clipStart(sound) })
+    // `label` only names the queue and `then` only what follows; neither should restart the song.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sound, enabled, lifted])
 }

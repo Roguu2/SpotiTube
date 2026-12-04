@@ -2,13 +2,13 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Disc3, LoaderCircle, Pause, Play, Radio, Volume2, VolumeX, X } from 'lucide-react'
 import type { Recap } from '@core/ipc'
-import { artistLine, type UnifiedTrack } from '@core/types'
+import { artistLine } from '@core/types'
 import { Artwork } from '@/components/ui/Artwork'
 import { Tonearm, VinylRecord, grooveRadius } from './VinylRecord'
 import { Sleeve } from './Sleeve'
-import { BoxSet, CrateDigging, GuessTheTopSong, YearInSingles } from './chapters'
+import { BoxSet, CrateDigging, PickOne, YearInSingles, songOptions, type PickOption } from './chapters'
 import { useRecapSoundtrack } from './useRecapSoundtrack'
-import { EASE, Rise, number, personality } from './parts'
+import { Burst, EASE, Rise, number, personality } from './parts'
 import { useRecapStore } from '@/store/useRecapStore'
 import { usePlayerStore } from '@/store/usePlayerStore'
 import { useAudioEngineStore } from '@/store/useAudioEngineStore'
@@ -32,13 +32,16 @@ interface Chapter {
   content: ReactNode
   /** The last chapter waits for you. */
   final?: boolean
-  /** What plays: a song or a station; null for silence; left out keeps the last. */
-  sound?: UnifiedTrack | null
   /** `stage`: the content takes the whole stage, the record steps aside. */
   layout?: 'record' | 'stage'
-  /** Waits for you (the quiz) before moving on. */
-  interactive?: boolean
-  quiz?: { options: UnifiedTrack[]; answerId: string }
+  /** A pick-one game; the chapter waits for your answer. `playsPick`: the song you pick plays. */
+  quiz?: { question: string; options: PickOption[]; answerId: string; round?: boolean; playsPick?: boolean }
+  /** The soundtrack switches to your #1 song here (the big reveal), and stays on it. */
+  dropsTopSong?: boolean
+  /** Confetti when the chapter opens. */
+  burst?: boolean
+  /** Shows "grab the record" until you've scratched it. */
+  scratchHint?: boolean
 }
 
 function hourLabel(hour: number): string {
@@ -225,7 +228,7 @@ function NowSpinning({ onSize }: { onSize: (size: { width: number; height: numbe
   )
 }
 
-/** A stable order for the quiz's covers, so they don't reshuffle when the chapters are rebuilt. */
+/** A stable order for a game's options, so they don't reshuffle when the chapters are rebuilt. */
 function stableShuffle<T extends { id: string }>(items: T[], seed: number): T[] {
   const hash = (text: string): number => [...text].reduce((h, c) => (h * 31 + c.charCodeAt(0) + seed) % 1_000_003, 7)
   return [...items].sort((a, b) => hash(a.id) - hash(b.id))
@@ -233,6 +236,28 @@ function stableShuffle<T extends { id: string }>(items: T[], seed: number): T[] 
 
 function percentChange(now: number, before: number): number {
   return Math.round(((now - before) / before) * 100)
+}
+
+/** A small rounded tag for a single fact, instead of a sentence. */
+function Chip({ children, tone = 'plain' }: { children: ReactNode; tone?: 'plain' | 'gold' }) {
+  return (
+    <span
+      className={cx(
+        'inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[14px] font-bold',
+        tone === 'gold' ? 'bg-amber-300 text-black' : 'bg-white/12 text-white/90'
+      )}
+    >
+      {children}
+    </span>
+  )
+}
+
+function Chips({ children, delay = 0.6 }: { children: ReactNode; delay?: number }) {
+  return (
+    <Rise delay={delay} className="mt-7 flex flex-wrap gap-2.5">
+      {children}
+    </Rise>
+  )
 }
 
 function buildChapters(recap: Recap, genres: string[] | null, previous: Recap | null): Chapter[] {
@@ -244,115 +269,74 @@ function buildChapters(recap: Recap, genres: string[] | null, previous: Recap | 
   const headliner = recap.topArtists[0]
   const vibe = recap.peakHour !== null ? personality(recap.peakHour) : null
   const chapters: Omit<Chapter, 'code'>[] = []
-
-  // The soundtrack: every chapter plays one of your songs. Your number one is kept for
-  // Heavy rotation and your number two for Deep cuts; the others take turns.
   const pool = recap.topTracks.map((t) => t.track)
-  const used = new Set<string>([top?.track.id, rest[0]?.track.id].filter((id): id is string => !!id))
-  const nextSong = (): UnifiedTrack | undefined => {
-    const fresh = pool.find((t) => !used.has(t.id))
-    if (fresh) used.add(fresh.id)
-    return fresh ?? pool[0]
-  }
-  const songBy = (name: string): UnifiedTrack | undefined => {
-    const wanted = name.trim().toLowerCase()
-    return pool.find((t) => t.artists.some((a) => a.name.trim().toLowerCase() === wanted))
-  }
 
   chapters.push({
     title: 'Drop the needle',
     accent: '168 85 247',
     needle: 0,
-    sound: nextSong(),
+    scratchHint: true,
     label: <PrintedLabel top="SpotiTube" big={String(year)} bottom="33⅓ RPM" colors={['#f5d0fe', '#c084fc']} />,
     ring: `SPOTITUBE PRESSINGS · ${year} · SIDE A · `,
     content: (
-      <>
-        <Rise>
-          <Headline>
-            Your {year},
-            <br />
-            pressed on vinyl.
-          </Headline>
-        </Rise>
-        <Rise delay={0.35}>
-          <p className="mt-6 max-w-[460px] text-[16px] leading-relaxed text-white/70">
-            Every groove on this record is a day of your year, one turn per month. The brighter the groove, the more you
-            listened that day.
-          </p>
-        </Rise>
-      </>
+      <Rise>
+        <p className="font-cozy text-[clamp(90px,11vw,180px)] leading-[0.85] font-bold tracking-tighter italic">{year}</p>
+        <p className="font-cozy mt-3 text-[clamp(28px,3vw,46px)] font-semibold italic text-white/85">pressed on vinyl.</p>
+      </Rise>
     )
   })
 
   if (recap.firstTrack) {
     const first = recap.firstTrack
-    const when = new Date(first.at)
     chapters.push({
       title: 'Track one',
       accent: '45 212 191',
       needle: 2,
-      sound: first.track,
       label: <CoverLabel src={first.track.artworkUrl} />,
       ring: `TRACK ONE · ${year} · `,
       content: (
         <>
           <Rise>
-            <Kicker>How your year started</Kicker>
+            <Kicker>Your first song of {year}</Kicker>
           </Rise>
           <Rise delay={0.2}>
-            <Headline className="mt-4 line-clamp-3">{first.track.title}</Headline>
-            <p className="mt-3 text-[20px] text-white/70">{artistLine(first.track)}</p>
+            <Headline className="mt-4 line-clamp-2">{first.track.title}</Headline>
+            <p className="mt-3 text-[20px] text-white/65">{artistLine(first.track)}</p>
           </Rise>
-          <Rise delay={0.6}>
-            <p className="mt-8 text-[16px] text-white/70">
-              The first song you played in {year}, on {when.toLocaleDateString(undefined, { day: 'numeric', month: 'long' })} at{' '}
-              {when.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}.
-            </p>
-          </Rise>
+          <Chips>
+            <Chip>{new Date(first.at).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}</Chip>
+          </Chips>
         </>
       )
     })
   }
 
+  const change = previous && previous.minutes > 0 ? percentChange(recap.minutes, previous.minutes) : null
   chapters.push({
     title: 'Running time',
     accent: '52 211 153',
     needle: total,
     sweep: true,
-    sound: nextSong(),
     label: <PrintedLabel top="Running time" big={`${number(Math.round(recap.minutes / 60))}h`} bottom={String(year)} colors={['#bbf7d0', '#34d399']} />,
     content: (
       <>
         <Rise>
-          <p className="font-cozy text-[clamp(64px,8vw,132px)] leading-none font-bold tracking-tight tabular-nums">
+          <p className="font-cozy text-[clamp(72px,9vw,150px)] leading-none font-bold tracking-tight tabular-nums">
             <CountUp to={recap.minutes} duration={CHAPTER_MS - 1_500} ease={false} />
           </p>
-          <p className="mt-2 text-[20px] font-semibold text-white/80">minutes in the grooves</p>
+          <p className="mt-1 text-[22px] font-bold text-white/80">minutes</p>
         </Rise>
-        <Rise delay={0.6} className="mt-8 flex gap-8">
-          {(
-            [
-              [recap.uniqueTracks, 'songs'],
-              [recap.uniqueArtists, 'artists'],
-              [activeDays, 'days with music']
-            ] as const
-          ).map(([value, label]) => (
-            <div key={label}>
-              <p className="font-cozy text-[34px] leading-none font-semibold italic">{number(value)}</p>
-              <p className="mt-1 text-[12px] font-bold tracking-widest text-white/50 uppercase">{label}</p>
-            </div>
-          ))}
-        </Rise>
-        {previous && previous.minutes > 0 && (
-          <Rise delay={1.1}>
-            <p className="mt-7 text-[15px] text-white/60">
-              {percentChange(recap.minutes, previous.minutes) >= 0
-                ? `${number(percentChange(recap.minutes, previous.minutes))}% more than in ${previous.year}.`
-                : `${number(-percentChange(recap.minutes, previous.minutes))}% less than in ${previous.year}.`}
-            </p>
-          </Rise>
-        )}
+        <Chips delay={0.8}>
+          <Chip>{number(recap.uniqueTracks)} songs</Chip>
+          <Chip>{number(recap.uniqueArtists)} artists</Chip>
+          <Chip>{number(activeDays)} days</Chip>
+          {change !== null && (
+            <Chip tone="gold">
+              {change >= 0 ? '+' : '−'}
+              {number(Math.abs(change))}% vs {previous?.year}
+            </Chip>
+          )}
+        </Chips>
       </>
     )
   })
@@ -362,7 +346,6 @@ function buildChapters(recap: Recap, genres: string[] | null, previous: Recap | 
     accent: '232 121 249',
     needle: total * 0.2,
     layout: 'stage',
-    sound: nextSong(),
     label: null,
     content: <BoxSet minutes={recap.minutes} />
   })
@@ -377,11 +360,13 @@ function buildChapters(recap: Recap, genres: string[] | null, previous: Recap | 
       accent: '250 204 21',
       needle: total * 0.28,
       layout: 'stage',
-      interactive: true,
-      // Silence until you pick: then the cover you picked plays.
-      sound: null,
       label: null,
-      quiz: { options: stableShuffle([top.track, ...others], year + 1), answerId: top.track.id },
+      quiz: {
+        question: 'Your most played song?',
+        options: songOptions(stableShuffle([top.track, ...others], year + 1)),
+        answerId: top.track.id,
+        playsPick: true
+      },
       content: null
     })
   }
@@ -391,24 +376,23 @@ function buildChapters(recap: Recap, genres: string[] | null, previous: Recap | 
       title: 'Heavy rotation',
       accent: '251 113 133',
       needle: total * 0.35,
-      sound: top.track,
+      dropsTopSong: true,
+      burst: true,
       label: <CoverLabel src={top.track.artworkUrl} />,
       ring: `${top.track.title.toUpperCase()} · ON REPEAT · `,
       content: (
         <>
           <Rise>
-            <Kicker>The song you kept coming back to</Kicker>
+            <Kicker>Your #1 song</Kicker>
           </Rise>
           <Rise delay={0.2}>
-            <Headline className="mt-4 line-clamp-3">{top.track.title}</Headline>
-            <p className="mt-3 text-[20px] text-white/70">{artistLine(top.track)}</p>
+            <Headline className="mt-4 line-clamp-2">{top.track.title}</Headline>
+            <p className="mt-3 text-[20px] text-white/65">{artistLine(top.track)}</p>
           </Rise>
-          <Rise delay={0.6}>
-            <p className="mt-8 text-[16px] text-white/70">
-              <span className="font-cozy text-[40px] font-semibold text-white italic">{number(top.plays)}</span> plays,{' '}
-              {number(top.minutes)} minutes. The needle knew the way.
-            </p>
-          </Rise>
+          <Chips>
+            <Chip tone="gold">{number(top.plays)} plays</Chip>
+            <Chip>{number(top.minutes)} min</Chip>
+          </Chips>
         </>
       )
     })
@@ -419,17 +403,16 @@ function buildChapters(recap: Recap, genres: string[] | null, previous: Recap | 
       title: 'Deep cuts',
       accent: '251 146 60',
       needle: total * 0.5,
-      sound: rest[0].track,
       label: <CoverLabel src={rest[0].track.artworkUrl} />,
       content: (
         <div className="w-full max-w-[540px]">
           <Rise>
-            <Headline>The rest of the tracklist</Headline>
+            <Headline>Also on repeat</Headline>
           </Rise>
           <div className="mt-7">
             <LinerList
               start={2}
-              rows={rest.slice(0, 9).map((t) => ({ title: t.track.title, sub: artistLine(t.track), value: `${number(t.plays)}×` }))}
+              rows={rest.slice(0, 5).map((t) => ({ title: t.track.title, sub: artistLine(t.track), value: `${number(t.plays)}×` }))}
             />
           </div>
         </div>
@@ -439,11 +422,27 @@ function buildChapters(recap: Recap, genres: string[] | null, previous: Recap | 
 
   if (recap.topArtists.length >= 3) {
     chapters.push({
+      title: 'Who’s #1?',
+      accent: '244 114 182',
+      needle: total * 0.54,
+      layout: 'stage',
+      label: null,
+      quiz: {
+        question: 'Your #1 artist?',
+        options: stableShuffle(
+          recap.topArtists.slice(0, 3).map((a) => ({ id: a.name, title: a.name, artworkUrl: a.artworkUrl })),
+          year + 2
+        ),
+        answerId: recap.topArtists[0].name,
+        round: true
+      },
+      content: null
+    })
+    chapters.push({
       title: 'Crate digging',
       accent: '217 119 6',
-      needle: total * 0.56,
+      needle: total * 0.58,
       layout: 'stage',
-      sound: songBy(recap.topArtists[1].name) ?? nextSong(),
       label: null,
       content: <CrateDigging artists={recap.topArtists} />
     })
@@ -454,7 +453,7 @@ function buildChapters(recap: Recap, genres: string[] | null, previous: Recap | 
       title: 'Headliner',
       accent: '56 189 248',
       needle: total * 0.62,
-      sound: songBy(headliner.name) ?? nextSong(),
+      burst: true,
       label: <CoverLabel src={headliner.artworkUrl} />,
       ring: `HEADLINING · ${headliner.name.toUpperCase()} · `,
       content: (
@@ -465,57 +464,47 @@ function buildChapters(recap: Recap, genres: string[] | null, previous: Recap | 
           <div className="mt-6">
             <LineupPoster artists={recap.topArtists} />
           </div>
-          <Rise delay={1}>
-            <p className="mt-8 text-[15px] text-white/60">
-              {headliner.name} played for {number(headliner.minutes)} minutes.
-            </p>
-          </Rise>
+          <Chips delay={1}>
+            <Chip tone="gold">{number(headliner.minutes)} min</Chip>
+          </Chips>
         </div>
       )
     })
   }
 
-  {
-    chapters.push({
-      title: 'Your sound',
-      accent: '163 230 53',
-      needle: total * 0.72,
-      sound: nextSong(),
-      label: <PrintedLabel top="Your sound" big={genres === null ? '…' : (genres[0] ?? 'Your own')} colors={['#ecfccb', '#a3e635']} />,
-      ring: genres?.length ? `${genres.join(' · ').toUpperCase()} · ` : undefined,
-      content:
-        genres === null ? (
-          <div className="flex items-center gap-3 text-white/60">
-            <LoaderCircle size={20} className="animate-spin" /> Listening for your genres…
-          </div>
-        ) : !genres.length ? (
-          // Kept even without genres, so the chapters after it don't shift while you're on them.
-          <div>
-            <Rise>
-              <Headline>A sound of your own</Headline>
-            </Rise>
-            <Rise delay={0.3}>
-              <p className="mt-5 max-w-[440px] text-[16px] text-white/70">
-                MusicBrainz couldn't pin your top artists to a genre. Too eclectic to label.
-              </p>
-            </Rise>
-          </div>
-        ) : (
-          <div>
-            {genres.map((genre, i) => (
-              <Rise key={genre} delay={0.1 + i * 0.12}>
-                <p
-                  className="font-cozy leading-[1.04] font-semibold tracking-tight capitalize italic"
-                  style={{ fontSize: `clamp(${30 - i * 3}px, ${5.2 - i * 0.7}vw, ${88 - i * 12}px)`, opacity: 1 - i * 0.15 }}
-                >
-                  {genre}
-                </p>
-              </Rise>
-            ))}
-          </div>
-        )
-    })
-  }
+  chapters.push({
+    title: 'Your sound',
+    accent: '163 230 53',
+    needle: total * 0.72,
+    label: <PrintedLabel top="Your sound" big={genres === null ? '…' : (genres[0] ?? 'Your own')} colors={['#ecfccb', '#a3e635']} />,
+    ring: genres?.length ? `${genres.join(' · ').toUpperCase()} · ` : undefined,
+    content:
+      genres === null ? (
+        <div className="flex items-center gap-3 text-white/60">
+          <LoaderCircle size={20} className="animate-spin" /> Listening…
+        </div>
+      ) : !genres.length ? (
+        // Kept even without genres, so the chapters after it don't shift while you're on them.
+        <Rise>
+          <Headline>Too eclectic to label.</Headline>
+        </Rise>
+      ) : (
+        <div>
+          {genres.map((genre, i) => (
+            <motion.p
+              key={genre}
+              initial={{ opacity: 0, x: i % 2 ? 80 : -80, rotate: i % 2 ? 4 : -4 }}
+              animate={{ opacity: 1 - i * 0.15, x: 0, rotate: 0 }}
+              transition={{ type: 'spring', stiffness: 120, damping: 12, delay: 0.1 + i * 0.15 }}
+              className="font-cozy leading-[1.04] font-semibold tracking-tight capitalize italic"
+              style={{ fontSize: `clamp(${30 - i * 3}px, ${5.4 - i * 0.7}vw, ${92 - i * 12}px)` }}
+            >
+              {genre}
+            </motion.p>
+          ))}
+        </div>
+      )
+  })
 
   if (recap.months.filter((m) => m > 0).length >= 2) {
     chapters.push({
@@ -523,7 +512,6 @@ function buildChapters(recap: Recap, genres: string[] | null, previous: Recap | 
       accent: '96 165 250',
       needle: total * 0.77,
       layout: 'stage',
-      sound: nextSong(),
       label: null,
       content: <YearInSingles months={recap.months} year={year} />
     })
@@ -534,7 +522,6 @@ function buildChapters(recap: Recap, genres: string[] | null, previous: Recap | 
       title: vibe.title,
       accent: recap.peakHour >= 17 || recap.peakHour < 5 ? '129 140 248' : '251 191 36',
       needle: total * 0.82,
-      sound: nextSong(),
       label: <PrintedLabel top="Peak hour" big={hourLabel(recap.peakHour)} colors={['#e0e7ff', '#818cf8']} />,
       content: (
         <div className="flex items-center gap-10">
@@ -542,11 +529,9 @@ function buildChapters(recap: Recap, genres: string[] | null, previous: Recap | 
             <Rise>
               <Headline>{vibe.title}</Headline>
             </Rise>
-            <Rise delay={0.3}>
-              <p className="mt-5 max-w-[340px] text-[16px] text-white/70">
-                {vibe.line} You listened most around {hourLabel(recap.peakHour)}.
-              </p>
-            </Rise>
+            <Chips delay={0.4}>
+              <Chip tone="gold">Peak {hourLabel(recap.peakHour)}</Chip>
+            </Chips>
           </div>
           <Rise delay={0.2} className="shrink-0">
             <HourDial hours={recap.hours} peak={recap.peakHour} />
@@ -562,7 +547,6 @@ function buildChapters(recap: Recap, genres: string[] | null, previous: Recap | 
       title: 'The loudest day',
       accent: '244 244 245',
       needle: biggest + 0.5,
-      sound: nextSong(),
       highlight: biggest,
       label: (
         <PrintedLabel top="Loudest day" big={date.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} colors={['#fafafa', '#a1a1aa']} />
@@ -570,19 +554,17 @@ function buildChapters(recap: Recap, genres: string[] | null, previous: Recap | 
       content: (
         <>
           <Rise>
-            <Kicker>Find the brightest groove</Kicker>
+            <Kicker>Your loudest day</Kicker>
           </Rise>
           <Rise delay={0.2}>
             <Headline className="mt-4 first-letter:uppercase">
               {date.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}
             </Headline>
           </Rise>
-          <Rise delay={0.6}>
-            <p className="mt-6 text-[16px] text-white/70">
-              {number(recap.biggestDay.minutes)} minutes of music in one day.
-              {recap.longestStreak > 1 && ` And you kept the record turning ${recap.longestStreak} days in a row.`}
-            </p>
-          </Rise>
+          <Chips>
+            <Chip tone="gold">{number(recap.biggestDay.minutes)} min</Chip>
+            {recap.longestStreak > 1 && <Chip>{number(recap.longestStreak)}-day streak</Chip>}
+          </Chips>
         </>
       )
     })
@@ -594,35 +576,29 @@ function buildChapters(recap: Recap, genres: string[] | null, previous: Recap | 
       title: 'On air',
       accent: '248 113 113',
       needle: total * 0.93,
-      sound: station.track,
       label: <CoverLabel src={station.track.artworkUrl} />,
       ring: `LIVE · ${station.track.title.toUpperCase()} · `,
       content: (
         <>
           <Rise>
-            <Headline>Tuned in live</Headline>
-          </Rise>
-          <Rise delay={0.3}>
-            <p className="mt-6 text-[16px] text-white/70">
-              <span className="font-cozy text-[40px] font-semibold text-white italic">{number(recap.radioMinutes)}</span> minutes of
-              radio. Most of it on:
-            </p>
-          </Rise>
-          <Rise delay={0.6} className="mt-5 flex items-center gap-4">
-            <Artwork src={station.track.artworkUrl} alt="" className="size-14 bg-white/10 object-contain" />
-            <span>
-              <span className="flex items-center gap-1.5 text-[11px] font-bold tracking-widest text-red-300 uppercase">
-                <Radio size={12} /> {number(station.minutes)} min
+            <Kicker>
+              <span className="inline-flex items-center gap-2">
+                <Radio size={13} /> Your top station
               </span>
-              <span className="block text-[20px] font-semibold">{station.track.title}</span>
-            </span>
+            </Kicker>
           </Rise>
+          <Rise delay={0.2}>
+            <Headline className="mt-4 line-clamp-2">{station.track.title}</Headline>
+          </Rise>
+          <Chips>
+            <Chip tone="gold">{number(recap.radioMinutes)} min of radio</Chip>
+          </Chips>
         </>
       )
     })
   }
 
-  chapters.push({ title: 'Hidden track', accent: '250 204 21', needle: null, final: true, sound: top?.track, label: null, content: null })
+  chapters.push({ title: 'Hidden track', accent: '250 204 21', needle: null, final: true, burst: true, label: null, content: null })
 
   // Side A, then Side B, like a real record; the sleeve is the hidden track at the end.
   const half = Math.ceil((chapters.length - 1) / 2)
@@ -651,8 +627,9 @@ export function RecapView() {
   const [dropped, setDropped] = useState(false)
   const stageRef = useRef<HTMLDivElement>(null)
   const [stage, setStage] = useState({ width: 1000, height: 700 })
-  /** The quiz answer (the song it put on), for the chapter it was given in. */
-  const [answer, setAnswer] = useState<{ code: string; track: UnifiedTrack } | null>(null)
+  /** Answers to the pick-one games, by chapter. */
+  const [answers, setAnswers] = useState<Record<string, string>>({})
+  const [scratched, setScratched] = useState(false)
   /** Room the Now spinning card takes in the stage's bottom right corner. */
   const [card, setCard] = useState({ width: 0, height: 0 })
   /** Text beside the record ends above the card; full-stage chapters and the sleeve keep left of it. */
@@ -661,12 +638,20 @@ export function RecapView() {
 
   const chapters = useMemo(() => (recap ? buildChapters(recap, genres, previousYear) : []), [recap, genres, previousYear])
   const chapter = chapters[Math.min(index, chapters.length - 1)]
-  // An answer belongs to the quiz it was given in; other chapters play their own songs.
-  const picked = answer && chapter && answer.code === chapter.code ? answer.track : null
-  const waiting = !!chapter?.interactive && picked === null
+  const picked = chapter ? (answers[chapter.code] ?? null) : null
+  const waiting = !!chapter?.quiz && picked === null
 
+  // The soundtrack is a mix of your top songs that plays on by itself, each song in full.
+  // It changes only twice: your #1 drops in at its reveal, and a song you pick in the quiz plays.
+  const mix = useMemo(() => recap?.topTracks.map((t) => t.track) ?? [], [recap])
+  const revealAt = chapters.findIndex((c) => c.dropsTopSong)
+  const pickedSong = chapter?.quiz?.playsPick && picked ? mix.find((t) => t.id === picked) : undefined
+  const sound = !recap || !chapter ? undefined : (pickedSong ?? (revealAt >= 0 && index >= revealAt ? mix[0] : (mix[1] ?? mix[0])))
+  const beforeReveal = revealAt >= 0 && index < revealAt
   useRecapSoundtrack({
-    sound: !recap || !chapter ? undefined : (picked ?? chapter.sound),
+    sound,
+    // Your #1 stays out of the mix until its reveal, so the quiz isn't given away.
+    then: beforeReveal ? mix.filter((t) => t.id !== mix[0]?.id) : mix,
     lifted: lifted || !dropped,
     enabled: soundOn && !!recap,
     label: `Your ${year ?? ''} Recap`
@@ -825,11 +810,13 @@ export function RecapView() {
                     </p>
                   </Rise>
                   {chapter.quiz ? (
-                    <GuessTheTopSong
+                    <PickOne
+                      question={chapter.quiz.question}
                       options={chapter.quiz.options}
                       answerId={chapter.quiz.answerId}
-                      picked={picked?.id ?? null}
-                      onPick={(track) => setAnswer({ code: chapter.code, track })}
+                      round={chapter.quiz.round}
+                      picked={picked}
+                      onPick={(id) => setAnswers((a) => ({ ...a, [chapter.code]: id }))}
                     />
                   ) : (
                     chapter.content
@@ -853,6 +840,8 @@ export function RecapView() {
                 highlight={chapter.highlight ?? null}
                 spinning={!lifted}
                 ring={chapter.ring}
+                scratchable
+                onScratch={() => setScratched(true)}
                 label={
                   <AnimatePresence initial={false}>
                     <motion.div
@@ -869,6 +858,19 @@ export function RecapView() {
                 }
               />
               <Tonearm size={size} at={needleAt} duration={chapter.sweep && !lifted ? (CHAPTER_MS - 1_500) / 1000 : 1.4} />
+              <AnimatePresence>
+                {chapter.scratchHint && !scratched && (
+                  <motion.p
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: [0, -4, 0] }}
+                    exit={{ opacity: 0, transition: { duration: 0.3 } }}
+                    transition={{ y: { duration: 1.6, repeat: Infinity }, opacity: { delay: 1.6 } }}
+                    className="pointer-events-none absolute -bottom-9 left-1/2 -translate-x-1/2 rounded-full bg-white/10 px-3.5 py-1.5 text-[12.5px] font-bold whitespace-nowrap text-white/85 backdrop-blur"
+                  >
+                    ↻ Grab the record and scratch it
+                  </motion.p>
+                )}
+              </AnimatePresence>
             </motion.div>
 
             <div className="relative min-w-0 cursor-pointer select-none" style={{ paddingBottom: clearBelow }} onClick={next}>
@@ -886,6 +888,7 @@ export function RecapView() {
             </div>
           </div>
         )}
+        {recap && chapter?.burst && <Burst key={`burst-${chapter.code}`} pieces={chapter.final ? 70 : 50} />}
         {recap && chapter && <NowSpinning onSize={setCard} />}
       </div>
 
@@ -903,12 +906,16 @@ export function RecapView() {
                     type="button"
                     onClick={() => setIndex(i)}
                     aria-current={active ? 'step' : undefined}
+                    aria-label={`${c.code} ${c.title}`}
+                    title={c.title}
                     className={cx(
                       'relative overflow-hidden rounded-full px-2.5 py-1 text-[11.5px] font-semibold whitespace-nowrap transition',
                       active ? 'bg-white/14 text-white' : i < index ? 'text-white/55 hover:text-white' : 'text-white/35 hover:text-white/80'
                     )}
                   >
-                    <span className="font-mono text-[10px] opacity-60">{c.code}</span> {c.title}
+                    {/* Only the chapter you're on is spelled out; the rest are their track numbers. */}
+                    <span className="font-mono text-[10px] opacity-60">{c.code}</span>
+                    {active && <> {c.title}</>}
                     {active && !c.final && (
                       <span
                         key={`${c.code}-${index}`}
