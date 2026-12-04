@@ -6,6 +6,7 @@ import { useRadioStore } from '@/store/useRadioStore'
 import { useAudioEngineStore } from '@/store/useAudioEngineStore'
 import { usePlayerStore } from '@/store/usePlayerStore'
 import { useSettingsStore } from '@/store/useSettingsStore'
+import { isRecapPlayback } from '@/lib/recapPlayback'
 
 const POLL_MS = 1_000
 /** A playhead this far from where Discord's timer is means a seek: resend. */
@@ -51,6 +52,8 @@ export function usePresenceBridge(): void {
     let sent: PresenceInfo | null = null
 
     const publish = (): void => {
+      // Keep showing what you were listening to while the Recap plays its clips.
+      if (isRecapPlayback()) return
       const info = presence()
       const key = JSON.stringify(info && { ...info, position: 0 })
       const now = performance.now()

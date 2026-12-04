@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import type { RadioCountry, RadioStation, RadioTag } from '@core/ipc'
 import { isRadio, stationPlace, stationTrack, trackStation } from '@/lib/radio'
+import { isRecapPlayback } from '@/lib/recapPlayback'
 import { usePlayerStore } from './usePlayerStore'
 import { toast } from './useToastStore'
 
@@ -146,7 +147,8 @@ window.electronAPI.radio.onNowPlaying(({ trackId, title }) => {
 usePlayerStore.subscribe((state, prev) => {
   if (state.status !== 'ready' || (prev.status === 'ready' && prev.current?.id === state.current?.id)) return
   const track = state.current
-  if (!track || !isRadio(track)) return
+  // The Recap putting your top station on for a chapter isn't you tuning in.
+  if (!track || !isRadio(track) || isRecapPlayback()) return
   const station = stationOf(track.id, track)
   if (!station) return
   useRadioStore.setState((s) => ({ recent: [station, ...s.recent.filter((r) => r.id !== station.id)] }))

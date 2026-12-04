@@ -6,6 +6,7 @@ import { EmbedPlaybackError } from '@/audio/YouTubeEmbedPlayer'
 import { toast } from './useToastStore'
 import { useSettingsStore } from './useSettingsStore'
 import { useHistoryStore } from './useHistoryStore'
+import { isRecapPlayback } from '@/lib/recapPlayback'
 
 export type RepeatMode = 'off' | 'all' | 'one'
 export type PlayerStatus = 'idle' | 'resolving' | 'ready' | 'error'
@@ -264,8 +265,9 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
     }
   }
 
+  // The Recap's clips are single songs it changes itself: nothing similar should queue up behind them.
   const autoplayAllowed = (): boolean =>
-    get().repeat === 'off' && (radioActive || (useSettingsStore.getState().settings?.autoplay ?? true))
+    !isRecapPlayback() && get().repeat === 'off' && (radioActive || (useSettingsStore.getState().settings?.autoplay ?? true))
 
   /**
    * Appends tracks similar to the last one in the queue once the queue is nearly
