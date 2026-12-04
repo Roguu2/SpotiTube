@@ -112,9 +112,9 @@ export function Sleeve({ recap, genres, size }: { recap: Recap; genres: string[]
           className="relative flex flex-col overflow-hidden rounded-[6px] bg-[#f1ebe0] p-[6%] text-zinc-900 shadow-[0_30px_70px_-20px_rgba(0,0,0,0.9)]"
           style={{ width: size, height: size, transformPerspective: 1200 }}
         >
-          <div className="flex items-baseline justify-between border-b border-zinc-900/20 pb-2">
+          <div className="flex shrink-0 items-baseline justify-between gap-2 border-b border-zinc-900/20 pb-2">
             <span className="font-cozy text-[22px] font-bold italic">{recap.year}</span>
-            <span className="text-[9px] font-black tracking-[0.25em] uppercase">Your year, in grooves</span>
+            <span className="text-right text-[9px] font-black tracking-[0.25em] whitespace-nowrap uppercase">Your year, in grooves</span>
           </div>
           <div className="mt-2.5 min-h-0 flex-1 space-y-2 overflow-hidden">
             {sides.map((side, s) =>
@@ -137,8 +137,8 @@ export function Sleeve({ recap, genres, size }: { recap: Recap; genres: string[]
               ) : null
             )}
           </div>
-          <div className="mt-2 flex items-end justify-between gap-4 border-t border-zinc-900/20 pt-2.5">
-            <p className="text-[10px] leading-snug text-zinc-700">
+          <div className="mt-2 flex shrink-0 items-end justify-between gap-3 border-t border-zinc-900/20 pt-2.5">
+            <p className="min-w-0 flex-1 text-[10px] leading-snug text-zinc-700">
               Pressed from <b>{number(recap.minutes)}</b> minutes of listening.
               {genres?.[0] && (
                 <>
@@ -154,7 +154,8 @@ export function Sleeve({ recap, genres, size }: { recap: Recap; genres: string[]
         </motion.div>
       </div>
 
-      <Rise delay={1.2} className="flex items-center gap-3">
+      {/* After the record has slid out, so a saved picture never catches it halfway. */}
+      <Rise delay={2.2} className="flex items-center gap-3">
         <SleeveButton primary onClick={() => void playQueue(tracks, 0, { label: `Your ${recap.year} record` })} disabled={!tracks.length} icon={<Play size={16} fill="currentColor" />}>
           Play the record
         </SleeveButton>

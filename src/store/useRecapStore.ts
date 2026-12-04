@@ -17,10 +17,25 @@ interface RecapState {
   status: 'idle' | 'loading' | 'ready' | 'empty' | 'error'
   /** Most listened genres, from the top artists' MusicBrainz tags; null while loading. */
   genres: string[] | null
+  /** The year before, when there is one, to compare with. */
+  previous: Recap | null
+  /** The Recap plays its soundtrack (your songs) as you go through it. */
+  soundOn: boolean
 
   loadYears(): Promise<void>
   openRecap(year: number): Promise<void>
   close(): void
+  toggleSound(): void
+}
+
+const SOUND_KEY = 'spotitube.recap.sound'
+
+function storedSoundOn(): boolean {
+  try {
+    return window.localStorage.getItem(SOUND_KEY) !== 'off'
+  } catch {
+    return true
+  }
 }
 
 /** The year a Recap is "the" Recap for: this year in December, last year in January. */
@@ -53,6 +68,8 @@ export const useRecapStore = create<RecapState>((set, get) => ({
   recap: null,
   status: 'idle',
   genres: null,
+  previous: null,
+  soundOn: storedSoundOn(),
 
   async loadYears() {
     try {
@@ -66,7 +83,7 @@ export const useRecapStore = create<RecapState>((set, get) => ({
     // Count what's been heard just now, too.
     reportListening()
     useSettingsStore.getState().toggleNowPlaying(false)
-    set({ open: true, year, recap: null, status: 'loading', genres: null })
+    set({ open: true, year, recap: null, status: 'loading', genres: null, previous: null })
     try {
       const recap = await window.electronAPI.stats.getRecap(year)
       if (get().year !== year) return
@@ -76,6 +93,11 @@ export const useRecapStore = create<RecapState>((set, get) => ({
       }
       set({ recap, status: 'ready' })
       void loadGenres(recap).then((genres) => get().year === year && set({ genres }))
+      // Only a year that has a Recap: asking about any other would start a file for it.
+      void (get().years.length ? Promise.resolve() : get().loadYears())
+        .then(() => (get().years.includes(year - 1) ? window.electronAPI.stats.getRecap(year - 1) : null))
+        .then((previous) => get().year === year && set({ previous }))
+        .catch(() => undefined)
     } catch (error) {
       set({ status: 'error' })
       toast.error(`Couldn't load your Recap: ${error instanceof Error ? error.message : String(error)}`)
@@ -84,5 +106,15 @@ export const useRecapStore = create<RecapState>((set, get) => ({
 
   close() {
     set({ open: false })
+  },
+
+  toggleSound() {
+    const soundOn = !get().soundOn
+    set({ soundOn })
+    try {
+      window.localStorage.setItem(SOUND_KEY, soundOn ? 'on' : 'off')
+    } catch {
+      // Remembered for this run only.
+    }
   }
 }))

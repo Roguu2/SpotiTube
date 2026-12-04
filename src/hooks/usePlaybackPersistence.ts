@@ -5,6 +5,7 @@ import { useHistoryStore } from '@/store/useHistoryStore'
 import { usePlayerStore } from '@/store/usePlayerStore'
 import { useSettingsStore } from '@/store/useSettingsStore'
 import { addListening, countPlay, reportListening } from '@/lib/listeningStats'
+import { isRecapPlayback } from '@/lib/recapPlayback'
 
 /** A play counts once this much of the track has been heard (or half of a shorter track). */
 const PLAY_THRESHOLD_SECONDS = 30
@@ -37,7 +38,8 @@ export function usePlaybackPersistence(): void {
     let queueDirty = true
 
     const save = (): void => {
-      if (!restored) return
+      // The Recap's soundtrack isn't your queue; yours comes back when it closes.
+      if (!restored || isRecapPlayback()) return
       const settings = useSettingsStore.getState().settings
       if (!settings) return
       if (!settings.restoreSession) {
@@ -104,6 +106,10 @@ export function usePlaybackPersistence(): void {
     const offTransport = useAudioEngineStore.subscribe((state, prev) => {
       const { current, position, status, context } = usePlayerStore.getState()
       const { currentTime, duration, isPlaying } = state.transport
+      if (isRecapPlayback()) {
+        lastTick = null
+        return
+      }
       const key = current ? `${position}:${current.id}` : null
       // A new entry, or the same one heard again from the start (repeat-one, replay).
       if (key !== playKey || (recordedKey === key && currentTime < 1)) {

@@ -142,11 +142,15 @@ It works straight away with sample playlists, and you can connect your own accou
   **Jump back in** cards for the playlists you played from. Clear it any time in Settings.
 - **Recap** — your year pressed on vinyl. Every groove of a spinning record is a day of your year (one turn per
   month, brighter the more you listened) and the tonearm travels through it as the liner notes play out, Side A and
-  Side B: minutes listened, your heavy rotation, the rest of the tracklist, your lineup poster, your sound (genres
-  from MusicBrainz), your peak hour, the loudest day (its groove lights up) and your top radio station. The hidden
-  track is a sleeve made from your year, front and back, to save as a picture; play the record or save it as a
-  playlist. In the sidebar in December and January; *Your year so far* in Recently played opens it any time. Counted
-  on this computer only, from the time you actually listen.
+  Side B: your first song of the year, minutes listened (and how that compares with last year), your year as a box
+  set of LPs, a quick quiz (which song did you play most?), your heavy rotation, the rest of the tracklist, crate
+  digging through your top artists, your lineup poster, your sound (genres from MusicBrainz), your year as twelve
+  singles, your peak hour, the loudest day (its groove lights up) and your top radio station. Each chapter plays one
+  of your songs, from its chorus, with the needle dropping in; *Soundtrack off* turns that off, and whatever you were
+  listening to comes back when the Recap closes (the clips don't count as listening). The hidden track is a sleeve
+  made from your year, front and back, to save as a picture; play the record or save it as a playlist. In the
+  sidebar in December and January; *Your year so far* in Recently played opens it any time. Counted on this
+  computer only, from the time you actually listen.
 - **Resume where you left off** — the queue, shuffle/repeat and the playing track come back on launch, paused at the
   same spot. Drag the seek bar before pressing play to start somewhere else. Can be turned off in Settings. The window
   size and position and the last open view are restored too.

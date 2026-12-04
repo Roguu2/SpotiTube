@@ -39,7 +39,12 @@ interface PlayerState {
   restoreSession(session: PlaybackSession): void
   /** Moves the restored track's start position before it has been loaded. */
   setResumeAt(seconds: number): void
-  playQueue(tracks: UnifiedTrack[], startIndex: number, context: QueueContext): Promise<void>
+  /** `startAt`: seconds into the first track (e.g. the Recap starting a song at its chorus). */
+  playQueue(tracks: UnifiedTrack[], startIndex: number, context: QueueContext, options?: { startAt?: number }): Promise<void>
+  /** What plays now, as a session that `returnTo` can put back (null when nothing is loaded). */
+  takeSnapshot(): PlaybackSession | null
+  /** Stops whatever plays and puts back a snapshot, paused; null leaves the player empty. */
+  returnTo(session: PlaybackSession | null): void
   togglePlay(): Promise<void>
   /** Starts or resumes playback — including a restored track that has not been loaded yet. */
   play(): Promise<void>
@@ -427,7 +432,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
       if (get().status === 'idle' && get().current) set({ resumeAt: Math.max(0, seconds) })
     },
 
-    async playQueue(tracks, startIndex, context) {
+    async playQueue(tracks, startIndex, context, options) {
       if (!tracks.length) return
       const index = Math.min(Math.max(0, startIndex), tracks.length - 1)
       const order = get().shuffle ? shuffled(tracks.length, index) : tracks.map((_, i) => i)
@@ -436,7 +441,41 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
       radioActive = false
       lastAutoplaySeedId = null
       set({ queue: tracks, order, manual: [], autoplay: [], autoplaySeed: null, context })
-      await start(get().shuffle ? 0 : index)
+      await start(get().shuffle ? 0 : index, options?.startAt)
+    },
+
+    takeSnapshot() {
+      const { queue, order, position, manual, context, shuffle, repeat, current } = get()
+      if (!current || !order.length) return null
+      return { queue, order, position, manual, context, shuffle, repeat, currentTime: get().currentTime(), savedAt: Date.now() }
+    },
+
+    returnTo(session) {
+      // Anything still starting belongs to what's being left.
+      playToken++
+      useAudioEngineStore.getState().stop()
+      if (session) {
+        get().restoreSession(session)
+        return
+      }
+      queueGeneration++
+      radioActive = false
+      lastAutoplaySeedId = null
+      set({
+        queue: [],
+        order: [],
+        position: 0,
+        manual: [],
+        context: null,
+        current: null,
+        source: null,
+        status: 'idle',
+        error: null,
+        resumeAt: null,
+        autoplay: [],
+        autoplaySeed: null
+      })
+      updateMediaSession(null)
     },
 
     async play() {
