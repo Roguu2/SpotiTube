@@ -92,6 +92,11 @@ export function useRecapSoundtrack({ sound, then = [], lifted, enabled, label }:
     }
     takeOver()
     playingId.current = sound.id
+    // Already on (e.g. after the view reloaded): never start the same song over.
+    if (player.current?.id === sound.id && player.status !== 'error') {
+      if (player.status === 'idle') void player.play()
+      return
+    }
     playNeedleDrop()
     void player.playQueue([sound, ...then.filter((t) => t.id !== sound.id)], 0, { label }, { startAt: clipStart(sound) })
     // `label` only names the queue and `then` only what follows; neither should restart the song.

@@ -143,6 +143,26 @@ export function playScratch(speed: number): void {
   voice.stop(now + 0.14)
 }
 
+/** The platter winding down when the motor stops: a hum sliding down to nothing. */
+export function playSpinDown(seconds = 2.2): void {
+  const ctx = audio()
+  const volume = level()
+  if (!ctx || volume <= 0) return
+  const now = ctx.currentTime + 0.01
+  const hum = ctx.createOscillator()
+  hum.type = 'sawtooth'
+  hum.frequency.setValueAtTime(110, now)
+  hum.frequency.exponentialRampToValueAtTime(18, now + seconds)
+  const muffle = ctx.createBiquadFilter()
+  muffle.type = 'lowpass'
+  muffle.frequency.setValueAtTime(900, now)
+  muffle.frequency.exponentialRampToValueAtTime(80, now + seconds)
+  hum.connect(muffle)
+  muffle.connect(envelope(ctx, volume * 0.5, 0.05, seconds * 0.4, seconds * 0.6, now))
+  hum.start(now)
+  hum.stop(now + seconds + 0.1)
+}
+
 /** The needle lifting off: a short scratch. */
 export function playNeedleLift(): void {
   const ctx = audio()

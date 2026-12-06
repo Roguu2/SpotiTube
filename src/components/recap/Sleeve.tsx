@@ -40,9 +40,9 @@ export function Sleeve({ recap, genres, size }: { recap: Recap; genres: string[]
   const headliner = recap.topArtists[0]
   const vibe = recap.peakHour !== null ? personality(recap.peakHour) : null
   const tracks = recap.topTracks.map((t) => t.track)
-  const catalog = `ST-${recap.year}-${String(recap.minutes).padStart(5, '0')}`
-  // As many Side B songs as the back cover has room for, so no line is cut off.
-  const sides = [recap.topTracks.slice(0, 5), recap.topTracks.slice(5, size >= 470 ? 10 : size >= 400 ? 7 : 5)]
+  const catalog = `SPOTITUBE · ${recap.year}`
+  // As many songs as the back has room for, so no line is cut off.
+  const listed = recap.topTracks.slice(0, size >= 470 ? 10 : size >= 400 ? 8 : 6)
 
   const saveImage = async (): Promise<void> => {
     const rect = artRef.current?.getBoundingClientRect()
@@ -53,7 +53,7 @@ export function Sleeve({ recap, genres, size }: { recap: Recap; genres: string[]
         { x: rect.left, y: rect.top, width: rect.width, height: rect.height },
         `SpotiTube Recap ${recap.year}`
       )
-      if (file) toast.success('Saved your sleeve')
+      if (file) toast.success('Saved your Recap')
     } catch (error) {
       toast.error(`Couldn't save the picture: ${error instanceof Error ? error.message : String(error)}`)
     } finally {
@@ -86,14 +86,13 @@ export function Sleeve({ recap, genres, size }: { recap: Recap; genres: string[]
             <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/30" />
             <div className="relative flex h-full flex-col justify-between p-[7%] text-white">
               <div className="flex items-start justify-between">
-                <span className="text-[10px] font-black tracking-[0.3em] uppercase">SpotiTube Pressings</span>
-                <span className="font-mono text-[9px] text-white/60">{catalog}</span>
+                <span className="text-[10px] font-black tracking-[0.3em] uppercase">SpotiTube Recap</span>
               </div>
               <div>
                 <p className="font-cozy leading-[0.85] font-bold tracking-tighter italic" style={{ fontSize: size * 0.3 }}>
                   {recap.year}
                 </p>
-                {vibe && <p className="mt-2 text-[11px] font-bold tracking-[0.25em] text-amber-200 uppercase">{vibe.edition}</p>}
+                {vibe && <p className="mt-2 text-[11px] font-bold tracking-[0.25em] text-amber-200 uppercase">{vibe.title}</p>}
                 {headliner && (
                   <p className="mt-3 truncate text-[13px] text-white/80">
                     feat. {recap.topArtists.slice(0, 3).map((a) => a.name).join(', ')}
@@ -114,32 +113,26 @@ export function Sleeve({ recap, genres, size }: { recap: Recap; genres: string[]
         >
           <div className="flex shrink-0 items-baseline justify-between gap-2 border-b border-zinc-900/20 pb-2">
             <span className="font-cozy text-[22px] font-bold italic">{recap.year}</span>
-            <span className="text-right text-[9px] font-black tracking-[0.25em] whitespace-nowrap uppercase">Your year, in grooves</span>
+            <span className="text-right text-[9px] font-black tracking-[0.25em] whitespace-nowrap uppercase">Your year in music</span>
           </div>
           <div className="mt-2.5 min-h-0 flex-1 space-y-2 overflow-hidden">
-            {sides.map((side, s) =>
-              side.length ? (
-                <div key={s}>
-                  <p className="mb-1 text-[9px] font-black tracking-[0.3em] text-zinc-500 uppercase">Side {s ? 'B' : 'A'}</p>
-                  <ol className="space-y-px">
-                    {side.map((t, i) => (
-                      <li key={t.track.id} className="flex items-baseline gap-2 text-[11px] leading-[1.45]">
-                        <span className="w-4 shrink-0 font-mono text-[9px] text-zinc-500">{s ? 'B' : 'A'}{i + 1}</span>
-                        <span className="min-w-0 truncate">
-                          <b>{t.track.title}</b> <span className="text-zinc-600">{artistLine(t.track)}</span>
-                        </span>
-                        <span className="mb-[3px] min-w-3 flex-1 border-b border-dotted border-zinc-900/25" />
-                        <span className="shrink-0 font-mono text-[10px] tabular-nums">{number(t.plays)}×</span>
-                      </li>
-                    ))}
-                  </ol>
-                </div>
-              ) : null
-            )}
+            <p className="mb-1 text-[9px] font-black tracking-[0.3em] text-zinc-500 uppercase">Top songs</p>
+            <ol className="space-y-px">
+              {listed.map((t, i) => (
+                <li key={t.track.id} className="flex items-baseline gap-2 text-[11px] leading-[1.45]">
+                  <span className="w-4 shrink-0 font-mono text-[9px] text-zinc-500">{i + 1}</span>
+                  <span className="min-w-0 truncate">
+                    <b>{t.track.title}</b> <span className="text-zinc-600">{artistLine(t.track)}</span>
+                  </span>
+                  <span className="mb-[3px] min-w-3 flex-1 border-b border-dotted border-zinc-900/25" />
+                  <span className="shrink-0 font-mono text-[10px] tabular-nums">{number(t.plays)}×</span>
+                </li>
+              ))}
+            </ol>
           </div>
           <div className="mt-2 flex shrink-0 items-end justify-between gap-3 border-t border-zinc-900/20 pt-2.5">
             <p className="min-w-0 flex-1 text-[10px] leading-snug text-zinc-700">
-              Pressed from <b>{number(recap.minutes)}</b> minutes of listening.
+              <b>{number(recap.minutes)}</b> minutes of listening.
               {genres?.[0] && (
                 <>
                   {' '}
@@ -156,18 +149,18 @@ export function Sleeve({ recap, genres, size }: { recap: Recap; genres: string[]
 
       {/* After the record has slid out, so a saved picture never catches it halfway. */}
       <Rise delay={2.2} className="flex items-center gap-3">
-        <SleeveButton primary onClick={() => void playQueue(tracks, 0, { label: `Your ${recap.year} record` })} disabled={!tracks.length} icon={<Play size={16} fill="currentColor" />}>
-          Play the record
+        <SleeveButton primary onClick={() => void playQueue(tracks, 0, { label: `Your top songs ${recap.year}` })} disabled={!tracks.length} icon={<Play size={16} fill="currentColor" />}>
+          Play your top songs
         </SleeveButton>
         <SleeveButton
           disabled={!tracks.length}
-          onClick={() => void createHybrid(`Your ${recap.year} record`, tracks).then((p) => p && toast.success(`Saved “${p.name}”`))}
+          onClick={() => void createHybrid(`Your top songs ${recap.year}`, tracks).then((p) => p && toast.success(`Saved “${p.name}”`))}
           icon={<ListPlus size={16} />}
         >
           Save as playlist
         </SleeveButton>
         <SleeveButton disabled={saving} onClick={() => void saveImage()} icon={saving ? <LoaderCircle size={16} className="animate-spin" /> : <Download size={16} />}>
-          Save the sleeve
+          Save as picture
         </SleeveButton>
       </Rise>
     </div>

@@ -219,10 +219,15 @@ export function getRecap(year: unknown): Recap | null {
   const tracks = Object.values(stats.tracks).sort((a, b) => b.plays - a.plays || b.seconds - a.seconds)
   // An artist's picture is the cover of their most played song.
   const coverOf = new Map<string, string>()
+  // Each artist's most played songs, for the Recap to play one of theirs.
+  const songsOf = new Map<string, UnifiedTrack[]>()
   for (const tally of tracks) {
     for (const artist of tally.track.artists) {
       const key = artistKey(artist.name ?? '')
-      if (key && tally.track.artworkUrl && !coverOf.has(key)) coverOf.set(key, tally.track.artworkUrl)
+      if (!key) continue
+      if (tally.track.artworkUrl && !coverOf.has(key)) coverOf.set(key, tally.track.artworkUrl)
+      const songs = songsOf.get(key) ?? []
+      if (songs.length < 3 && tally.plays > 0) songsOf.set(key, [...songs, tally.track])
     }
   }
   const topArtists: RecapArtist[] = Object.entries(stats.artists)
@@ -232,7 +237,8 @@ export function getRecap(year: unknown): Recap | null {
       name: artist.name,
       plays: artist.plays,
       minutes: minutes(artist.seconds),
-      ...(coverOf.has(key) ? { artworkUrl: coverOf.get(key) } : {})
+      ...(coverOf.has(key) ? { artworkUrl: coverOf.get(key) } : {}),
+      songs: songsOf.get(key) ?? []
     }))
 
   const dayEntries = Object.entries(stats.days).filter(([, seconds]) => seconds > 0)

@@ -1,69 +1,17 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Check } from 'lucide-react'
+import { Check, Play } from 'lucide-react'
 import type { Recap } from '@core/ipc'
 import { artistLine, type UnifiedTrack } from '@core/types'
 import { Artwork } from '@/components/ui/Artwork'
+import { EqualizerBars } from '@/components/ui/EqualizerBars'
 import { Burst, EASE, Rise, number } from './parts'
 import { cx } from '@/lib/format'
 
-/** One side of an LP: about this many minutes of music. */
-const LP_MINUTES = 45
-/** An LP in its sleeve, standing in a stack. */
-const LP_CM = 0.35
-/** LPs a record crate holds. */
-const CRATE = 50
-
-/** Things about as tall as a stack of records, shortest first. */
-const HEIGHTS: [number, string][] = [
-  [30, 'a cat sitting up'],
-  [75, 'a kitchen table'],
-  [175, 'most people'],
-  [210, 'a doorway'],
-  [550, 'a giraffe'],
-  [1_000, 'a three-storey house'],
-  [Infinity, 'a lighthouse']
-]
-
-/** Your minutes as a box set of LPs, stacked. */
-export function BoxSet({ minutes }: { minutes: number }) {
-  const lps = Math.max(1, Math.round(minutes / LP_MINUTES))
-  const cm = lps * LP_CM
-  const taller = [...HEIGHTS].reverse().find(([height]) => cm >= height * 0.95)?.[1]
-  const shown = Math.min(lps, 48)
-  const height = cm >= 100 ? `${(cm / 100).toLocaleString(undefined, { maximumFractionDigits: 1 })} m` : `${Math.round(cm)} cm`
-  return (
-    <div className="flex w-full items-end gap-[6vw]">
-      <div className="flex h-[min(40vh,340px)] w-[140px] shrink-0 flex-col-reverse items-center" aria-hidden="true">
-        {Array.from({ length: shown }, (_, i) => (
-          <motion.div
-            key={i}
-            initial={{ opacity: 0, y: -120 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.45, delay: 0.3 + i * 0.06, ease: EASE }}
-            className="w-full shrink-0 rounded-[2px] border-t border-white/20"
-            style={{
-              height: `${100 / Math.max(shown, 12)}%`,
-              background: `hsl(${(i * 37) % 360} 55% ${32 + (i % 3) * 8}%)`,
-              transform: `translateX(${((i * 13) % 9) - 4}px)`
-            }}
-          />
-        ))}
-      </div>
-      <div className="pb-2">
-        <Rise delay={0.2}>
-          <p className="font-cozy text-[clamp(64px,8vw,132px)] leading-none font-bold tracking-tight italic">
-            {number(lps)} <span className="text-[0.45em] not-italic">LP{lps === 1 ? '' : 's'}</span>
-          </p>
-        </Rise>
-        <Rise delay={0.9}>
-          <p className="mt-5 text-[19px] font-semibold text-white/75">
-            {taller ? `${height} tall. Taller than ${taller}.` : lps >= CRATE ? `${number(Math.floor(lps / CRATE))} full crates.` : 'A shelf’s worth.'}
-          </p>
-        </Rise>
-      </div>
-    </div>
-  )
+/** One of a few lines, the same one every time for the same answer. */
+function quip(seed: string, lines: string[]): string {
+  const hash = [...seed].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 9_973, 7)
+  return lines[hash % lines.length]
 }
 
 /** One answer in a pick-one game: a song cover, or an artist (round picture). */
@@ -147,10 +95,10 @@ export function PickOne({
       <div className="mt-8 h-8">
         {picked !== null && answer ? (
           <motion.p initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} className="font-cozy text-[26px] font-semibold italic">
-            {right ? 'Nailed it.' : `Nope, it's ${answer.title}.`}
+            {right ? quip(answerId, ['Nailed it.', 'You know yourself.', 'Too easy, right?']) : quip(answerId, [`Nope! It's ${answer.title}.`, `Plot twist: it's ${answer.title}.`, `So close. It's ${answer.title}.`])}
           </motion.p>
         ) : (
-          <p className="text-[14px] text-white/45">Pick one.</p>
+          <p className="text-[14px] text-white/45">Go with your gut.</p>
         )}
       </div>
       {right && <Burst />}
@@ -214,7 +162,7 @@ export function CrateDigging({ artists }: { artists: Recap['topArtists'] }) {
       <div className="min-w-0">
         <Rise>
           <h2 className="font-cozy text-[clamp(38px,4.2vw,66px)] leading-none font-semibold tracking-tight italic">
-            Your crate
+            Your crew
           </h2>
         </Rise>
         <ol className="mt-7 space-y-1.5">
@@ -239,59 +187,166 @@ export function CrateDigging({ artists }: { artists: Recap['topArtists'] }) {
 
 const MONTH = (year: number, month: number): string => new Date(year, month, 1).toLocaleDateString(undefined, { month: 'short' })
 
-/** Your year as twelve 7-inch singles, one per month, bigger for the months you listened more. */
-export function YearInSingles({ months, year }: { months: number[]; year: number }) {
+/** A colour per month, through the seasons: winter violet, spring green, summer gold, autumn rose. */
+function monthHue(month: number): number {
+  return [265, 245, 200, 165, 140, 95, 48, 38, 22, 350, 320, 285][month]
+}
+
+/**
+ * Your year as a glowing equalizer: a bar per month, springing up in turn. The
+ * loudest month gets a gold bar and its hours.
+ */
+export function MonthEqualizer({ months, year }: { months: number[]; year: number }) {
   const max = Math.max(1, ...months)
   const top = months.indexOf(max)
+  const [hovered, setHovered] = useState<number | null>(null)
+  const time = (minutes: number): string => (minutes >= 60 ? `${number(Math.round(minutes / 60))} h` : `${number(Math.round(minutes))} min`)
   return (
     <div className="w-full">
       <Rise>
-        <h2 className="font-cozy text-[clamp(38px,4.2vw,66px)] leading-none font-semibold tracking-tight italic">
+        <h2 className="font-cozy text-[clamp(38px,4.4vw,70px)] leading-none font-semibold tracking-tight italic">
           {months[top] > 0 ? (
             <>
-              {new Date(year, top, 1).toLocaleDateString(undefined, { month: 'long' })} was your loudest month
+              <span className="text-amber-300 capitalize">{new Date(year, top, 1).toLocaleDateString(undefined, { month: 'long' })}</span> was loudest
             </>
           ) : (
             'Your year, month by month'
           )}
         </h2>
       </Rise>
-      <div className="mt-10 flex flex-wrap items-end gap-x-4 gap-y-6">
+      <div className="mt-14 flex h-[min(42vh,340px)] max-w-[900px] items-end gap-[1.4%]">
         {months.map((minutes, month) => {
           const level = minutes / max
-          const size = 44 + level * 76
           const isTop = month === top && minutes > 0
+          const isHovered = hovered === month
+          const hue = monthHue(month)
           return (
-            <motion.div
+            <div
               key={month}
-              initial={{ opacity: 0, y: 30, rotate: -90 }}
-              animate={{ opacity: 1, y: 0, rotate: 0 }}
-              transition={{ duration: 0.8, delay: 0.3 + month * 0.07, ease: EASE }}
-              className="flex flex-col items-center gap-2"
+              className="flex h-full flex-1 flex-col items-center justify-end gap-2.5"
+              onMouseEnter={() => setHovered(month)}
+              onMouseLeave={() => setHovered((h) => (h === month ? null : h))}
             >
-              <div
-                className={cx('relative rounded-full shadow-[0_12px_30px_-12px_rgba(0,0,0,0.9)]', minutes <= 0 && 'opacity-30')}
-                style={{
-                  width: size,
-                  height: size,
-                  background: 'repeating-radial-gradient(circle, #141318 0 2px, #1d1c22 2px 3px)',
-                  animation: minutes > 0 ? `st-spin ${isTop ? 2.2 : 5}s linear infinite` : undefined
-                }}
+              {/* The bars spring up in turn, then stay put; hover one for its hours. */}
+              <motion.div
+                className="relative w-full origin-bottom"
+                style={{ height: `${Math.max(3, level * 100)}%`, opacity: minutes > 0 ? 1 : 0.25 }}
+                initial={{ scaleY: 0 }}
+                animate={{ scaleY: 1 }}
+                transition={{ type: 'spring', stiffness: 120, damping: 11, delay: 0.3 + month * 0.07 }}
               >
                 <div
-                  className={cx('absolute inset-[34%] rounded-full', isTop ? 'bg-amber-300' : 'bg-white/70')}
-                  style={{ opacity: 0.35 + level * 0.65 }}
+                  className="size-full rounded-t-full rounded-b-md transition-[filter] duration-200"
+                  style={{
+                    background: isTop
+                      ? 'linear-gradient(to top, #b45309, #fcd34d)'
+                      : `linear-gradient(to top, hsl(${hue} 70% 30%), hsl(${hue} 85% 62%))`,
+                    boxShadow: minutes > 0 ? `0 0 ${isTop ? 34 : 18}px ${isTop ? 'rgba(252,211,77,0.55)' : `hsl(${hue} 85% 55% / 0.35)`}` : undefined,
+                    filter: isHovered ? 'brightness(1.3)' : undefined
+                  }}
                 />
-                <div className="absolute inset-[47%] rounded-full bg-[#0b0a0c]" />
-              </div>
-              <span className={cx('text-[11px] font-bold tracking-widest uppercase', isTop ? 'text-amber-300' : 'text-white/50')}>
+                {/* Above the bar, so it never takes the bar's height. */}
+                <AnimatePresence>
+                  {(isTop || isHovered) && (
+                    <motion.span
+                      key={isTop ? 'top' : 'hover'}
+                      initial={{ opacity: 0, y: 8, scale: 0.7 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: 6, scale: 0.8, transition: { duration: 0.15 } }}
+                      transition={{ type: 'spring', stiffness: 320, damping: 16, delay: isTop && !isHovered ? 1.5 : 0 }}
+                      className={cx(
+                        'pointer-events-none absolute bottom-full left-1/2 mb-2 -translate-x-1/2 rounded-full px-2.5 py-1 text-[12px] font-black whitespace-nowrap',
+                        isTop ? 'bg-amber-300 text-black shadow-[0_0_24px_rgba(252,211,77,0.6)]' : 'bg-white/90 text-black shadow-lg'
+                      )}
+                    >
+                      {time(minutes)}
+                    </motion.span>
+                  )}
+                </AnimatePresence>
+              </motion.div>
+              <motion.span
+                className={cx(
+                  'text-[11px] font-bold tracking-widest uppercase transition-colors',
+                  isTop ? 'text-amber-300' : isHovered ? 'text-white' : 'text-white/50'
+                )}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ delay: 0.6 + month * 0.07 }}
+              >
                 {MONTH(year, month)}
-              </span>
-              <span className="-mt-1.5 font-mono text-[10px] text-white/40 tabular-nums">{number(Math.round(minutes / 60))}h</span>
-            </motion.div>
+              </motion.span>
+            </div>
           )
         })}
       </div>
+    </div>
+  )
+}
+
+/**
+ * Your other top songs as a list you can play from: tap one to hear it (from its
+ * chorus); the one playing shows moving bars.
+ */
+export function SongPicker({
+  items,
+  start,
+  playingId,
+  onPlay
+}: {
+  items: { track: UnifiedTrack; plays: number }[]
+  start: number
+  playingId: string | null
+  onPlay: (track: UnifiedTrack) => void
+}) {
+  return (
+    <div>
+      <ol className="space-y-0.5">
+        {items.map(({ track, plays }, i) => {
+          const playing = track.id === playingId
+          return (
+            <Rise key={track.id} delay={0.25 + i * 0.07}>
+              <li>
+                <button
+                  type="button"
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    onPlay(track)
+                  }}
+                  className={cx(
+                    'group flex w-full items-center gap-3 rounded-xl px-2 py-1 text-left text-[15px] transition',
+                    playing ? 'bg-white/12' : 'hover:bg-white/8'
+                  )}
+                >
+                  <span className="grid w-7 shrink-0 place-items-center font-mono text-[12px] text-white/45 tabular-nums">
+                    {playing ? (
+                      <EqualizerBars playing className="text-spotify" />
+                    ) : (
+                      <>
+                        <span className="group-hover:hidden">{String(start + i).padStart(2, '0')}</span>
+                        <Play size={14} fill="currentColor" className="hidden text-white group-hover:block" />
+                      </>
+                    )}
+                  </span>
+                  <Artwork src={track.artworkUrl} alt="" className="size-8 shrink-0" />
+                  <span className="min-w-0 flex-1 truncate">
+                    <span className={cx('font-semibold', playing ? 'text-spotify' : 'text-white')}>{track.title}</span>
+                    <span className="text-white/50"> — {artistLine(track)}</span>
+                  </span>
+                  <span className="shrink-0 font-mono text-[13px] text-white/60 tabular-nums">{number(plays)}×</span>
+                </button>
+              </li>
+            </Rise>
+          )
+        })}
+      </ol>
+      <motion.p
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ delay: 1 }}
+        className="mt-3 pl-2 text-[13px] text-white/45"
+      >
+        Tap a song to hear it.
+      </motion.p>
     </div>
   )
 }

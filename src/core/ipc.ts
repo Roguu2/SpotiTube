@@ -451,6 +451,8 @@ export interface RecapArtist {
   minutes: number
   /** Cover of their most played song, standing in for a photo. */
   artworkUrl?: string
+  /** Their most played songs of the year, up to three, most played first. */
+  songs: UnifiedTrack[]
 }
 
 /** A year of listening, for the end-of-year Recap. */

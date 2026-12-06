@@ -140,17 +140,19 @@ It works straight away with sample playlists, and you can connect your own accou
 - **Sleep timer** — the moon button in the player bar stops playback after 15–90 minutes or at the end of the track.
 - **Recently played** — every track you listen to for 30 s or more (or half of a shorter one), grouped by day, with
   **Jump back in** cards for the playlists you played from. Clear it any time in Settings.
-- **Recap** — your year pressed on vinyl, more to play with than to read. Every groove of a spinning record is a day
-  of your year (one turn per month, brighter the more you listened); grab the record to scratch it. The tonearm
-  travels through the year as Side A and Side B play out in big numbers and short tags: your first song, minutes
-  (vs last year), your year as a stack of LPs, two quick games (your most played song? your #1 artist?), your heavy
-  rotation, the rest of the tracklist, crate digging, your lineup poster, your sound (genres from MusicBrainz),
-  twelve singles, your peak hour, the loudest day (its groove lights up) and your top station, with confetti for the
-  big reveals. A mix of your top songs plays underneath, each song in full: it changes only when your #1 is revealed
-  or when you pick a song in the game. *Soundtrack off* turns it off, and whatever you were listening to comes back
-  when the Recap closes (the mix doesn't count as listening). The hidden track is a sleeve made from your year, to
-  save as a picture; play the record or save it as a playlist. In the sidebar in December and January; *Your year so
-  far* in Recently played opens it any time. Counted on this computer only, from the time you actually listen.
+- **Recap** — your year in music, more to play with than to read. A spinning record shows every day of your year as a
+  ring of light (brighter the more you listened), and you can grab it and spin it. Numbered chapters play out in big
+  numbers and short tags: your first song, minutes (vs last year), two quick games (your most played song? your #1
+  artist?), your top song, your other top songs, your top artists and a lineup poster, your genres (from
+  MusicBrainz), your months as a glowing equalizer (hover a month for its hours), whether you're a night owl or an
+  early bird, your biggest day and your top radio station. The light behind it takes its colours from the cover on
+  screen, your covers float up behind the song chapters, your minutes roll in like a counter, and before your top
+  song is revealed a rush of your covers flies past until it lands, with confetti. At the end the record slows down
+  and a summary card appears. Your top songs play underneath and move on every few chapters: the year's first song,
+  the right answer after each game, your #1 at its reveal and again at the end. *Soundtrack off* turns it off, and
+  whatever you were listening to comes back when the Recap closes (it doesn't count as listening). Save the summary
+  as a picture, play your top songs or save them as a playlist. In the sidebar in December and January; *Your year
+  so far* in Recently played opens it any time. Counted on this computer only, from the time you actually listen.
 - **Resume where you left off** — the queue, shuffle/repeat and the playing track come back on launch, paused at the
   same spot. Drag the seek bar before pressing play to start somewhere else. Can be turned off in Settings. The window
   size and position and the last open view are restored too.

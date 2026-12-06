@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { Recap } from '@core/ipc'
+import type { UnifiedTrack } from '@core/types'
 import { reportListening } from '@/lib/listeningStats'
 import { useSettingsStore } from './useSettingsStore'
 import { toast } from './useToastStore'
@@ -17,6 +18,8 @@ interface RecapState {
   status: 'idle' | 'loading' | 'ready' | 'empty' | 'error'
   /** Most listened genres, from the top artists' MusicBrainz tags; null while loading. */
   genres: string[] | null
+  /** A few of your songs for each genre, by the top artists tagged with it. */
+  genreSongs: Record<string, UnifiedTrack[]>
   /** The year before, when there is one, to compare with. */
   previous: Recap | null
   /** The Recap plays its soundtrack (your songs) as you go through it. */
@@ -45,7 +48,10 @@ export function seasonYear(now = new Date()): number | null {
   return null
 }
 
-async function loadGenres(recap: Recap): Promise<string[]> {
+/** Songs shown per genre. */
+const SONGS_PER_GENRE = 3
+
+async function loadGenres(recap: Recap): Promise<{ genres: string[]; songs: Record<string, UnifiedTrack[]> }> {
   const scores = new Map<string, number>()
   const artists = recap.topArtists.slice(0, GENRE_ARTISTS)
   const tags = await Promise.all(artists.map((a) => window.electronAPI.lyrics.genres(a.name).catch(() => [] as string[])))
@@ -55,10 +61,27 @@ async function loadGenres(recap: Recap): Promise<string[]> {
       scores.set(tag, (scores.get(tag) ?? 0) + Math.max(1, artist.minutes) * (1 / (rank + 1)))
     })
   })
-  return [...scores]
+  const genres = [...scores]
     .sort((a, b) => b[1] - a[1])
     .slice(0, TOP_GENRES)
     .map(([tag]) => tag)
+
+  // Each genre's songs: the most played songs of the artists tagged with it, your favourite artists first,
+  // one song per artist before a second, so a genre isn't all one artist.
+  const songs: Record<string, UnifiedTrack[]> = {}
+  for (const genre of genres) {
+    const tagged = artists.filter((_, i) => tags[i].includes(genre))
+    const picked: UnifiedTrack[] = []
+    for (let round = 0; round < SONGS_PER_GENRE && picked.length < SONGS_PER_GENRE; round++) {
+      for (const artist of tagged) {
+        const song = artist.songs?.[round]
+        if (song && !picked.some((t) => t.id === song.id)) picked.push(song)
+        if (picked.length === SONGS_PER_GENRE) break
+      }
+    }
+    songs[genre] = picked
+  }
+  return { genres, songs }
 }
 
 export const useRecapStore = create<RecapState>((set, get) => ({
@@ -68,6 +91,7 @@ export const useRecapStore = create<RecapState>((set, get) => ({
   recap: null,
   status: 'idle',
   genres: null,
+  genreSongs: {},
   previous: null,
   soundOn: storedSoundOn(),
 
@@ -83,7 +107,7 @@ export const useRecapStore = create<RecapState>((set, get) => ({
     // Count what's been heard just now, too.
     reportListening()
     useSettingsStore.getState().toggleNowPlaying(false)
-    set({ open: true, year, recap: null, status: 'loading', genres: null, previous: null })
+    set({ open: true, year, recap: null, status: 'loading', genres: null, genreSongs: {}, previous: null })
     try {
       const recap = await window.electronAPI.stats.getRecap(year)
       if (get().year !== year) return
@@ -92,7 +116,7 @@ export const useRecapStore = create<RecapState>((set, get) => ({
         return
       }
       set({ recap, status: 'ready' })
-      void loadGenres(recap).then((genres) => get().year === year && set({ genres }))
+      void loadGenres(recap).then(({ genres, songs }) => get().year === year && set({ genres, genreSongs: songs }))
       // Only a year that has a Recap: asking about any other would start a file for it.
       void (get().years.length ? Promise.resolve() : get().loadYears())
         .then(() => (get().years.includes(year - 1) ? window.electronAPI.stats.getRecap(year - 1) : null))

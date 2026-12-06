@@ -6,12 +6,12 @@ export const EASE = [0.16, 1, 0.3, 1] as const
 
 export const number = (n: number): string => n.toLocaleString()
 
-/** What kind of listener the busiest hour makes you, and the record edition that goes with it. */
-export function personality(hour: number): { title: string; edition: string; line: string } {
-  if (hour >= 5 && hour < 11) return { title: 'Morning press', edition: 'Sunrise edition', line: 'Your records spin up with the sun.' }
-  if (hour >= 11 && hour < 17) return { title: 'Daylight session', edition: 'Daylight edition', line: 'The music runs while the sun is up.' }
-  if (hour >= 17 && hour < 22) return { title: 'Golden hour', edition: 'Golden hour edition', line: 'Your days wind down with a soundtrack.' }
-  return { title: 'After hours', edition: 'After hours edition', line: 'Your best listening happens after dark.' }
+/** What kind of listener the busiest hour of the day makes you. */
+export function personality(hour: number): { title: string; line: string } {
+  if (hour >= 5 && hour < 11) return { title: 'Early bird', line: 'Music before coffee. Respect.' }
+  if (hour >= 11 && hour < 17) return { title: 'Daytime listener', line: 'Soundtracking the nine-to-five.' }
+  if (hour >= 17 && hour < 22) return { title: 'Evening listener', line: 'Every sunset deserves a soundtrack.' }
+  return { title: 'Night owl', line: 'Sleep? Never heard of it.' }
 }
 
 /** Fades, lifts and un-blurs its children into place. */
