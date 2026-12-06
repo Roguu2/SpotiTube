@@ -8,7 +8,7 @@ import { TrackList } from './TrackList'
 import { useHistoryStore } from '@/store/useHistoryStore'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { usePlayerStore } from '@/store/usePlayerStore'
-import { useRecapStore } from '@/store/useRecapStore'
+import { seasonYear, useRecapStore } from '@/store/useRecapStore'
 
 const CONTEXT = { label: 'Recently played' }
 const MAX_JUMP_BACK = 6
@@ -76,6 +76,8 @@ export function HistoryView() {
   const playlists = useLibraryStore((s) => s.playlists)
   const playQueue = usePlayerStore((s) => s.playQueue)
   const openRecap = useRecapStore((s) => s.openRecap)
+  // Like the sidebar entry, the Recap only opens in December and January.
+  const recapYear = seasonYear()
 
   const sections = useMemo(() => groupByDay(plays), [plays])
   const allTracks = useMemo(() => sections.flatMap((s) => s.tracks), [sections])
@@ -106,9 +108,11 @@ export function HistoryView() {
             >
               <Play size={20} fill="currentColor" className="translate-x-px" />
             </button>
-            <Button variant="secondary" onClick={() => void openRecap(new Date().getFullYear())}>
-              <Sparkles size={15} /> Your {new Date().getFullYear()} so far
-            </Button>
+            {recapYear !== null && (
+              <Button variant="secondary" onClick={() => void openRecap(recapYear)}>
+                <Sparkles size={15} /> Your {recapYear} Recap
+              </Button>
+            )}
             <Button variant="ghost" onClick={() => void clear()}>
               <Trash size={15} /> Clear history
             </Button>

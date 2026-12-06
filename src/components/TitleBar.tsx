@@ -21,11 +21,10 @@ export function TitleBar({ platform }: TitleBarProps) {
       onDoubleClick={() => window.electronAPI.window.toggleMaximize()}
     >
       {/* macOS traffic lights sit in the first ~80px (hiddenInset). */}
-      <div className={`flex items-center gap-2.5 ${isMac ? 'pl-20' : 'pl-4'}`}>
+      <div className={`flex items-center gap-3 ${isMac ? 'pl-20' : 'pl-4'}`}>
         <Logo />
-        <span className="text-[13px] font-semibold tracking-tight text-zinc-200">
-          Spoti<span className="bg-gradient-to-r from-spotify to-ytmusic bg-clip-text text-transparent">Tube</span>
-        </span>
+        {/* Quiet, widely spaced wordmark: the line-drawn logo carries the colour. */}
+        <span className="text-[11px] font-semibold tracking-[0.32em] text-zinc-300 uppercase">SpotiTube</span>
       </div>
 
       {!isMac && (
@@ -79,13 +78,18 @@ function Logo() {
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
       <defs>
-        <linearGradient id="st-logo" x1="0" y1="0" x2="1" y2="1">
+        <linearGradient id="st-logo" x1="0" y1="0" x2="24" y2="24" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#1DB954" />
           <stop offset="100%" stopColor="#FF0000" />
         </linearGradient>
       </defs>
-      <circle cx="12" cy="12" r="11" fill="url(#st-logo)" />
-      <path d="M9.5 7.5v9l7-4.5z" fill="#09090b" />
+      {/* Line drawing of a record with a play glyph, matching the app icon. */}
+      <g fill="none" stroke="url(#st-logo)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="12" cy="12" r="10" />
+        <path d="M5.1 10.1A7.4 7.4 0 0 1 10.1 5.1" />
+        <path d="M18.9 13.9A7.4 7.4 0 0 1 13.9 18.9" />
+        <path d="M10.2 8.9v6.2l5-3.1z" />
+      </g>
     </svg>
   )
 }

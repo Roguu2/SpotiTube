@@ -1,7 +1,7 @@
 /**
  * Renders the SpotiTube app icon (build/icon.png, 1024×1024) with no image
- * dependencies: a green→red gradient disc with a dark play glyph on a rounded
- * dark tile. electron-builder derives the Windows .ico and macOS .icns from it.
+ * dependencies: a line drawing of a record with a play glyph for its label, in a
+ * green→red gradient on a rounded dark tile. electron-builder derives the Windows .ico and macOS .icns from it.
  *
  *   node scripts/generate-icon.mjs
  */
@@ -37,6 +37,25 @@ function insideTriangle(x, y, [ax, ay], [bx, by], [cx, cy]) {
   return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0))
 }
 
+/** Distance from (px, py) to the segment a–b. */
+function segmentDistance(px, py, [ax, ay], [bx, by]) {
+  const vx = bx - ax
+  const vy = by - ay
+  const t = Math.min(1, Math.max(0, ((px - ax) * vx + (py - ay) * vy) / (vx * vx + vy * vy)))
+  return Math.hypot(px - (ax + vx * t), py - (ay + vy * t))
+}
+
+/** Distance from (px, py) to an arc of radius r around (cx, cy) from angle a0 to a1 (radians, a0 < a1). */
+function arcDistance(px, py, cx, cy, r, a0, a1) {
+  const angle = Math.atan2(py - cy, px - cx)
+  const wrapped = angle < a0 ? angle + 2 * Math.PI : angle
+  if (wrapped >= a0 && wrapped <= a1) return Math.abs(Math.hypot(px - cx, py - cy) - r)
+  const end = (a) => Math.hypot(px - (cx + r * Math.cos(a)), py - (cy + r * Math.sin(a)))
+  return Math.min(end(a0), end(a1))
+}
+
+const STROKE = 17 // half the line width
+
 /** Colour (RGBA, 0–255) of a single sub-pixel sample. */
 function sample(x, y) {
   // macOS-style squircle-ish tile with a margin, so the icon sits well in docks and taskbars.
@@ -44,25 +63,30 @@ function sample(x, y) {
 
   const center = SIZE / 2
   const tileShade = Math.min(1, Math.hypot(x - center, y - center * 0.6) / (SIZE * 0.75))
-  let color = mix(TILE_EDGE, TILE, tileShade)
+  const tile = mix(TILE_EDGE, TILE, tileShade)
 
-  const discRadius = 330
+  // Line drawing of a record: the outer edge, two groove highlights and a play glyph as its label.
   const d = Math.hypot(x - center, y - center)
-  if (d <= discRadius + 40) {
-    // Soft outer glow.
-    const glow = Math.max(0, 1 - (d - discRadius) / 40)
-    const t = (x + y) / (2 * SIZE)
-    const disc = mix(GREEN, RED, Math.min(1, Math.max(0, (t - 0.2) / 0.6)))
-    color = d <= discRadius ? disc : mix(color, disc, glow * 0.35)
-  }
+  const deg = Math.PI / 180
+  const play = [
+    [center - 62, center - 104],
+    [center - 62, center + 104],
+    [center + 112, center]
+  ]
+  const distance = Math.min(
+    Math.abs(d - 340),
+    arcDistance(x, y, center, center, 252, 195 * deg, 255 * deg),
+    arcDistance(x, y, center, center, 252, 15 * deg, 75 * deg),
+    segmentDistance(x, y, play[0], play[1]),
+    segmentDistance(x, y, play[1], play[2]),
+    segmentDistance(x, y, play[2], play[0])
+  )
 
-  // Play glyph, optically centred (shifted right).
-  const a = [center - 95, center - 165]
-  const b = [center - 95, center + 165]
-  const c = [center + 175, center]
-  if (insideTriangle(x, y, a, b, c)) color = TILE
-
-  return [...color, 255]
+  // Brand gradient along the lines (green top-left to red bottom-right), with a soft glow around them.
+  const line = mix(GREEN, RED, Math.min(1, Math.max(0, ((x + y) / (2 * SIZE) - 0.2) / 0.6)))
+  if (distance <= STROKE) return [...line, 255]
+  const glow = Math.max(0, 1 - (distance - STROKE) / 34)
+  return [...mix(tile, line, glow * glow * 0.3), 255]
 }
 
 const pixels = Buffer.alloc(SIZE * SIZE * 4)
