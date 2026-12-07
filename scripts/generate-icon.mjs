@@ -1,8 +1,8 @@
 /**
  * Renders the SpotiTube app icon (build/icon.png, 1024×1024) with no image
  * dependencies: a line drawing of a record with a play glyph for its label, in a
- * green→red gradient on a transparent background, the same mark as the logo in the
- * title bar. electron-builder derives the Windows .ico and macOS .icns from it, and
+ * green→red gradient over a dark disc, the same mark as the logo in the title bar.
+ * Outside the record the image is transparent, so there is no square tile. electron-builder derives the Windows .ico and macOS .icns from it, and
  * the window uses it for its taskbar icon. Also draws the tray icon at each size
  * the tray asks for (build/tray-<size>.png), pixel for pixel and with bolder lines
  * than a scaled-down icon would have, so it stays crisp at 16 px.
@@ -21,6 +21,8 @@ const BUILD = resolve(dirname(fileURLToPath(import.meta.url)), '../build')
 
 const GREEN = [29, 185, 84]
 const RED = [255, 0, 0]
+const DISC_CENTER = [32, 32, 38]
+const DISC_EDGE = [18, 18, 22] // --color-surface
 
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t)
 
@@ -82,9 +84,13 @@ function sample(px, py, stroke, scale, simple) {
         glyph
       )
 
-  // Brand gradient along the lines (green top-left to red bottom-right); nothing behind them.
+  // Brand gradient along the lines (green top-left to red bottom-right).
   const line = mix(GREEN, RED, Math.min(1, Math.max(0, ((px + py) / (2 * SIZE) - 0.15) / 0.7)))
-  return distance <= stroke ? [...line, 255] : [0, 0, 0, 0]
+  if (distance <= stroke) return [...line, 255]
+  // The record itself: a dark disc in the app's surface colour, a touch lighter in the
+  // middle, so the lines stay visible on a light taskbar. Nothing outside the edge.
+  if (d <= 340) return [...mix(DISC_CENTER, DISC_EDGE, d / 340), 255]
+  return [0, 0, 0, 0]
 }
 
 /** RGBA pixels of the drawing at `size` px, with lines `stroke` thick and `margin` px (at 1024) left around it. */
