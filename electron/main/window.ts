@@ -3,6 +3,8 @@ import { join } from 'node:path'
 import { is } from '@electron-toolkit/utils'
 import { IpcChannels } from '@core/ipc'
 import { initialWindowBounds, NORMAL_MIN_SIZE, trackWindowState, wasMaximized } from './services/windowState'
+// The app icon (transparent, no tile), so the taskbar shows it even when running unpackaged.
+import appIcon from '../../build/icon.png?asset'
 
 const BACKGROUND = '#09090b'
 
@@ -17,6 +19,7 @@ export function createMainWindow(): BrowserWindow {
     show: false,
     backgroundColor: BACKGROUND,
     title: 'SpotiTube',
+    icon: appIcon,
     autoHideMenuBar: true,
     // macOS keeps native traffic lights inset into our custom titlebar;
     // Windows/Linux go fully frameless and render their own controls.

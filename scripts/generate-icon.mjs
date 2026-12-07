@@ -1,7 +1,9 @@
 /**
  * Renders the SpotiTube app icon (build/icon.png, 1024×1024) with no image
  * dependencies: a line drawing of a record with a play glyph for its label, in a
- * green→red gradient on a rounded dark tile. electron-builder derives the Windows .ico and macOS .icns from it.
+ * green→red gradient on a transparent background, the same mark as the logo in the
+ * title bar. electron-builder derives the Windows .ico and macOS .icns from it, and
+ * the window uses it for its taskbar icon.
  *
  *   node scripts/generate-icon.mjs
  */
@@ -16,18 +18,8 @@ const OUT = resolve(dirname(fileURLToPath(import.meta.url)), '../build/icon.png'
 
 const GREEN = [29, 185, 84]
 const RED = [255, 0, 0]
-const TILE = [9, 9, 11]
-const TILE_EDGE = [24, 24, 29]
 
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t)
-
-function roundedRectCoverage(x, y, inset, radius) {
-  const min = inset
-  const max = SIZE - inset
-  const cx = Math.min(Math.max(x, min + radius), max - radius)
-  const cy = Math.min(Math.max(y, min + radius), max - radius)
-  return Math.hypot(x - cx, y - cy) <= radius && x >= min && x <= max && y >= min && y <= max
-}
 
 function insideTriangle(x, y, [ax, ay], [bx, by], [cx, cy]) {
   const sign = (px, py, qx, qy, rx, ry) => (px - rx) * (qy - ry) - (qx - rx) * (py - ry)
@@ -54,16 +46,16 @@ function arcDistance(px, py, cx, cy, r, a0, a1) {
   return Math.min(end(a0), end(a1))
 }
 
-const STROKE = 17 // half the line width
+const STROKE = 30 // half the line width (in the drawing's own units), bold enough to read at 16 px
+// The drawing is laid out for a 340 px record; this blows it up to fill the canvas edge to edge.
+const SCALE = (SIZE / 2 - STROKE * 1.4 - 4) / (340 + STROKE)
 
 /** Colour (RGBA, 0–255) of a single sub-pixel sample. */
-function sample(x, y) {
-  // macOS-style squircle-ish tile with a margin, so the icon sits well in docks and taskbars.
-  if (!roundedRectCoverage(x, y, 64, 200)) return [0, 0, 0, 0]
-
+function sample(px, py) {
   const center = SIZE / 2
-  const tileShade = Math.min(1, Math.hypot(x - center, y - center * 0.6) / (SIZE * 0.75))
-  const tile = mix(TILE_EDGE, TILE, tileShade)
+  // Back into the drawing's units, so the shapes below keep their numbers.
+  const x = center + (px - center) / SCALE
+  const y = center + (py - center) / SCALE
 
   // Line drawing of a record: the outer edge, two groove highlights and a play glyph as its label.
   const d = Math.hypot(x - center, y - center)
@@ -82,11 +74,9 @@ function sample(x, y) {
     segmentDistance(x, y, play[2], play[0])
   )
 
-  // Brand gradient along the lines (green top-left to red bottom-right), with a soft glow around them.
-  const line = mix(GREEN, RED, Math.min(1, Math.max(0, ((x + y) / (2 * SIZE) - 0.2) / 0.6)))
-  if (distance <= STROKE) return [...line, 255]
-  const glow = Math.max(0, 1 - (distance - STROKE) / 34)
-  return [...mix(tile, line, glow * glow * 0.3), 255]
+  // Brand gradient along the lines (green top-left to red bottom-right); nothing behind them.
+  const line = mix(GREEN, RED, Math.min(1, Math.max(0, ((px + py) / (2 * SIZE) - 0.15) / 0.7)))
+  return distance <= STROKE ? [...line, 255] : [0, 0, 0, 0]
 }
 
 const pixels = Buffer.alloc(SIZE * SIZE * 4)
