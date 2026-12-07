@@ -1,5 +1,6 @@
 import { EMPTY_LOOP, sanitizeLoop, type LoopRegion } from '@core/dsp'
 import type { TransportState } from './AudioEngine'
+import { volumeGain } from './volume'
 
 const ORIGIN = 'https://www.youtube-nocookie.com'
 const READY_TIMEOUT_MS = 15_000
@@ -87,8 +88,8 @@ const IDLE: TransportState = {
   error: null
 }
 
-/** Quietest level the embed plays at: YouTube treats every volume from 1 to 5 as 5. */
-const MIN_EMBED_VOLUME = 5
+/** Quietest level the embed plays at: YouTube's volume is a whole number, 1–100 (0 is silence). */
+const MIN_EMBED_VOLUME = 1
 
 /** Fade lengths. A skip fades the old track out quickly and the new one in once it actually plays. */
 const SKIP_FADE_OUT_MS = 220
@@ -96,18 +97,15 @@ const SKIP_FADE_IN_MS = 450
 const PAUSE_FADE_MS = 160
 const RESUME_FADE_MS = 300
 const FADE_STEP_MS = 30
-/** Fades run in decibels down to this, which sounds even; YouTube's floor of 5 % sits just above it. */
+/** Fades run in decibels down to this, which sounds even. */
 const FADE_FLOOR_DB = -30
 
 /**
- * Maps the 0–1 slider to YouTube's whole-number 5–100 volume (linear gain) on an
- * exponential curve, so every slider step changes loudness by the same number of
- * decibels (about 2.6 dB per 10 %) instead of the bottom fifth of the slider
- * collapsing onto YouTube's floor.
+ * Maps the 0–1 slider to YouTube's whole-number 1–100 volume (a linear gain), on the
+ * same curve as our own audio engine, so the slider sounds the same on either.
  */
 export function embedVolume(volume: number): number {
-  const v = Math.min(1, Math.max(0, volume))
-  return Math.round(MIN_EMBED_VOLUME * (100 / MIN_EMBED_VOLUME) ** v)
+  return Math.max(MIN_EMBED_VOLUME, Math.round(volumeGain(volume) * 100))
 }
 
 /**
@@ -362,8 +360,9 @@ export class YouTubeEmbedPlayer {
       // so silence has to be an explicit mute.
       this.command('mute')
     } else {
-      this.sendLevel()
+      // Unmute first: YouTube's unMute lifts any volume under 5 back up to 5.
       this.command('unMute')
+      this.sendLevel()
     }
     this.command('setPlaybackRate', [this.rate])
   }

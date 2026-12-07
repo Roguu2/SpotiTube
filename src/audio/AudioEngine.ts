@@ -11,6 +11,7 @@ import {
   type ReverbSettings
 } from '@core/dsp'
 import { generateImpulse } from './impulse'
+import { volumeGain } from './volume'
 import pitchShifterUrl from './worklets/pitchShifter.worklet.ts?worker&url'
 
 export interface TransportState {
@@ -366,8 +367,8 @@ export class AudioEngine {
   }
 
   private applyVolume(): void {
-    // Perceptual (squared) curve so the slider feels linear in loudness.
-    const gain = this.muted ? 0 : this.volume * this.volume
+    // Same decibel curve as the YouTube player, so the slider feels linear in loudness.
+    const gain = this.muted ? 0 : volumeGain(this.volume)
     this.ramp(this.volumeNode.gain, gain)
   }
 
