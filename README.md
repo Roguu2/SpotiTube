@@ -142,13 +142,15 @@ It works straight away with sample playlists, and you can connect your own accou
   **Jump back in** cards for the playlists you played from. Clear it any time in Settings.
 - **Recap** — your year in music, more to play with than to read. A spinning record shows every day of your year as a
   ring of light (brighter the more you listened), and you can grab it and spin it. Numbered chapters play out in big
-  numbers and short tags: your first song, minutes (vs last year), two quick games (your most played song? your #1
-  artist?), your top song, your other top songs, your top artists and a lineup poster, your genres (from
-  MusicBrainz), your months as a glowing equalizer (hover a month for its hours), whether you're a night owl or an
-  early bird, your biggest day and your top radio station. The light behind it takes its colours from the cover on
+  numbers that say what they mean ("14 hours", "played 46 times", "music on 295 days"): your first song, how long
+  you listened (with something to compare it to, and vs last year), two quick games (your most played song? your #1
+  artist?), your top song, your other top songs counted down, your top artists and a lineup poster, your genres
+  (from MusicBrainz) as stickers, your months as a glowing equalizer (hover a month for its hours), your day as a bar
+  per hour (hover one for that hour) with whether you're a night owl or an early bird, your biggest day and your top
+  radio station. The light behind it takes its colours from the cover on
   screen, your covers float up behind the song chapters, your minutes roll in like a counter, and before your top
   song is revealed a rush of your covers flies past until it lands, with confetti. At the end the record slows down
-  and a summary card appears. Your top songs play underneath and move on every few chapters: the year's first song,
+  and its sleeve appears, with your top songs and your year's numbers on the back. Your top songs play underneath and move on every few chapters: the year's first song,
   the right answer after each game, your #1 at its reveal and again at the end. *Soundtrack off* turns it off, and
   whatever you were listening to comes back when the Recap closes (it doesn't count as listening). Save the summary
   as a picture, play your top songs or save them as a playlist. In the sidebar in December and January; *Your year

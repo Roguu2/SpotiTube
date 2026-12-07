@@ -6,6 +6,33 @@ export const EASE = [0.16, 1, 0.3, 1] as const
 
 export const number = (n: number): string => n.toLocaleString()
 
+/** "14 hours", "2.7 hours" or "45 minutes": whichever reads best. */
+export function duration(minutes: number): { value: number; unit: string } {
+  if (minutes < 120) return { value: Math.round(minutes), unit: Math.round(minutes) === 1 ? 'minute' : 'minutes' }
+  const hours = minutes / 60
+  return { value: hours < 10 ? Math.round(hours * 10) / 10 : Math.round(hours), unit: 'hours' }
+}
+
+export function durationText(minutes: number): string {
+  const { value, unit } = duration(minutes)
+  return `${value.toLocaleString()} ${unit}`
+}
+
+/** Something everyone knows the length of, so a total feels real. */
+export function comparison(minutes: number): string | null {
+  const hours = minutes / 60
+  if (hours >= 48) return `That's ${(hours / 24).toLocaleString(undefined, { maximumFractionDigits: 1 })} whole days of music, nonstop.`
+  if (hours >= 8) {
+    const flights = Math.round(hours / 8)
+    return `Enough music for ${flights} flight${flights === 1 ? '' : 's'} across the Atlantic.`
+  }
+  if (hours >= 2) {
+    const films = Math.round(hours / 2)
+    return `As long as ${films} movie${films === 1 ? '' : 's'}, back to back.`
+  }
+  return null
+}
+
 /** What kind of listener the busiest hour of the day makes you. */
 export function personality(hour: number): { title: string; line: string } {
   if (hour >= 5 && hour < 11) return { title: 'Early bird', line: 'Music before coffee. Respect.' }

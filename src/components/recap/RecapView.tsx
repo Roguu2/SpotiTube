@@ -8,7 +8,7 @@ import { Tonearm, VinylRecord, grooveRadius } from './VinylRecord'
 import { Sleeve } from './Sleeve'
 import { CrateDigging, MonthEqualizer, PickOne, SongPicker, songOptions, type PickOption } from './chapters'
 import { useRecapSoundtrack } from './useRecapSoundtrack'
-import { Burst, EASE, Rise, number, personality } from './parts'
+import { Burst, EASE, Rise, comparison, duration, durationText, number, personality } from './parts'
 import { Aurora, CoverTunnel, FloatingCovers, Odometer, RisingLetters, SpotlightDust, usePalette } from './effects'
 import { playSpinDown } from './vinylSounds'
 import { useRecapStore } from '@/store/useRecapStore'
@@ -60,7 +60,7 @@ interface Chapter {
 const INTRO_MS: Record<NonNullable<Chapter['intro']>, number> = { tunnel: 3_400, 'spin-down': 2_800 }
 
 function hourLabel(hour: number): string {
-  return new Date(2000, 0, 1, hour).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+  return new Date(2000, 0, 1, hour).toLocaleTimeString(undefined, { hour: 'numeric' })
 }
 
 /** Big italic serif headline, liner-notes style. Plain text comes in word by word. */
@@ -131,41 +131,71 @@ function LineupPoster({ artists }: { artists: Recap['topArtists'] }) {
   )
 }
 
-/** Listening through the day as a 24-hour dial. */
-function HourDial({ hours, peak }: { hours: number[]; peak: number }) {
+/** Listening through the day: a bar per hour, the busiest in gold, times underneath. */
+function HourBars({ hours, peak }: { hours: number[]; peak: number }) {
   const max = Math.max(1, ...hours)
-  const size = 220
-  const c = size / 2
+  const [hovered, setHovered] = useState<number | null>(null)
   return (
-    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-label="Listening by hour of the day">
-      <circle cx={c} cy={c} r={44} className="fill-none stroke-white/10" />
-      {hours.map((m, h) => {
-        const a = (h / 24) * Math.PI * 2 - Math.PI / 2
-        const inner = 50
-        const outer = inner + 8 + (m / max) * 50
-        return (
-          <motion.line
-            key={h}
-            x1={c + Math.cos(a) * inner}
-            y1={c + Math.sin(a) * inner}
-            initial={{ x2: c + Math.cos(a) * inner, y2: c + Math.sin(a) * inner }}
-            animate={{ x2: c + Math.cos(a) * outer, y2: c + Math.sin(a) * outer }}
-            transition={{ duration: 0.9, delay: 0.4 + h * 0.03, ease: EASE }}
-            strokeWidth={h === peak ? 7 : 5}
-            strokeLinecap="round"
-            className={h === peak ? 'stroke-amber-300' : 'stroke-white/45'}
-          />
-        )
-      })}
-      {[0, 6, 12, 18].map((h) => {
-        const a = (h / 24) * Math.PI * 2 - Math.PI / 2
-        return (
-          <text key={h} x={c + Math.cos(a) * 30} y={c + Math.sin(a) * 30 + 4} textAnchor="middle" className="fill-white/50 text-[10px] font-bold">
-            {h}
-          </text>
-        )
-      })}
-    </svg>
+    <div aria-label="Listening by hour of the day">
+      <div className="flex h-[min(20vh,150px)] items-end gap-[3px]">
+        {hours.map((minutes, hour) => {
+          const isPeak = hour === peak
+          const isHovered = hovered === hour
+          return (
+            // The whole column answers to the pointer, so even a tiny bar is easy to point at.
+            <div
+              key={hour}
+              className="relative flex h-full flex-1 items-end"
+              onMouseEnter={() => setHovered(hour)}
+              onMouseLeave={() => setHovered((h) => (h === hour ? null : h))}
+            >
+              <motion.div
+                className="w-full origin-bottom rounded-t-full rounded-b-sm transition-[filter,background-color] duration-150"
+                style={{
+                  height: `${Math.max(3, (minutes / max) * 100)}%`,
+                  background: isPeak ? 'linear-gradient(to top, #b45309, #fcd34d)' : isHovered ? 'rgba(255,255,255,0.7)' : 'rgba(255,255,255,0.28)',
+                  boxShadow: isPeak ? '0 0 24px rgba(252,211,77,0.55)' : undefined,
+                  filter: isPeak && isHovered ? 'brightness(1.25)' : undefined
+                }}
+                initial={{ scaleY: 0 }}
+                animate={{ scaleY: 1 }}
+                transition={{ type: 'spring', stiffness: 140, damping: 13, delay: 0.5 + hour * 0.03 }}
+              />
+              <AnimatePresence>
+                {isHovered && (
+                  <motion.span
+                    initial={{ opacity: 0, y: 6, scale: 0.8 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 4, scale: 0.85, transition: { duration: 0.12 } }}
+                    transition={{ type: 'spring', stiffness: 380, damping: 20 }}
+                    className={cx(
+                      'pointer-events-none absolute left-1/2 z-10 mb-2 -translate-x-1/2 rounded-xl px-3 py-1.5 text-center whitespace-nowrap shadow-lg',
+                      isPeak ? 'bg-amber-300 text-black' : 'bg-white/95 text-black'
+                    )}
+                    style={{ bottom: `${Math.max(3, (minutes / max) * 100)}%` }}
+                  >
+                    <span className="block text-[12px] font-black">
+                      {hourLabel(hour)} – {hourLabel((hour + 1) % 24)}
+                    </span>
+                    <span className="block text-[11px] font-semibold opacity-70">
+                      {minutes > 0 ? `${durationText(minutes)} of music` : 'no music'}
+                    </span>
+                  </motion.span>
+                )}
+              </AnimatePresence>
+            </div>
+          )
+        })}
+      </div>
+      <div className="mt-2 flex justify-between text-[12px] font-bold text-white/50">
+        {[0, 6, 12, 18, 23].map((hour) => (
+          <span key={hour}>{hourLabel(hour)}</span>
+        ))}
+      </div>
+      <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.4 }} className="mt-2 text-[13px] text-white/45">
+        Point at a bar to see that hour.
+      </motion.p>
+    </div>
   )
 }
 
@@ -268,7 +298,7 @@ function Quip({ children, delay = 1.6 }: { children: ReactNode; delay?: number }
 
 function Chips({ children, delay = 0.6 }: { children: ReactNode; delay?: number }) {
   return (
-    <Rise delay={delay} className="mt-7 flex flex-wrap gap-2.5">
+    <Rise delay={delay} className="mt-7 flex max-w-[600px] flex-wrap gap-2.5">
       {children}
     </Rise>
   )
@@ -291,6 +321,32 @@ function GenreSong({ song, delay, plain = false }: { song: UnifiedTrack; delay: 
       <span className="truncate">
         <b className="font-semibold">{song.title}</b> <span className="text-white/55">{artistLine(song)}</span>
       </span>
+    </motion.span>
+  )
+}
+
+/** "From pop to thrash metal": your top genre against the one furthest from it (sharing no word). */
+function rangeLine(genres: string[]): string {
+  const words = new Set(genres[0].toLowerCase().split(/[\s-]+/))
+  const far = [...genres.slice(1)].reverse().find((g) => !g.toLowerCase().split(/[\s-]+/).some((w) => words.has(w)))
+  return far ? `From ${genres[0]} to ${far}. That's range.` : 'You know exactly what you like.'
+}
+
+const STICKER_TONES = ['#bef264', '#fde68a', '#f9a8d4', '#a5f3fc', '#ddd6fe']
+
+/** A genre as a sticker slapped onto the sleeve: the bigger, the more you played it. */
+function GenreSticker({ genre, rank, delay }: { genre: string; rank: number; delay: number }) {
+  const tilt = (rank % 2 ? 1 : -1) * (2 + rank)
+  return (
+    <motion.span
+      initial={{ opacity: 0, scale: 2.2, rotate: tilt * 4 }}
+      animate={{ opacity: 1, scale: 1, rotate: tilt }}
+      transition={{ type: 'spring', stiffness: 260, damping: 14, delay }}
+      className="inline-flex items-center gap-2 rounded-full px-4 py-1.5 font-black text-black lowercase shadow-[0_10px_30px_-8px_rgba(0,0,0,0.7)]"
+      style={{ background: STICKER_TONES[rank % STICKER_TONES.length], fontSize: Math.max(15, 30 - rank * 4) }}
+    >
+      <span className="font-mono text-[0.5em] opacity-60">#{rank + 1}</span>
+      {genre}
     </motion.span>
   )
 }
@@ -367,6 +423,8 @@ function buildChapters(recap: Recap, genres: string[] | null, genreSongs: Record
   }
 
   const change = previous && previous.minutes > 0 ? percentChange(recap.minutes, previous.minutes) : null
+  const listened = duration(recap.minutes)
+  const compare = comparison(recap.minutes)
   chapters.push({
     title: 'Time well spent',
     accent: '52 211 153',
@@ -376,19 +434,26 @@ function buildChapters(recap: Recap, genres: string[] | null, genreSongs: Record
     content: (
       <>
         <Rise>
-          <p className="font-cozy text-[clamp(72px,9vw,150px)] leading-none font-bold tracking-tight tabular-nums">
-            <Odometer value={recap.minutes} />
-          </p>
-          <p className="mt-1 text-[22px] font-bold text-white/80">minutes</p>
+          <Kicker>This year you listened for</Kicker>
         </Rise>
+        <Rise delay={0.1}>
+          <p className="font-cozy mt-3 text-[clamp(72px,9vw,150px)] leading-none font-bold tracking-tight tabular-nums">
+            <Odometer value={listened.value} />
+          </p>
+          <p className="font-cozy mt-1 text-[30px] font-semibold text-white/85 italic">{listened.unit}</p>
+        </Rise>
+        {compare && (
+          <Rise delay={1.4}>
+            <p className="mt-4 text-[18px] text-white/75">{compare}</p>
+          </Rise>
+        )}
         <Chips delay={0.8}>
-          <Chip>{number(recap.uniqueTracks)} songs</Chip>
+          <Chip>{number(recap.uniqueTracks)} different songs</Chip>
           <Chip>{number(recap.uniqueArtists)} artists</Chip>
-          <Chip>{number(activeDays)} days</Chip>
+          <Chip>music on {number(activeDays)} days</Chip>
           {change !== null && (
             <Chip tone="gold">
-              {change >= 0 ? '+' : '−'}
-              {number(Math.abs(change))}% vs {previous?.year}
+              {change >= 0 ? '▲' : '▼'} {number(Math.abs(change))}% {change >= 0 ? 'more' : 'less'} than {previous?.year}
             </Chip>
           )}
         </Chips>
@@ -445,8 +510,8 @@ function buildChapters(recap: Recap, genres: string[] | null, genreSongs: Record
             <p className="mt-3 text-[20px] text-white/65">{artistLine(top.track)}</p>
           </Rise>
           <Chips>
-            <Chip tone="gold">{number(top.plays)} plays</Chip>
-            <Chip>{number(top.minutes)} min</Chip>
+            <Chip tone="gold">played {number(top.plays)} times</Chip>
+            <Chip>{durationText(top.minutes)} of this song</Chip>
           </Chips>
           <Quip>{top.plays >= 50 ? 'No judgement. Okay, maybe a little.' : 'A classic in the making.'}</Quip>
         </>
@@ -467,6 +532,9 @@ function buildChapters(recap: Recap, genres: string[] | null, genreSongs: Record
         <div className="w-full max-w-[540px]">
           <Rise>
             <Headline>Also on repeat</Headline>
+          </Rise>
+          <Rise delay={0.15}>
+            <p className="mt-3 text-[16px] text-white/65">Your next {Math.min(5, rest.length)} most played songs, counted down.</p>
           </Rise>
         </div>
       ),
@@ -527,7 +595,7 @@ function buildChapters(recap: Recap, genres: string[] | null, genreSongs: Record
             <LineupPoster artists={recap.topArtists} />
           </div>
           <Chips delay={1}>
-            <Chip tone="gold">{number(headliner.minutes)} min</Chip>
+            <Chip tone="gold">{durationText(headliner.minutes)} with {headliner.name}</Chip>
           </Chips>
           <Quip delay={1.4}>{headliner.name} should probably start paying rent.</Quip>
         </div>
@@ -553,37 +621,37 @@ function buildChapters(recap: Recap, genres: string[] | null, genreSongs: Record
           <Headline>Too eclectic to label.</Headline>
         </Rise>
       ) : (
-        // Your top genre big, with its songs underneath; the rest as matching tiles, each with a song of yours.
-        <div className="max-w-[560px]">
-          <motion.p
-            initial={{ opacity: 0, x: -80, rotate: -4 }}
-            animate={{ opacity: 1, x: 0, rotate: 0 }}
-            transition={{ type: 'spring', stiffness: 120, damping: 12, delay: 0.1 }}
-            className="font-cozy text-[clamp(44px,5vw,84px)] leading-none font-semibold tracking-tight capitalize italic"
-          >
-            {genres[0]}
-          </motion.p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {(genreSongs[genres[0]] ?? []).slice(0, 3).map((song, k) => (
-              <GenreSong key={song.id} song={song} delay={0.5 + k * 0.08} />
+        // Mostly X, said plainly; then every genre as a sticker slapped on, and the songs behind the top one.
+        <div className="max-w-[540px]">
+          <Rise>
+            <Kicker>Your sound</Kicker>
+          </Rise>
+          <Rise delay={0.1} className="mt-3">
+            <Headline>
+              Mostly <span className="text-lime-300 lowercase">{genres[0]}</span>
+            </Headline>
+          </Rise>
+          <Rise delay={0.3}>
+            <p className="mt-3 text-[16px] text-white/65">Going by the artists you played the most.</p>
+          </Rise>
+          <div className="mt-7 flex flex-wrap items-center gap-3">
+            {genres.slice(0, 5).map((genre, i) => (
+              <GenreSticker key={genre} genre={genre} rank={i} delay={0.6 + i * 0.18} />
             ))}
           </div>
-          {genres.length > 1 && (
-            <div className="mt-6 grid grid-cols-2 gap-2.5">
-              {genres.slice(1, 5).map((genre, i) => (
-                <motion.div
-                  key={genre}
-                  initial={{ opacity: 0, y: 16, scale: 0.95 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  transition={{ type: 'spring', stiffness: 200, damping: 18, delay: 0.7 + i * 0.1 }}
-                  className="min-w-0 rounded-2xl bg-white/[0.06] p-3 ring-1 ring-white/8"
-                >
-                  <p className="font-cozy truncate text-[22px] leading-tight font-semibold capitalize italic">{genre}</p>
-                  {genreSongs[genre]?.[0] && <GenreSong song={genreSongs[genre][0]} delay={0} plain />}
-                </motion.div>
-              ))}
-            </div>
+          {(genreSongs[genres[0]] ?? []).length > 0 && (
+            <>
+              <Rise delay={0.8 + Math.min(5, genres.length) * 0.18}>
+                <p className="mt-8 text-[11px] font-bold tracking-[0.3em] text-white/50 uppercase">Your {genres[0]} songs</p>
+              </Rise>
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                {(genreSongs[genres[0]] ?? []).slice(0, 3).map((song, k) => (
+                  <GenreSong key={song.id} song={song} delay={1 + Math.min(5, genres.length) * 0.18 + k * 0.1} />
+                ))}
+              </div>
+            </>
           )}
+          <Quip delay={2.4}>{rangeLine(genres)}</Quip>
         </div>
       )
   })
@@ -606,19 +674,17 @@ function buildChapters(recap: Recap, genres: string[] | null, genreSongs: Record
       needle: total * 0.82,
       label: <PrintedLabel top="Peak hour" big={hourLabel(recap.peakHour)} colors={['#e0e7ff', '#818cf8']} />,
       content: (
-        <div className="flex items-center gap-10">
-          <div>
-            <Rise>
-              <Headline>{vibe.title}</Headline>
-            </Rise>
-            <Chips delay={0.4}>
-              <Chip tone="gold">Peak {hourLabel(recap.peakHour)}</Chip>
-            </Chips>
-            <Quip delay={1}>{vibe.line}</Quip>
-          </div>
-          <Rise delay={0.2} className="shrink-0">
-            <HourDial hours={recap.hours} peak={recap.peakHour} />
+        <div className="w-full max-w-[540px]">
+          <Rise>
+            <Headline>{vibe.title}</Headline>
           </Rise>
+          <Chips delay={0.4}>
+            <Chip tone="gold">you listened most around {hourLabel(recap.peakHour)}</Chip>
+          </Chips>
+          <Rise delay={0.3} className="mt-8">
+            <HourBars hours={recap.hours} peak={recap.peakHour} />
+          </Rise>
+          <Quip delay={1.6}>{vibe.line}</Quip>
         </div>
       )
     })
@@ -646,8 +712,8 @@ function buildChapters(recap: Recap, genres: string[] | null, genreSongs: Record
             </Headline>
           </Rise>
           <Chips>
-            <Chip tone="gold">{number(recap.biggestDay.minutes)} min</Chip>
-            {recap.longestStreak > 1 && <Chip>{number(recap.longestStreak)}-day streak</Chip>}
+            <Chip tone="gold">{durationText(recap.biggestDay.minutes)} of music that day</Chip>
+            {recap.longestStreak > 1 && <Chip>{number(recap.longestStreak)} days in a row with music</Chip>}
           </Chips>
           <Quip>What happened that day? We won't ask.</Quip>
         </>
@@ -676,7 +742,7 @@ function buildChapters(recap: Recap, genres: string[] | null, genreSongs: Record
             <Headline className="mt-4 line-clamp-2">{station.track.title}</Headline>
           </Rise>
           <Chips>
-            <Chip tone="gold">{number(recap.radioMinutes)} min of radio</Chip>
+            <Chip tone="gold">{durationText(recap.radioMinutes)} of live radio</Chip>
           </Chips>
           <Quip>Old school. Respect.</Quip>
         </>

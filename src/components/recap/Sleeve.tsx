@@ -4,7 +4,7 @@ import { Download, ListPlus, LoaderCircle, Play } from 'lucide-react'
 import type { Recap } from '@core/ipc'
 import { artistLine } from '@core/types'
 import { VinylRecord } from './VinylRecord'
-import { EASE, Rise, number, personality } from './parts'
+import { EASE, Rise, durationText, number, personality } from './parts'
 import { usePlayerStore } from '@/store/usePlayerStore'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { toast } from '@/store/useToastStore'
@@ -125,23 +125,19 @@ export function Sleeve({ recap, genres, size }: { recap: Recap; genres: string[]
                     <b>{t.track.title}</b> <span className="text-zinc-600">{artistLine(t.track)}</span>
                   </span>
                   <span className="mb-[3px] min-w-3 flex-1 border-b border-dotted border-zinc-900/25" />
-                  <span className="shrink-0 font-mono text-[10px] tabular-nums">{number(t.plays)}×</span>
+                  <span className="shrink-0 font-mono text-[10px] tabular-nums">{number(t.plays)} plays</span>
                 </li>
               ))}
             </ol>
           </div>
           <div className="mt-2 flex shrink-0 items-end justify-between gap-3 border-t border-zinc-900/20 pt-2.5">
-            <p className="min-w-0 flex-1 text-[10px] leading-snug text-zinc-700">
-              <b>{number(recap.minutes)}</b> minutes of listening.
-              {genres?.[0] && (
-                <>
-                  {' '}
-                  Mostly <b className="capitalize">{genres[0]}</b>.
-                </>
-              )}
-              <br />
-              {number(recap.uniqueTracks)} songs · {number(recap.uniqueArtists)} artists
-            </p>
+            {/* Liner-note credits: every number with its label. */}
+            <dl className="grid min-w-0 flex-1 grid-cols-2 gap-x-3 gap-y-1.5">
+              <LinerStat label="Listened">{durationText(recap.minutes)}</LinerStat>
+              <LinerStat label="Top genre">{genres?.[0] ?? '—'}</LinerStat>
+              <LinerStat label="Songs">{number(recap.uniqueTracks)}</LinerStat>
+              <LinerStat label="Artists">{number(recap.uniqueArtists)}</LinerStat>
+            </dl>
             <Barcode months={recap.months} catalog={catalog} />
           </div>
         </motion.div>
@@ -193,5 +189,14 @@ function SleeveButton({
       {icon}
       {children}
     </button>
+  )
+}
+
+function LinerStat({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-[8px] font-black tracking-[0.25em] text-zinc-500 uppercase">{label}</dt>
+      <dd className="truncate text-[12px] leading-tight font-bold first-letter:uppercase">{children}</dd>
+    </div>
   )
 }

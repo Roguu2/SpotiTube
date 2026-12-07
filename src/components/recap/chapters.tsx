@@ -5,7 +5,7 @@ import type { Recap } from '@core/ipc'
 import { artistLine, type UnifiedTrack } from '@core/types'
 import { Artwork } from '@/components/ui/Artwork'
 import { EqualizerBars } from '@/components/ui/EqualizerBars'
-import { Burst, EASE, Rise, number } from './parts'
+import { Burst, EASE, Rise, durationText, number } from './parts'
 import { cx } from '@/lib/format'
 
 /** One of a few lines, the same one every time for the same answer. */
@@ -200,7 +200,7 @@ export function MonthEqualizer({ months, year }: { months: number[]; year: numbe
   const max = Math.max(1, ...months)
   const top = months.indexOf(max)
   const [hovered, setHovered] = useState<number | null>(null)
-  const time = (minutes: number): string => (minutes >= 60 ? `${number(Math.round(minutes / 60))} h` : `${number(Math.round(minutes))} min`)
+  const time = (minutes: number): string => durationText(minutes)
   return (
     <div className="w-full">
       <Rise>
@@ -214,7 +214,10 @@ export function MonthEqualizer({ months, year }: { months: number[]; year: numbe
           )}
         </h2>
       </Rise>
-      <div className="mt-14 flex h-[min(42vh,340px)] max-w-[900px] items-end gap-[1.4%]">
+      <Rise delay={0.2}>
+        <p className="mt-3 text-[16px] text-white/65">How much music you played each month. Point at a bar for its total.</p>
+      </Rise>
+      <div className="mt-12 flex h-[min(42vh,340px)] max-w-[900px] items-end gap-[1.4%]">
         {months.map((minutes, month) => {
           const level = minutes / max
           const isTop = month === top && minutes > 0
@@ -304,7 +307,8 @@ export function SongPicker({
         {items.map(({ track, plays }, i) => {
           const playing = track.id === playingId
           return (
-            <Rise key={track.id} delay={0.25 + i * 0.07}>
+            // A countdown: the lowest place shows up first, the highest last.
+            <Rise key={track.id} delay={0.3 + (items.length - 1 - i) * 0.35}>
               <li>
                 <button
                   type="button"
@@ -332,7 +336,7 @@ export function SongPicker({
                     <span className={cx('font-semibold', playing ? 'text-spotify' : 'text-white')}>{track.title}</span>
                     <span className="text-white/50"> — {artistLine(track)}</span>
                   </span>
-                  <span className="shrink-0 font-mono text-[13px] text-white/60 tabular-nums">{number(plays)}×</span>
+                  <span className="shrink-0 font-mono text-[13px] text-white/60 tabular-nums">{number(plays)} {plays === 1 ? 'play' : 'plays'}</span>
                 </button>
               </li>
             </Rise>
@@ -342,7 +346,7 @@ export function SongPicker({
       <motion.p
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        transition={{ delay: 1 }}
+        transition={{ delay: 0.6 + items.length * 0.35 }}
         className="mt-3 pl-2 text-[13px] text-white/45"
       >
         Tap a song to hear it.
