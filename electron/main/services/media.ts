@@ -1,4 +1,8 @@
 import { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, Tray, type NativeImage } from 'electron'
+import tray16 from '../../../build/tray-16.png?asset'
+import tray20 from '../../../build/tray-20.png?asset'
+import tray24 from '../../../build/tray-24.png?asset'
+import tray32 from '../../../build/tray-32.png?asset'
 import { IpcChannels, type MediaCommand, type NowPlayingInfo } from '@core/ipc'
 import { isTrustedSender } from '../ipc/handle'
 
@@ -57,41 +61,22 @@ export function unregisterMediaKeys(): void {
   globalShortcut.unregisterAll()
 }
 
-/** Draws the SpotiTube mark (green→red disc with a play glyph) as a BGRA bitmap. */
+/**
+ * The app's mark (the line-drawn record) for the tray, drawn for each display scale by
+ * scripts/generate-icon.mjs so it stays crisp instead of being shrunk from the big icon.
+ */
 function createTrayIcon(): NativeImage {
-  const size = 32
-  const pixels = Buffer.alloc(size * size * 4)
-  const center = (size - 1) / 2
-  const radius = size / 2 - 1
-
-  const insidePlay = (x: number, y: number): boolean => {
-    // Triangle with vertices (12,9), (12,23), (23,16).
-    const area = (ax: number, ay: number, bx: number, by: number, cx: number, cy: number): number =>
-      (ax - cx) * (by - cy) - (bx - cx) * (ay - cy)
-    const d1 = area(x, y, 12, 9, 12, 23)
-    const d2 = area(x, y, 12, 23, 23, 16)
-    const d3 = area(x, y, 23, 16, 12, 9)
-    const hasNeg = d1 < 0 || d2 < 0 || d3 < 0
-    const hasPos = d1 > 0 || d2 > 0 || d3 > 0
-    return !(hasNeg && hasPos)
+  const image = nativeImage.createEmpty()
+  const sizes: [number, string][] = [
+    [1, tray16],
+    [1.25, tray20],
+    [1.5, tray24],
+    [2, tray32]
+  ]
+  for (const [scaleFactor, path] of sizes) {
+    image.addRepresentation({ scaleFactor, buffer: nativeImage.createFromPath(path).toPNG() })
   }
-
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const distance = Math.hypot(x - center, y - center)
-      const coverage = Math.max(0, Math.min(1, radius - distance + 0.5))
-      if (coverage === 0) continue
-      const t = (x + y) / (2 * (size - 1))
-      let [r, g, b] = [29 + (255 - 29) * t, 185 * (1 - t), 84 * (1 - t)]
-      if (insidePlay(x + 0.5, y + 0.5)) [r, g, b] = [9, 9, 11]
-      const offset = (y * size + x) * 4
-      pixels[offset] = b
-      pixels[offset + 1] = g
-      pixels[offset + 2] = r
-      pixels[offset + 3] = Math.round(coverage * 255)
-    }
-  }
-  return nativeImage.createFromBitmap(pixels, { width: size, height: size, scaleFactor: 2 })
+  return image
 }
 
 export interface TrayActions {

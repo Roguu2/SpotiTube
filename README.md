@@ -289,7 +289,7 @@ npm run dev
 | `npm run build:mac` | Build and package a universal macOS `.dmg` (must run on macOS) |
 | `npm run build:linux` | Build a Linux `.AppImage` and `.deb` (run on Linux) |
 | `npm run build:unpack` | Build and package without an installer (quick local check) |
-| `npm run icon` | Regenerate `build/icon.png` from `scripts/generate-icon.mjs` |
+| `npm run icon` | Regenerate `build/icon.png` and the tray icons (`build/tray-*.png`) from `scripts/generate-icon.mjs` |
 
 ### Connecting your accounts
 
