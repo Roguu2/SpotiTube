@@ -4,8 +4,11 @@ export type EmbedCorner = 'bottom-right' | 'bottom-left' | 'top-right' | 'top-le
 export type EmbedSize = 'compact' | 'normal' | 'large'
 
 interface EmbedLayout {
-  /** Floating over the content, or docked into the sidebar where it covers nothing. */
-  docked: boolean
+  /**
+   * Floating over the content in a corner. Otherwise (the default) the player finds its own
+   * spot where it covers nothing: the bottom of the queue while that is open, else the sidebar.
+   */
+  floating: boolean
   corner: EmbedCorner
   size: EmbedSize
 }
@@ -13,29 +16,36 @@ interface EmbedLayout {
 interface EmbedLayoutState extends EmbedLayout {
   /** The sidebar element the docked player is laid over (it is never re-parented: that would reload it). */
   dockSlot: HTMLElement | null
+  /** Whether the sidebar has room for the player below its links (short laptop windows do not). */
+  dockFits: boolean
+  /** The spot at the bottom of the queue panel, used instead of the sidebar while the queue is open. */
+  queueSlot: HTMLElement | null
   /**
-   * A full-size spot (Now playing, the mini player, cozy mode) that takes precedence over the corner
-   * or dock. Views claim and release it only through their slot element's ref callback: React
+   * A full-size spot (Now playing, the mini player, cozy mode) that takes precedence over everything
+   * else. Views claim and release it only through their slot element's ref callback: React
    * releases the old one before the next view claims it, so views can hand over in one commit.
    */
   stageSlot: HTMLElement | null
   setLayout(patch: Partial<EmbedLayout>): void
   cycleSize(): void
   setDockSlot(el: HTMLElement | null): void
+  setDockFits(fits: boolean): void
+  setQueueSlot(el: HTMLElement | null): void
   setStageSlot(el: HTMLElement | null): void
 }
 
-const KEY = 'spotitube.embedLayout'
+// v2: the player now docks by itself, so earlier "floating" choices start over from the default.
+const KEY = 'spotitube.embedLayout.v2'
 const CORNERS: EmbedCorner[] = ['bottom-right', 'bottom-left', 'top-right', 'top-left']
 const SIZES: EmbedSize[] = ['compact', 'normal', 'large']
-const DEFAULT_LAYOUT: EmbedLayout = { docked: false, corner: 'bottom-right', size: 'normal' }
+const DEFAULT_LAYOUT: EmbedLayout = { floating: false, corner: 'bottom-right', size: 'normal' }
 
 function read(): EmbedLayout {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<EmbedLayout> | null
     if (!raw) return DEFAULT_LAYOUT
     return {
-      docked: raw.docked === true,
+      floating: raw.floating === true,
       corner: CORNERS.includes(raw.corner as EmbedCorner) ? (raw.corner as EmbedCorner) : DEFAULT_LAYOUT.corner,
       size: SIZES.includes(raw.size as EmbedSize) ? (raw.size as EmbedSize) : DEFAULT_LAYOUT.size
     }
@@ -55,12 +65,14 @@ function write(layout: EmbedLayout): void {
 export const useEmbedLayoutStore = create<EmbedLayoutState>((set, get) => ({
   ...read(),
   dockSlot: null,
+  dockFits: true,
+  queueSlot: null,
   stageSlot: null,
 
   setLayout(patch) {
     set(patch)
-    const { docked, corner, size } = get()
-    write({ docked, corner, size })
+    const { floating, corner, size } = get()
+    write({ floating, corner, size })
   },
 
   cycleSize() {
@@ -70,6 +82,14 @@ export const useEmbedLayoutStore = create<EmbedLayoutState>((set, get) => ({
 
   setDockSlot(dockSlot) {
     set({ dockSlot })
+  },
+
+  setDockFits(dockFits) {
+    if (dockFits !== get().dockFits) set({ dockFits })
+  },
+
+  setQueueSlot(queueSlot) {
+    set({ queueSlot })
   },
 
   setStageSlot(stageSlot) {

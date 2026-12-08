@@ -6,6 +6,7 @@ import { Artwork } from '@/components/ui/Artwork'
 import { IconButton } from '@/components/ui/IconButton'
 import { EqualizerBars } from '@/components/ui/EqualizerBars'
 import { VersionPicker } from './VersionPicker'
+import { EmbedQueueSlot } from '@/components/player/EmbedSlots'
 import { usePlayerStore } from '@/store/usePlayerStore'
 import { useAudioEngineStore } from '@/store/useAudioEngineStore'
 import { useSettingsStore } from '@/store/useSettingsStore'
@@ -39,6 +40,7 @@ export function QueuePanel() {
           <NowPlayingSection />
           <UpNextSection />
         </div>
+        <EmbedQueueSlot />
       </div>
     </motion.aside>
   )

@@ -1,9 +1,9 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Compass, History, Library, Plus, RadioTower, Search, Settings, Sparkles, Volume2 } from 'lucide-react'
 import type { UnifiedPlaylist } from '@core/types'
 import { Artwork } from '@/components/ui/Artwork'
 import { UpdateBanner } from './UpdateBanner'
-import { EmbedDockSlot } from '@/components/player/EmbedMiniPlayer'
+import { EmbedDockSlot, useSidebarDockFit } from '@/components/player/EmbedSlots'
 import { SourceBadge } from '@/components/ui/SourceBadge'
 import { useLibraryStore, type LibraryFilter } from '@/store/useLibraryStore'
 import { usePlayerStore } from '@/store/usePlayerStore'
@@ -26,6 +26,9 @@ export function Sidebar() {
   const openSettings = useSettingsStore((s) => s.setSettingsOpen)
   const playingPlaylistId = usePlayerStore((s) => s.context?.playlistId)
 
+  const asideRef = useRef<HTMLElement>(null)
+  useSidebarDockFit(asideRef)
+
   const [filter, setFilter] = useState<Exclude<LibraryFilter, 'split'>>('all')
   const [creating, setCreating] = useState(false)
   const [name, setName] = useState('')
@@ -44,7 +47,7 @@ export function Sidebar() {
   }
 
   return (
-    <aside aria-label="Sidebar" className="flex w-64 shrink-0 flex-col border-r border-white/5 bg-black/20">
+    <aside ref={asideRef} aria-label="Sidebar" className="flex w-64 shrink-0 flex-col border-r border-white/5 bg-black/20">
       <nav className="space-y-0.5 p-3">
         <NavButton icon={<Library size={18} />} active={view.kind === 'library'} onClick={() => navigate({ kind: 'library' })}>
           Library
@@ -117,7 +120,7 @@ export function Sidebar() {
         </form>
       )}
 
-      <ul className="min-h-0 flex-1 space-y-px overflow-y-auto px-2 pb-3">
+      <ul data-sidebar-list="" className="min-h-0 flex-1 space-y-px overflow-y-auto px-2 pb-3">
         {visible.map((p) => (
           <SidebarPlaylist
             key={p.id}

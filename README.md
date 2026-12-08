@@ -214,8 +214,10 @@ a version won't play, SpotiTube switches to another one on its own.
 <summary><b>Why is there a small YouTube player?</b></summary>
 
 YouTube currently doesn't let apps stream complete songs directly, so SpotiTube plays them through YouTube's official
-player, which never cuts out. YouTube requires that player to stay visible, but you can make it small, move it to any
-corner or dock it in the sidebar. SpotiTube doesn't try to get around YouTube's protections.
+player, which never cuts out. YouTube requires that player to stay visible, so SpotiTube finds it a spot where it
+covers nothing: the bottom of the queue, or the sidebar when the queue is closed and there is room. You can also drag
+it out to float in any corner. SpotiTube doesn't try to get around YouTube's
+protections.
 </details>
 
 <details>
@@ -330,7 +332,7 @@ picks one of two modes per track, automatically:
 | Mode | When | What you get |
 | --- | --- | --- |
 | **Direct stream** | YouTube serves the complete audio stream | Played locally through the Web Audio engine (no visible player) |
-| **YouTube player** | YouTube serves only part of the stream | Complete playback through YouTube's official embedded player, shown in a mini-player you can make compact, move to any corner or dock in the sidebar |
+| **YouTube player** | YouTube serves only part of the stream | Complete playback through YouTube's official embedded player, shown under the queue or in the sidebar, or floating in any corner |
 
 YouTube currently serves only the first ~1 MB (about a minute) of a direct stream to apps without a proof-of-origin
 token. SpotiTube does not try to generate such tokens or otherwise get around YouTube's protections. It checks once
