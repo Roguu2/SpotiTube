@@ -9,6 +9,7 @@ import { usePlayerStore } from '@/store/usePlayerStore'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { toast } from '@/store/useToastStore'
 import { cx } from '@/lib/format'
+import { errorText } from '@/lib/util'
 
 /** A barcode whose bars are your months: wider for the months you listened more. */
 function Barcode({ months, catalog }: { months: number[]; catalog: string }) {
@@ -55,7 +56,7 @@ export function Sleeve({ recap, genres, size }: { recap: Recap; genres: string[]
       )
       if (file) toast.success('Saved your Recap')
     } catch (error) {
-      toast.error(`Couldn't save the picture: ${error instanceof Error ? error.message : String(error)}`)
+      toast.error(`Couldn't save the picture: ${errorText(error)}`)
     } finally {
       setSaving(false)
     }

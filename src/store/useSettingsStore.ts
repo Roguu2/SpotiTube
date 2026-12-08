@@ -3,6 +3,7 @@ import type { AppInfo, AppSettings, AppSettingsPatch, AuthStatus, MiniSize } fro
 import { toast } from './useToastStore'
 import { isCompanionId, isCompanionLook, type CompanionId, type CompanionLook } from '@/components/cozy/Companion'
 import { isSceneChoice, type SceneChoice } from '@/components/cozy/scenes'
+import { errorText, readStorage, writeStorage } from '@/lib/util'
 
 const QUEUE_KEY = 'spotitube.queueOpen'
 const MINI_SIZE_KEY = 'spotitube.miniSize'
@@ -12,40 +13,16 @@ const COZY_LOOK_KEY = 'spotitube.cozyCompanionLook'
 
 /** A remembered choice, or `fallback` when there is none, it's unknown, or storage is blocked. */
 function readStored<T extends string>(key: string, valid: (value: unknown) => value is T, fallback: T): T {
-  try {
-    const value = localStorage.getItem(key)
-    return valid(value) ? value : fallback
-  } catch {
-    return fallback
-  }
-}
-
-function writeStored(key: string, value: string): void {
-  try {
-    localStorage.setItem(key, value)
-  } catch {
-    // A convenience only: the choice still holds for this session.
-  }
+  const value = readStorage(key)
+  return valid(value) ? value : fallback
 }
 
 function readMiniSize(): MiniSize {
-  try {
-    return localStorage.getItem(MINI_SIZE_KEY) === 'large' ? 'large' : 'compact'
-  } catch {
-    return 'compact'
-  }
+  return readStorage(MINI_SIZE_KEY) === 'large' ? 'large' : 'compact'
 }
 
 function readQueueOpen(): boolean {
-  try {
-    return localStorage.getItem(QUEUE_KEY) === '1'
-  } catch {
-    return false
-  }
-}
-
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
+  return readStorage(QUEUE_KEY) === '1'
 }
 
 interface SettingsState {
@@ -203,7 +180,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
 
   setCozyCompanion(companion) {
     set({ cozyCompanion: companion })
-    writeStored(COZY_COMPANION_KEY, companion)
+    writeStorage(COZY_COMPANION_KEY, companion)
   },
 
   async loadCozyCompanionImage() {
@@ -237,21 +214,17 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
 
   setCozyCompanionLook(look) {
     set({ cozyCompanionLook: look })
-    writeStored(COZY_LOOK_KEY, look)
+    writeStorage(COZY_LOOK_KEY, look)
   },
 
   setCozyScene(scene) {
     set({ cozyScene: scene })
-    writeStored(COZY_SCENE_KEY, scene)
+    writeStorage(COZY_SCENE_KEY, scene)
   },
 
   async setMiniSize(size) {
     set({ miniSize: size })
-    try {
-      localStorage.setItem(MINI_SIZE_KEY, size)
-    } catch {
-      // The size is a convenience; the default is fine.
-    }
+    writeStorage(MINI_SIZE_KEY, size)
     if (get().miniMode) await window.electronAPI.window.setMini(true, size)
   },
 
@@ -262,11 +235,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   toggleQueue(open) {
     const queueOpen = open ?? !get().queueOpen
     set({ queueOpen })
-    try {
-      localStorage.setItem(QUEUE_KEY, queueOpen ? '1' : '0')
-    } catch {
-      // Drawer state is a convenience only.
-    }
+    writeStorage(QUEUE_KEY, queueOpen ? '1' : '0')
   },
 
   setSettingsOpen(settingsOpen) {

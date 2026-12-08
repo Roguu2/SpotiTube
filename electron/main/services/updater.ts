@@ -58,7 +58,7 @@ async function loadUpdater(): Promise<Updater> {
 /** A 5xx from GitHub: the server side failed, so another route to the same files may well work. */
 function isServerError(error: unknown): boolean {
   const status = (error as { statusCode?: unknown } | null)?.statusCode
-  return (typeof status === 'number' && status >= 500) || /50[0-4]/.test(errorMessage(error))
+  return (typeof status === 'number' && status >= 500) || /\b50[0-4]\b/.test(errorMessage(error))
 }
 
 function releaseNotesText(info: UpdateInfo): string | undefined {

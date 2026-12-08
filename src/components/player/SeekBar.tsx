@@ -2,10 +2,11 @@ import { useRef, useState, useSyncExternalStore, type PointerEvent as ReactPoint
 import { useAudioEngineStore } from '@/store/useAudioEngineStore'
 import { usePlayerStore } from '@/store/usePlayerStore'
 import { cx, formatTime } from '@/lib/format'
+import { readStorage, writeStorage } from '@/lib/util'
 
 const REMAINING_KEY = 'spotitube.showRemaining'
 const remainingListeners = new Set<() => void>()
-let showRemaining = localStorage.getItem(REMAINING_KEY) === '1'
+let showRemaining = readStorage(REMAINING_KEY) === '1'
 
 /** Whether the end of the bar shows time left instead of the length; shared by every seek bar and remembered. */
 function useShowRemaining(): [boolean, () => void] {
@@ -18,7 +19,7 @@ function useShowRemaining(): [boolean, () => void] {
   )
   const toggle = (): void => {
     showRemaining = !showRemaining
-    localStorage.setItem(REMAINING_KEY, showRemaining ? '1' : '0')
+    writeStorage(REMAINING_KEY, showRemaining ? '1' : '0')
     remainingListeners.forEach((l) => l())
   }
   return [value, toggle]

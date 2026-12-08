@@ -630,3 +630,19 @@
     animation: none;
   }
 }
+
+/* A row joining the queue (added, or back after Undo). */
+@keyframes st-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+.st-row-in {
+  animation: st-row-in 220ms ease-out backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .st-row-in {
+    animation: none;
+  }
+}

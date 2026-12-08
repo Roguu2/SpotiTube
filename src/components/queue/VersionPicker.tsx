@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/IconButton'
 import { usePlayerStore } from '@/store/usePlayerStore'
 import { toast } from '@/store/useToastStore'
 import { cx, formatDurationMs } from '@/lib/format'
+import { errorText } from '@/lib/util'
 
 const QUICK_QUERIES = ['live', 'remix', 'slowed', 'sped up', 'acoustic', 'instrumental']
 
@@ -35,7 +36,7 @@ export function VersionPicker() {
     try {
       setCandidates(await window.electronAPI.stream.getCandidates(current, q?.trim() ? `${current.artists[0]?.name ?? ''} ${current.title} ${q}` : undefined))
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : String(error))
+      toast.error(errorText(error))
     } finally {
       setLoading(false)
     }

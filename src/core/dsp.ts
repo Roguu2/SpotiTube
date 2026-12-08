@@ -115,26 +115,12 @@ export const DSP_PRESETS: Record<DspPresetId, { label: string; apply: (current: 
   }
 }
 
-/** Which vibe preset the settings currently match, if any. */
-export function activeDspPreset(settings: DspSettings): DspPresetId | null {
-  const near = (a: number, b: number): boolean => Math.abs(a - b) < 1e-3
-  if (near(settings.speed, 1) && near(settings.pitch, 0) && settings.reverb.mix === 0) return 'normal'
-  if (settings.linked && near(settings.speed, 1.25) && settings.reverb.mix === 0) return 'nightcore'
-  if (settings.linked && near(settings.speed, 0.85) && settings.reverb.mix > 0) return 'slowed-reverb'
-  return null
-}
-
 export const clamp = (value: number, min: number, max: number): number =>
   Math.min(max, Math.max(min, Number.isFinite(value) ? value : min))
 
 export const dbToGain = (db: number): number => 10 ** (db / 20)
 
 export const semitonesToRatio = (semitones: number): number => 2 ** (semitones / 12)
-
-/** Pitch heard at the output, in semitones — including the shift caused by linked speed. */
-export function effectivePitch(settings: Pick<DspSettings, 'speed' | 'pitch' | 'linked'>): number {
-  return settings.linked ? 12 * Math.log2(settings.speed) : settings.pitch
-}
 
 function asNumber(value: unknown, fallback: number): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : fallback

@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { readStoredJson, writeStoredJson } from '@/lib/util'
 
 export type EmbedCorner = 'bottom-right' | 'bottom-left' | 'top-right' | 'top-left'
 export type EmbedSize = 'compact' | 'normal' | 'large'
@@ -41,25 +42,17 @@ const SIZES: EmbedSize[] = ['compact', 'normal', 'large']
 const DEFAULT_LAYOUT: EmbedLayout = { floating: false, corner: 'bottom-right', size: 'normal' }
 
 function read(): EmbedLayout {
-  try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<EmbedLayout> | null
-    if (!raw) return DEFAULT_LAYOUT
-    return {
-      floating: raw.floating === true,
-      corner: CORNERS.includes(raw.corner as EmbedCorner) ? (raw.corner as EmbedCorner) : DEFAULT_LAYOUT.corner,
-      size: SIZES.includes(raw.size as EmbedSize) ? (raw.size as EmbedSize) : DEFAULT_LAYOUT.size
-    }
-  } catch {
-    return DEFAULT_LAYOUT
+  const raw = readStoredJson(KEY) as Partial<EmbedLayout> | null
+  if (!raw || typeof raw !== 'object') return DEFAULT_LAYOUT
+  return {
+    floating: raw.floating === true,
+    corner: CORNERS.includes(raw.corner as EmbedCorner) ? (raw.corner as EmbedCorner) : DEFAULT_LAYOUT.corner,
+    size: SIZES.includes(raw.size as EmbedSize) ? (raw.size as EmbedSize) : DEFAULT_LAYOUT.size
   }
 }
 
 function write(layout: EmbedLayout): void {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(layout))
-  } catch {
-    // Layout is a per-device convenience; losing it is harmless.
-  }
+  writeStoredJson(KEY, layout)
 }
 
 export const useEmbedLayoutStore = create<EmbedLayoutState>((set, get) => ({

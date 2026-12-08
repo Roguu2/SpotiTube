@@ -155,7 +155,7 @@ export class DiscordPresence {
       if (this.buffer.length < 8 + length) return
       const body = this.buffer.subarray(8, 8 + length).toString('utf8')
       this.buffer = this.buffer.subarray(8 + length)
-      let message: { evt?: string } = {}
+      let message: { evt?: string }
       try {
         message = JSON.parse(body) as { evt?: string }
       } catch {

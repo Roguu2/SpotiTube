@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import type { AlbumPage, AlbumRef, ArtistPage, ArtistRef } from '@core/ipc'
 import type { UnifiedArtist, UnifiedTrack } from '@core/types'
+import { errorText } from '@/lib/util'
 
 type Entry<T> = { status: 'loading' } | { status: 'ready'; page: T } | { status: 'error'; message: string }
 
@@ -12,10 +13,6 @@ interface CatalogState {
 }
 
 export const refKey = (ref: AlbumRef | ArtistRef): string => JSON.stringify(ref)
-
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
 
 /** Album and artist pages from YouTube Music, kept for the session. */
 export const useCatalogStore = create<CatalogState>((set, get) => ({

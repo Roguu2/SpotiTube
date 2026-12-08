@@ -14,6 +14,7 @@ import {
 import { getAudioEngine, type AudioEngine, type TransportState } from '@/audio/AudioEngine'
 import { getEmbedPlayer, type YouTubeEmbedPlayer } from '@/audio/YouTubeEmbedPlayer'
 import { getMediaSessionAnchor } from '@/audio/MediaSessionAnchor'
+import { readStoredJson, writeStoredJson } from '@/lib/util'
 
 const SAVE_DEBOUNCE_MS = 400
 const VOLUME_KEY = 'spotitube.volume'
@@ -24,23 +25,15 @@ interface StoredVolume {
 }
 
 function readVolume(): StoredVolume {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(VOLUME_KEY) ?? 'null') as Partial<StoredVolume> | null
-    if (parsed && typeof parsed.volume === 'number') {
-      return { volume: Math.min(1, Math.max(0, parsed.volume)), muted: parsed.muted === true }
-    }
-  } catch {
-    // Storage unavailable or corrupted: fall through to defaults.
+  const parsed = readStoredJson(VOLUME_KEY) as Partial<StoredVolume> | null
+  if (parsed && typeof parsed.volume === 'number') {
+    return { volume: Math.min(1, Math.max(0, parsed.volume)), muted: parsed.muted === true }
   }
   return { volume: 0.8, muted: false }
 }
 
 function writeVolume(value: StoredVolume): void {
-  try {
-    localStorage.setItem(VOLUME_KEY, JSON.stringify(value))
-  } catch {
-    // Volume is a convenience; losing it is harmless.
-  }
+  writeStoredJson(VOLUME_KEY, value)
 }
 
 interface AudioEngineState {

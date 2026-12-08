@@ -4,6 +4,7 @@ import type { UnifiedPlaylist, UnifiedTrack } from '@core/types'
 import { usePlayerStore } from './usePlayerStore'
 import { useLibraryStore } from './useLibraryStore'
 import { toast } from './useToastStore'
+import { errorText, shuffle } from '@/lib/util'
 
 type PlaylistsEntry = { status: 'loading' } | { status: 'ready'; playlists: UnifiedPlaylist[] } | { status: 'error'; message: string }
 
@@ -27,20 +28,7 @@ interface DiscoverState {
   save(playlist: UnifiedPlaylist): Promise<void>
 }
 
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
-
 const pickRandom = <T>(items: T[]): T => items[Math.floor(Math.random() * items.length)]
-
-function shuffle<T>(items: T[]): T[] {
-  const copy = [...items]
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1))
-    ;[copy[i], copy[j]] = [copy[j], copy[i]]
-  }
-  return copy
-}
 
 /** Recently surprised-with playlists aren't picked again right away. */
 const recentPicks: string[] = []

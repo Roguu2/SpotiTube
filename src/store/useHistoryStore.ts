@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import type { PlayContext, PlayRecord } from '@core/ipc'
 import type { UnifiedTrack } from '@core/types'
 import { toast } from './useToastStore'
+import { errorText } from '@/lib/util'
 
 /** Kept in sync with the main-process cap so the in-memory list matches the file. */
 const MAX_PLAYS = 500
@@ -14,10 +15,6 @@ interface HistoryState {
   load(): Promise<void>
   record(track: UnifiedTrack, context: PlayContext | null): void
   clear(): Promise<void>
-}
-
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }
 
 export const useHistoryStore = create<HistoryState>((set, get) => ({

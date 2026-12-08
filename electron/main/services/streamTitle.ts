@@ -42,6 +42,7 @@ function joinArtistTitle(artist: string, title: string): string {
 }
 
 export function cleanStreamTitle(raw: string): string {
+  // eslint-disable-next-line no-control-regex -- stripping control characters is the point
   let text = decodeEntities(raw).replace(/[\u0000-\u001f]/g, ' ').trim()
   if (!text) return ''
 

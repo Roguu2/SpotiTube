@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import type { UnifiedTrack } from '@core/types'
 import { toast } from './useToastStore'
+import { errorText } from '@/lib/util'
 
 interface LikesState {
   /** Track id → true, for the tracks in Liked songs. */
@@ -39,7 +40,7 @@ export const useLikesStore = create<LikesState>((set, get) => ({
       }
     } catch (error) {
       void get().load()
-      toast.error(`Couldn't update Liked songs: ${error instanceof Error ? error.message : String(error)}`)
+      toast.error(`Couldn't update Liked songs: ${errorText(error)}`)
     }
   }
 }))

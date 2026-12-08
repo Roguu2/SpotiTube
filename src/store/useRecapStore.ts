@@ -4,6 +4,7 @@ import type { UnifiedTrack } from '@core/types'
 import { reportListening } from '@/lib/listeningStats'
 import { useSettingsStore } from './useSettingsStore'
 import { toast } from './useToastStore'
+import { errorText, readStorage, writeStorage } from '@/lib/util'
 
 /** Top artists asked about for genres (MusicBrainz answers about one a second). */
 const GENRE_ARTISTS = 8
@@ -34,11 +35,7 @@ interface RecapState {
 const SOUND_KEY = 'spotitube.recap.sound'
 
 function storedSoundOn(): boolean {
-  try {
-    return window.localStorage.getItem(SOUND_KEY) !== 'off'
-  } catch {
-    return true
-  }
+  return readStorage(SOUND_KEY) !== 'off'
 }
 
 /** The year a Recap is "the" Recap for: this year in December, last year in January. */
@@ -124,7 +121,7 @@ export const useRecapStore = create<RecapState>((set, get) => ({
         .catch(() => undefined)
     } catch (error) {
       set({ status: 'error' })
-      toast.error(`Couldn't load your Recap: ${error instanceof Error ? error.message : String(error)}`)
+      toast.error(`Couldn't load your Recap: ${errorText(error)}`)
     }
   },
 
@@ -135,10 +132,6 @@ export const useRecapStore = create<RecapState>((set, get) => ({
   toggleSound() {
     const soundOn = !get().soundOn
     set({ soundOn })
-    try {
-      window.localStorage.setItem(SOUND_KEY, soundOn ? 'on' : 'off')
-    } catch {
-      // Remembered for this run only.
-    }
+    writeStorage(SOUND_KEY, soundOn ? 'on' : 'off')
   }
 }))

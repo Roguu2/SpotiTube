@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import type { AlbumRef, ArtistRef, ProviderStatus, SearchResults } from '@core/ipc'
 import type { UnifiedPlaylist, UnifiedTrack } from '@core/types'
 import { toast } from './useToastStore'
+import { errorText, readStoredJson, writeStoredJson } from '@/lib/util'
 
 export type LibraryFilter = 'all' | 'spotify' | 'ytmusic' | 'split'
 
@@ -64,40 +65,28 @@ const FILTERS: LibraryFilter[] = ['all', 'spotify', 'ytmusic', 'split']
 /** Where the app was left, so the next launch opens there (playlists are checked once the library loads). */
 function readLastView(): { view: View; filter: LibraryFilter } {
   const fallback = { view: { kind: 'library' } as View, filter: 'all' as LibraryFilter }
-  try {
-    const saved = JSON.parse(localStorage.getItem(VIEW_KEY) ?? 'null') as { view?: View; filter?: LibraryFilter } | null
-    if (!saved) return fallback
-    const view = saved.view
-    const valid =
-      view?.kind === 'library' ||
-      view?.kind === 'search' ||
-      view?.kind === 'history' ||
-      view?.kind === 'discover' ||
-      view?.kind === 'radio' ||
-      ((view?.kind === 'album' || view?.kind === 'artist') && typeof view.ref?.name === 'string') ||
-      (view?.kind === 'playlist' && typeof view.playlistId === 'string')
-    return {
-      view: valid ? (view as View) : fallback.view,
-      filter: saved.filter && FILTERS.includes(saved.filter) ? saved.filter : fallback.filter
-    }
-  } catch {
-    return fallback
+  const saved = readStoredJson(VIEW_KEY) as { view?: View; filter?: LibraryFilter } | null
+  if (!saved || typeof saved !== 'object') return fallback
+  const view = saved.view
+  const valid =
+    view?.kind === 'library' ||
+    view?.kind === 'search' ||
+    view?.kind === 'history' ||
+    view?.kind === 'discover' ||
+    view?.kind === 'radio' ||
+    ((view?.kind === 'album' || view?.kind === 'artist') && typeof view.ref?.name === 'string') ||
+    (view?.kind === 'playlist' && typeof view.playlistId === 'string')
+  return {
+    view: valid ? (view as View) : fallback.view,
+    filter: saved.filter && FILTERS.includes(saved.filter) ? saved.filter : fallback.filter
   }
 }
 
 function writeLastView(view: View, filter: LibraryFilter): void {
-  try {
-    localStorage.setItem(VIEW_KEY, JSON.stringify({ view, filter }))
-  } catch {
-    // Opening on the library instead is harmless.
-  }
+  writeStoredJson(VIEW_KEY, { view, filter })
 }
 
 const lastView = readLastView()
-
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
 
 function sameView(a: View, b: View): boolean {
   if (a.kind !== b.kind) return false

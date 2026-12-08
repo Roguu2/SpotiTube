@@ -1,4 +1,5 @@
 import { artistLine, type UnifiedTrack } from '@core/types'
+import { readStoredJson, writeStoredJson } from './util'
 
 export type TrackSort = 'custom' | 'title' | 'artist' | 'album' | 'shortest' | 'longest'
 
@@ -46,22 +47,19 @@ export function filterAndSortTracks(tracks: UnifiedTrack[], query: string, sort:
 const SORT_KEY = 'spotitube.playlistSort'
 
 /** Sort choice per playlist, remembered on this device. */
+function readAllSorts(): Record<string, TrackSort> {
+  const all = readStoredJson(SORT_KEY)
+  return all && typeof all === 'object' && !Array.isArray(all) ? (all as Record<string, TrackSort>) : {}
+}
+
 export function readPlaylistSort(playlistId: string): TrackSort {
-  try {
-    const saved = (JSON.parse(localStorage.getItem(SORT_KEY) ?? '{}') as Record<string, TrackSort>)[playlistId]
-    return saved && saved in TRACK_SORT_LABELS ? saved : 'custom'
-  } catch {
-    return 'custom'
-  }
+  const saved = readAllSorts()[playlistId]
+  return typeof saved === 'string' && saved in TRACK_SORT_LABELS ? saved : 'custom'
 }
 
 export function writePlaylistSort(playlistId: string, sort: TrackSort): void {
-  try {
-    const all = JSON.parse(localStorage.getItem(SORT_KEY) ?? '{}') as Record<string, TrackSort>
-    if (sort === 'custom') delete all[playlistId]
-    else all[playlistId] = sort
-    localStorage.setItem(SORT_KEY, JSON.stringify(all))
-  } catch {
-    // A forgotten sort order is harmless.
-  }
+  const all = readAllSorts()
+  if (sort === 'custom') delete all[playlistId]
+  else all[playlistId] = sort
+  writeStoredJson(SORT_KEY, all)
 }

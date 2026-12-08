@@ -1,4 +1,4 @@
-import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useEffectEvent, useRef, type PointerEvent as ReactPointerEvent } from 'react'
 import { Minus, Plus } from 'lucide-react'
 import { geoDistance, geoGraticule10, geoInterpolate, geoOrthographic, geoPath, type GeoPermissibleObjects } from 'd3-geo'
 import { feature, mesh } from 'topojson-client'
@@ -215,6 +215,11 @@ export function RadioGlobe({ places, selectedId, playingId, focus, onSelect }: R
     flight.current = null
   }
 
+  // Effects below subscribe once (resize, wheel) and call these, which always see the latest render.
+  const drawNow = useEffectEvent(() => draw())
+  const zoomTo = useEffectEvent((zoom: number) => setZoom(zoom))
+  const redraw = useEffectEvent(() => requestDraw())
+
   const nearest = (x: number, y: number): Projected | null => {
     let best: Projected | null = null
     let bestDistance = PICK_RADIUS * PICK_RADIUS
@@ -291,7 +296,7 @@ export function RadioGlobe({ places, selectedId, playingId, focus, onSelect }: R
       canvas.height = Math.round(height * dpr)
       canvas.style.width = `${width}px`
       canvas.style.height = `${height}px`
-      draw()
+      drawNow()
     })
     observer.observe(wrap)
     return () => observer.disconnect()
@@ -304,16 +309,16 @@ export function RadioGlobe({ places, selectedId, playingId, focus, onSelect }: R
     const onWheel = (event: WheelEvent): void => {
       event.preventDefault()
       stopFlight()
-      setZoom(view.current.zoom * Math.exp(-event.deltaY * 0.0016))
+      zoomTo(view.current.zoom * Math.exp(-event.deltaY * 0.0016))
     }
     canvas.addEventListener('wheel', onWheel, { passive: false })
     return () => canvas.removeEventListener('wheel', onWheel)
   }, [])
 
-  useEffect(requestDraw, [places, selectedId, playingId])
+  useEffect(() => redraw(), [places, selectedId, playingId])
 
   // Fly to a new focus along the great circle, zooming on the way.
-  useEffect(() => {
+  const flyTo = useEffectEvent((): (() => void) | undefined => {
     if (!focus) return
     stopFlight()
     const from: [number, number] = [-view.current.lambda, -view.current.phi]
@@ -333,7 +338,10 @@ export function RadioGlobe({ places, selectedId, playingId, focus, onSelect }: R
     }
     flight.current = requestAnimationFrame(step)
     return stopFlight
-  }, [focus?.key])
+  })
+  // Only a new destination starts a flight, not every re-render with the same one.
+  const focusKey = focus?.key
+  useEffect(() => flyTo(), [focusKey])
 
   useEffect(
     () => () => {

@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import type { LyricLine, Lyrics } from '@core/ipc'
 import type { UnifiedTrack } from '@core/types'
+import { errorText, readStoredJson, writeStoredJson } from '@/lib/util'
 
 export type LyricsEntry =
   | { status: 'loading' }
@@ -22,20 +23,13 @@ const OFFSETS_KEY = 'spotitube.lyricsOffsets'
 const MAX_OFFSETS = 300
 
 function readOffsets(): Record<string, number> {
-  try {
-    const raw = JSON.parse(localStorage.getItem(OFFSETS_KEY) ?? '{}') as Record<string, unknown>
-    return Object.fromEntries(Object.entries(raw).filter((entry): entry is [string, number] => typeof entry[1] === 'number'))
-  } catch {
-    return {}
-  }
+  const raw = readStoredJson(OFFSETS_KEY)
+  if (!raw || typeof raw !== 'object') return {}
+  return Object.fromEntries(Object.entries(raw).filter((entry): entry is [string, number] => typeof entry[1] === 'number'))
 }
 
 function writeOffsets(offsets: Record<string, number>): void {
-  try {
-    localStorage.setItem(OFFSETS_KEY, JSON.stringify(offsets))
-  } catch {
-    // A lost offset only means re-adjusting it once.
-  }
+  writeStoredJson(OFFSETS_KEY, offsets)
 }
 
 export const useLyricsStore = create<LyricsState>((set, get) => ({
@@ -54,7 +48,7 @@ export const useLyricsStore = create<LyricsState>((set, get) => ({
         set((s) => ({
           entries: {
             ...s.entries,
-            [track.id]: { status: 'error', message: error instanceof Error ? error.message : String(error) }
+            [track.id]: { status: 'error', message: errorText(error) }
           }
         }))
       )

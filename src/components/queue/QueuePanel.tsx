@@ -132,6 +132,7 @@ function UpNextSection() {
     const queuedSet = new Set(manual)
     const suggestedSet = new Set(autoplay)
     return order.slice(position + 1).map((index, i) => ({
+      index,
       orderPosition: position + 1 + i,
       track: queue[index],
       queued: queuedSet.has(index),
@@ -186,8 +187,9 @@ function UpNextSection() {
         </p>
       ) : (
         <ol onDragLeave={(e) => e.currentTarget === e.target && setDropAt(null)}>
-          {upcoming.map(({ orderPosition, track, queued, suggested }, i) => (
-            <Fragment key={`${orderPosition}:${track.id}`}>
+          {upcoming.map(({ index, orderPosition, track, queued, suggested }, i) => (
+            // Keyed by the entry, not its position: removing or moving one row leaves the others in place.
+            <Fragment key={index}>
               {suggested && !upcoming[i - 1]?.suggested && (
                 <li
                   aria-hidden="true"
@@ -292,7 +294,7 @@ const QueueRow = memo(function QueueRow({
       onKeyDown={onKeyDown}
       style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 52px' }}
       className={cx(
-        'group relative flex cursor-pointer items-center gap-2 rounded-lg py-1.5 pr-1.5 pl-1 outline-none transition-colors duration-150 hover:bg-white/[0.06] focus-visible:bg-white/8',
+        'st-row-in group relative flex cursor-pointer items-center gap-2 rounded-lg py-1.5 pr-1.5 pl-1 outline-none transition-colors duration-150 hover:bg-white/[0.06] focus-visible:bg-white/8',
         dragging && 'opacity-40'
       )}
     >

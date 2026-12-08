@@ -4,6 +4,7 @@ import { isRadio, stationPlace, stationTrack, trackStation } from '@/lib/radio'
 import { isRecapPlayback } from '@/lib/recapPlayback'
 import { usePlayerStore } from './usePlayerStore'
 import { toast } from './useToastStore'
+import { errorText } from '@/lib/util'
 
 type LoadStatus = 'idle' | 'loading' | 'ready' | 'error'
 
@@ -32,10 +33,6 @@ interface RadioState {
 }
 
 const MAX_TITLE_LOG = 12
-
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
 
 /** Stations seen this run, so a playing track can be turned back into its full station. */
 const known = new Map<string, RadioStation>()

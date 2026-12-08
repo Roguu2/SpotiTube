@@ -12,6 +12,7 @@ import { useLibraryStore } from '@/store/useLibraryStore'
 import { usePlayerStore } from '@/store/usePlayerStore'
 import { toast } from '@/store/useToastStore'
 import { cx } from '@/lib/format'
+import { errorText } from '@/lib/util'
 
 /**
  * An artist or channel from YouTube Music: top songs, albums, singles, videos,
@@ -177,7 +178,7 @@ function PlaylistShelf({ playlists }: { playlists: UnifiedPlaylist[] }) {
       if (!tracks.length) toast.error(`“${playlist.name}” is empty right now`)
       else await playQueue(tracks, 0, { label: playlist.name })
     } catch (error) {
-      toast.error(`Couldn't play “${playlist.name}”: ${error instanceof Error ? error.message : String(error)}`)
+      toast.error(`Couldn't play “${playlist.name}”: ${errorText(error)}`)
     } finally {
       setStarting(null)
     }

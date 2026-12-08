@@ -1,12 +1,17 @@
 import { create } from 'zustand'
 import type { PlayContext, PlaybackSession } from '@core/ipc'
-import { artistLine, type PlaybackSource, type StreamCandidate, type UnifiedTrack } from '@core/types'
+import type { PlaybackSource, StreamCandidate, UnifiedTrack } from '@core/types'
 import { useAudioEngineStore } from './useAudioEngineStore'
 import { EmbedPlaybackError } from '@/audio/YouTubeEmbedPlayer'
 import { toast } from './useToastStore'
 import { useSettingsStore } from './useSettingsStore'
 import { useHistoryStore } from './useHistoryStore'
 import { isRecapPlayback } from '@/lib/recapPlayback'
+import { errorText, shuffle as shuffleCopy } from '@/lib/util'
+import { updateMediaSession } from './player/mediaSession'
+import { shuffled, songKey, unshuffled } from './player/queueOrder'
+import { mayReconnect } from './player/radioReconnect'
+import { refusedLast, rememberRefused } from './player/refusedUploads'
 
 export type RepeatMode = 'off' | 'all' | 'one'
 export type PlayerStatus = 'idle' | 'resolving' | 'ready' | 'error'
@@ -98,40 +103,6 @@ const AUTOPLAY_BATCH = 15
 /** Recently heard tracks are not suggested again. */
 const AUTOPLAY_RECENT_PLAYS = 50
 
-/** A live station that drops is reconnected, at most this many times a minute. */
-const MAX_RADIO_RECONNECTS = 3
-const RADIO_RECONNECT_WINDOW_MS = 60_000
-
-/** Uploads YouTube refused to play here (Premium-only, region, removed…), tried last from then on. */
-const REFUSED_KEY = 'spotitube.refusedUploads'
-const MAX_REFUSED = 500
-
-function readRefused(): string[] {
-  try {
-    const raw = JSON.parse(localStorage.getItem(REFUSED_KEY) ?? '[]') as unknown
-    return Array.isArray(raw) ? raw.filter((id): id is string => typeof id === 'string') : []
-  } catch {
-    return []
-  }
-}
-
-const refusedUploads = new Set(readRefused())
-
-function rememberRefused(videoId: string): void {
-  refusedUploads.delete(videoId)
-  refusedUploads.add(videoId)
-  try {
-    localStorage.setItem(REFUSED_KEY, JSON.stringify([...refusedUploads].slice(-MAX_REFUSED)))
-  } catch {
-    // Only an optimisation: the refused upload would just be tried (and skipped) again.
-  }
-}
-
-/** Uploads known to be refused go last, keeping the rest in their order. */
-function refusedLast(candidates: StreamCandidate[]): StreamCandidate[] {
-  return [...candidates.filter((c) => !refusedUploads.has(c.videoId)), ...candidates.filter((c) => refusedUploads.has(c.videoId))]
-}
-
 let playToken = 0
 let consecutiveFailures = 0
 let recovering = false
@@ -142,68 +113,10 @@ let radioActive = false
 let lastAutoplaySeedId: string | null = null
 let autoplayInFlight: Promise<boolean> | null = null
 let endOfTrackGuard: (() => boolean) | null = null
-let radioReconnects: { trackId: string; at: number[] } = { trackId: '', at: [] }
-
-/** Whether a dropped station may be reconnected once more (and counts the attempt). */
-function mayReconnect(trackId: string): boolean {
-  const now = Date.now()
-  if (radioReconnects.trackId !== trackId) radioReconnects = { trackId, at: [] }
-  radioReconnects.at = radioReconnects.at.filter((t) => now - t < RADIO_RECONNECT_WINDOW_MS)
-  if (radioReconnects.at.length >= MAX_RADIO_RECONNECTS) return false
-  radioReconnects.at.push(now)
-  return true
-}
 
 /** Lets another feature stop playback when a track ends instead of advancing (returns true to stop). */
 export function registerEndOfTrackGuard(guard: () => boolean): void {
   endOfTrackGuard = guard
-}
-
-/** Same song, different upload ("Official Video", "Remastered" …) — compared loosely. */
-function songKey(track: UnifiedTrack): string {
-  const title = track.title
-    .toLowerCase()
-    .replace(/[([{].*?[)\]}]/g, ' ')
-    .replace(/\b(official|video|audio|lyrics?|visualizer|remaster(ed)?|hd|4k)\b/g, ' ')
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim()
-  return `${title}|${(track.artists[0]?.name ?? '').toLowerCase()}`
-}
-
-function shuffleInPlace<T>(items: T[]): T[] {
-  for (let i = items.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1))
-    ;[items[i], items[j]] = [items[j], items[i]]
-  }
-  return items
-}
-
-function shuffled(length: number, first: number): number[] {
-  return [first, ...shuffleInPlace(Array.from({ length }, (_, i) => i).filter((i) => i !== first))]
-}
-
-/** Restores playlist order for unplayed tracks: those after `anchor` first, then the ones before it. */
-function unshuffled(indices: number[], anchor: number): number[] {
-  const sorted = [...indices].sort((a, b) => a - b)
-  return [...sorted.filter((i) => i > anchor), ...sorted.filter((i) => i < anchor)]
-}
-
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
-
-function updateMediaSession(track: UnifiedTrack | null): void {
-  if (!('mediaSession' in navigator)) return
-  if (!track) {
-    navigator.mediaSession.metadata = null
-    return
-  }
-  navigator.mediaSession.metadata = new MediaMetadata({
-    title: track.title,
-    artist: artistLine(track),
-    album: track.album?.name ?? '',
-    artwork: track.artworkUrl ? [{ src: track.artworkUrl, sizes: '512x512' }] : []
-  })
 }
 
 export const usePlayerStore = create<PlayerState>((set, get) => {
@@ -309,7 +222,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
         const indices = fresh.map((_, i) => state.queue.length + i)
         set({
           queue: [...state.queue, ...fresh],
-          order: [...state.order, ...(state.shuffle ? shuffleInPlace([...indices]) : indices)],
+          order: [...state.order, ...(state.shuffle ? shuffleCopy(indices) : indices)],
           autoplay: [...state.autoplay, ...indices],
           autoplaySeed: seed
         })
@@ -557,9 +470,9 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
       const queued = upcoming.filter((i) => manual.includes(i))
       const suggested = upcoming.filter((i) => autoplay.includes(i))
       const rest = upcoming.filter((i) => !manual.includes(i) && !autoplay.includes(i))
-      const reordered = shuffle ? unshuffled(rest, currentIndex()) : shuffleInPlace([...rest])
+      const reordered = shuffle ? unshuffled(rest, currentIndex()) : shuffleCopy([...rest])
       // Autoplay picks are appended in the order they were suggested, i.e. by queue index.
-      const picks = shuffle ? [...suggested].sort((a, b) => a - b) : shuffleInPlace([...suggested])
+      const picks = shuffle ? [...suggested].sort((a, b) => a - b) : shuffleCopy([...suggested])
       set({ shuffle: !shuffle, order: [...head, ...queued, ...reordered, ...picks] })
     },
 

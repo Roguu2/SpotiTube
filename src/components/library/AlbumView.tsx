@@ -10,6 +10,7 @@ import { refKey, useCatalogStore } from '@/store/useCatalogStore'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { usePlayerStore } from '@/store/usePlayerStore'
 import { formatTotalDuration } from '@/lib/format'
+import { shuffle } from '@/lib/util'
 
 /** An album from YouTube Music: its cover, artists and every track, ready to play or keep. */
 export function AlbumView({ albumRef }: { albumRef: AlbumRef }) {
@@ -29,16 +30,9 @@ export function AlbumView({ albumRef }: { albumRef: AlbumRef }) {
   const context = { label: album ? `Album · ${album.title}` : albumRef.name }
   const totalMs = tracks.reduce((sum, t) => sum + t.durationMs, 0)
 
-  const play = (shuffle: boolean): void => {
+  const play = (shuffled: boolean): void => {
     if (!tracks.length) return
-    const order = [...tracks]
-    if (shuffle) {
-      for (let i = order.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1))
-        ;[order[i], order[j]] = [order[j], order[i]]
-      }
-    }
-    void playQueue(order, 0, context)
+    void playQueue(shuffled ? shuffle(tracks) : tracks, 0, context)
   }
 
   return (

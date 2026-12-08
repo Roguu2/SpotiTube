@@ -24,15 +24,6 @@ export function formatTotalDuration(ms: number): string {
   return `${Math.floor(minutes / 60)} hr ${minutes % 60} min`
 }
 
-export function formatSigned(value: number, digits = 1, unit = ''): string {
-  const fixed = value.toFixed(digits)
-  return `${value > 0 ? '+' : ''}${fixed}${unit}`
-}
-
-export function formatHz(hz: number): string {
-  return hz >= 1000 ? `${hz / 1000}k` : `${hz}`
-}
-
 export function cx(...classes: (string | false | null | undefined)[]): string {
   return classes.filter(Boolean).join(' ')
 }

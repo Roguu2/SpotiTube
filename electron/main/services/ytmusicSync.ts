@@ -380,7 +380,7 @@ export class YtMusicSync {
     } catch {
       return null
     }
-    let header = ''
+    let header: string
     try {
       header = JSON.stringify(playlist.header ?? {})
     } catch {

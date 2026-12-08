@@ -7,6 +7,7 @@ import { useRadioStore } from '@/store/useRadioStore'
 import { useSettingsStore } from '@/store/useSettingsStore'
 import { toast } from '@/store/useToastStore'
 import { useUpdateStore } from '@/store/useUpdateStore'
+import { errorText } from '@/lib/util'
 
 const SEEK_STEP_SECONDS = 10
 
@@ -23,7 +24,7 @@ export function useAppBootstrap(): void {
     useAudioEngineStore
       .getState()
       .init()
-      .catch((error: unknown) => toast.error(`Audio engine failed to start: ${error instanceof Error ? error.message : String(error)}`))
+      .catch((error: unknown) => toast.error(`Audio engine failed to start: ${errorText(error)}`))
 
     const offLibrary = window.electronAPI.library.onChanged(() => {
       void useLibraryStore.getState().loadLibrary()
