@@ -1,6 +1,6 @@
 import Store from 'electron-store'
 import type { PlayContext, PlaybackSession, PlayRecord } from '@core/ipc'
-import type { UnifiedTrack } from '@core/types'
+import { cleanTrack, isTrack } from './validate'
 
 /** Oldest plays are dropped beyond this many. */
 /** Listening history keeps at most this many plays… */
@@ -25,33 +25,25 @@ interface SavedPosition {
 // file on every change, and the playhead is saved every few seconds.
 const historyStore = new Store<{ plays: PlayRecord[]; session?: PlaybackSession | null }>({
   name: 'history',
+  cache: true,
   accessPropertiesByDotNotation: false,
   defaults: { plays: [] }
 })
 const queueStore = new Store<{ queue: SavedQueue | null }>({
   name: 'session',
+  cache: true,
   accessPropertiesByDotNotation: false,
   defaults: { queue: null }
 })
 const positionStore = new Store<{ position: SavedPosition | null }>({
   name: 'session-position',
+  cache: true,
   accessPropertiesByDotNotation: false,
   defaults: { position: null }
 })
 
 /** Length of the saved play order, kept in memory so position saves never read the big file. */
 let savedOrderLength: number | null = null
-
-function isTrack(value: unknown): value is UnifiedTrack {
-  const track = value as UnifiedTrack | null
-  return (
-    !!track &&
-    typeof track.id === 'string' &&
-    typeof track.providerId === 'string' &&
-    typeof track.title === 'string' &&
-    Array.isArray(track.artists)
-  )
-}
 
 function sanitizeContext(value: unknown): PlayContext | null {
   const context = value as PlayContext | null
@@ -87,7 +79,9 @@ export function getPlays(): PlayRecord[] {
 export function recordPlay(track: unknown, context: unknown): void {
   if (!isTrack(track)) throw new TypeError('Invalid track payload')
   const clean = sanitizeContext(context)
-  const play: PlayRecord = clean ? { track, playedAt: Date.now(), context: clean } : { track, playedAt: Date.now() }
+  const play: PlayRecord = clean
+    ? { track: cleanTrack(track), playedAt: Date.now(), context: clean }
+    : { track: cleanTrack(track), playedAt: Date.now() }
   historyStore.set('plays', withinLimits([play, ...historyStore.get('plays')]))
 }
 
@@ -139,8 +133,9 @@ export function saveSession(input: unknown): void {
   if (!session || !Array.isArray(session.queue) || !Array.isArray(session.order) || !Array.isArray(session.manual)) {
     throw new TypeError('Invalid playback session')
   }
-  const queue = session.queue.slice(0, MAX_SESSION_TRACKS)
-  if (!queue.every(isTrack)) throw new TypeError('Invalid track in playback session')
+  const tracks: unknown[] = session.queue.slice(0, MAX_SESSION_TRACKS)
+  if (!tracks.every(isTrack)) throw new TypeError('Invalid track in playback session')
+  const queue = tracks.map(cleanTrack)
   const order = session.order.filter((i) => isIndex(i, queue.length))
   if (!order.length || !isIndex(session.position, order.length)) throw new TypeError('Invalid playback position')
 
@@ -163,11 +158,6 @@ export function savePosition(position: unknown, currentTime: unknown): void {
   // Without a saved queue there is nothing to position; the next full save covers it.
   if (savedOrderLength === null || !isIndex(position, savedOrderLength)) return
   positionStore.set('position', { position, currentTime: cleanTime(currentTime), savedAt: Date.now() })
-}
-
-/** Replaces the play history (used when merging other computers' plays in). */
-export function replacePlays(plays: PlayRecord[]): void {
-  historyStore.set('plays', withinLimits(plays))
 }
 
 export { MAX_PLAYS, MAX_PLAY_AGE_MS }

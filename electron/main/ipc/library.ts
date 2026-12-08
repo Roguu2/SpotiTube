@@ -1,13 +1,12 @@
-import { BrowserWindow } from 'electron'
 import { IpcChannels, type AppSettingsPatch } from '@core/ipc'
-import { parsePlaylistId, type StreamCandidate, type UnifiedTrack } from '@core/types'
+import { parsePlaylistId, type StreamCandidate } from '@core/types'
 import type { ProviderRegistry } from '../services/ProviderRegistry'
 import type { SpotifyAuth } from '../providers/spotify/SpotifyAuth'
 import type { SpotifyProvider } from '../providers/spotify/SpotifyProvider'
 import type { HybridProvider } from '../providers/hybrid/HybridProvider'
 import type { YouTubeClient } from '../services/youtube'
 import { getSettings, setProfileName, updateSettings } from '../services/store'
-import { handle, requireString, requireTrack } from './handle'
+import { broadcast, handle, requireString, requireTrack } from './handle'
 
 interface LibraryIpcDeps {
   registry: ProviderRegistry
@@ -17,10 +16,8 @@ interface LibraryIpcDeps {
   youtube: YouTubeClient
 }
 
-function notifyLibraryChanged(): void {
-  for (const win of BrowserWindow.getAllWindows()) {
-    win.webContents.send(IpcChannels.libraryChanged)
-  }
+export function notifyLibraryChanged(): void {
+  broadcast(IpcChannels.libraryChanged)
 }
 
 /** An album or artist reference: a name, plus optionally an id and an artist (all strings). */
@@ -43,7 +40,7 @@ export function registerLibraryIpc({ registry, spotifyAuth, spotify, hybrid, you
     registry.getPlaylistTracks(requireString(playlistId, 'playlistId'))
   )
   handle(IpcChannels.librarySearch, (query: unknown) => registry.search(requireString(query, 'query')))
-  handle(IpcChannels.libraryGetSimilar, (track: unknown) => registry.getSimilar(requireTrack<UnifiedTrack>(track)))
+  handle(IpcChannels.libraryGetSimilar, (track: unknown) => registry.getSimilar(requireTrack(track)))
   handle(IpcChannels.libraryGetAlbum, (ref: unknown) => registry.getAlbum(requireRef(ref)))
   handle(IpcChannels.libraryGetArtist, (ref: unknown) => registry.getArtist(requireRef(ref)))
   handle(IpcChannels.discoverGetCategories, () => registry.getDiscoverCategories())
@@ -68,9 +65,10 @@ export function registerLibraryIpc({ registry, spotifyAuth, spotify, hybrid, you
     hybrid.delete(hybridSourceId(playlistId))
     notifyLibraryChanged()
   })
-  handle(IpcChannels.hybridAddTracks, (playlistId: unknown, tracks: unknown) => {
+  handle(IpcChannels.hybridAddTracks, (playlistId: unknown, tracks: unknown, at: unknown) => {
     if (!Array.isArray(tracks)) throw new TypeError('tracks must be an array')
-    const playlist = hybrid.addTracks(hybridSourceId(playlistId), tracks.map((t) => requireTrack<UnifiedTrack>(t)))
+    const index = typeof at === 'number' && Number.isInteger(at) && at >= 0 ? at : undefined
+    const playlist = hybrid.addTracks(hybridSourceId(playlistId), tracks.map((t) => requireTrack(t)), index)
     notifyLibraryChanged()
     return playlist
   })
@@ -85,18 +83,18 @@ export function registerLibraryIpc({ registry, spotifyAuth, spotify, hybrid, you
   })
 
   handle(IpcChannels.streamGetPlaybackSource, (track: unknown) =>
-    registry.getPlaybackSource(requireTrack<UnifiedTrack>(track))
+    registry.getPlaybackSource(requireTrack(track))
   )
   handle(IpcChannels.streamGetCandidates, (track: unknown, query?: unknown) =>
     registry.getCandidates(
-      requireTrack<UnifiedTrack>(track),
+      requireTrack(track),
       query === undefined ? undefined : requireString(query, 'query')
     )
   )
   handle(IpcChannels.streamSetOverride, (track: unknown, candidate: unknown) => {
     const value = candidate as StreamCandidate | null
     if (value !== null && typeof value?.videoId !== 'string') throw new TypeError('Invalid stream candidate')
-    registry.setOverride(requireTrack<UnifiedTrack>(track), value)
+    registry.setOverride(requireTrack(track), value)
   })
 
   handle(IpcChannels.authGetStatus, () => registry.getAuthStatus())

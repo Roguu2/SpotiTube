@@ -26,6 +26,7 @@ export function LibraryView() {
   const loaded = useLibraryStore((s) => s.loaded)
   const error = useLibraryStore((s) => s.error)
   const loadLibrary = useLibraryStore((s) => s.loadLibrary)
+  const openSettings = useSettingsStore((s) => s.setSettingsOpen)
 
   const by = (source: SourceId): UnifiedPlaylist[] => playlists.filter((p) => p.source === source)
   const counts: Record<LibraryFilter, number> = {
@@ -39,8 +40,8 @@ export function LibraryView() {
     <div className="px-8 pt-6 pb-10">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Your Library</h1>
-          <p className="mt-1 text-sm text-zinc-500">Spotify and YouTube Music, side by side.</p>
+          <h1 className="text-3xl font-extrabold tracking-tight">Your Library</h1>
+          <p className="mt-1 text-[14px] text-zinc-400">Spotify and YouTube Music, side by side.</p>
         </div>
         {loading && <LoaderCircle className="animate-spin text-zinc-500" size={18} aria-label="Loading library" />}
       </header>
@@ -57,9 +58,9 @@ export function LibraryView() {
               'inline-flex h-8 items-center gap-2 rounded-full px-3.5 text-[13px] font-medium transition duration-150 ease-out hover:-translate-y-px active:translate-y-0 active:scale-[0.97]',
               filter === tab.id
                 ? tab.id === 'spotify'
-                  ? 'bg-spotify text-black'
+                  ? 'bg-spotify/20 text-spotify ring-1 ring-inset ring-spotify/40'
                   : tab.id === 'ytmusic'
-                    ? 'bg-ytmusic text-white'
+                    ? 'bg-ytmusic/15 text-ytmusic-text ring-1 ring-inset ring-ytmusic/45'
                     : 'bg-zinc-100 text-zinc-950'
                 : 'bg-white/6 text-zinc-300 hover:bg-white/10'
             )}
@@ -83,7 +84,17 @@ export function LibraryView() {
       )}
 
       <div className="mt-6">
-        {filter === 'split' ? (
+        {!loaded && !playlists.length ? (
+          <div className={GRID} role="status" aria-label="Loading library">
+            {Array.from({ length: 8 }, (_, i) => (
+              <div key={i} className="rounded-xl bg-white/[0.03] p-3" style={{ opacity: 1 - i / 10 }}>
+                <div className="aspect-square animate-pulse rounded-lg bg-white/[0.06]" />
+                <div className="mt-3 h-3.5 w-3/4 animate-pulse rounded bg-white/[0.06]" />
+                <div className="mt-2 h-3 w-1/2 animate-pulse rounded bg-white/[0.04]" />
+              </div>
+            ))}
+          </div>
+        ) : filter === 'split' ? (
           <SplitView spotify={by('spotify')} ytmusic={by('ytmusic')} hybrid={by('hybrid')} />
         ) : filter === 'all' ? (
           <div className="space-y-8">
@@ -91,15 +102,30 @@ export function LibraryView() {
             <Section title="Spotify" source="spotify" playlists={by('spotify')} />
             <Section title="YouTube Music" source="ytmusic" playlists={by('ytmusic')} />
           </div>
-        ) : (
+        ) : counts[filter] ? (
           <div className={GRID}>
             {by(filter).map((p) => (
               <PlaylistCard key={p.id} playlist={p} />
             ))}
           </div>
+        ) : (
+          playlists.length > 0 && (
+            <div className="flex flex-col items-center gap-3 py-16 text-center text-sm text-zinc-500">
+              <SourceIcon source={filter === 'spotify' ? 'spotify' : 'ytmusic'} size={26} />
+              No {filter === 'spotify' ? 'Spotify' : 'YouTube Music'} playlists here yet.
+              <Button size="sm" variant="secondary" onClick={() => openSettings(true)}>
+                Accounts in Settings
+              </Button>
+            </div>
+          )
         )}
         {loaded && playlists.length === 0 && !error && (
-          <p className="py-16 text-center text-sm text-zinc-500">No playlists yet. Connect an account in Settings.</p>
+          <div className="flex flex-col items-center gap-3 py-16 text-center text-sm text-zinc-500">
+            No playlists yet. Connect an account to bring them in.
+            <Button size="sm" variant="secondary" onClick={() => openSettings(true)}>
+              Open Settings
+            </Button>
+          </div>
         )}
       </div>
     </div>
@@ -110,7 +136,7 @@ function Section({ title, source, playlists }: { title: string; source: SourceId
   if (!playlists.length) return null
   return (
     <section aria-label={title}>
-      <h2 className="mb-3 flex items-center gap-2.5 text-lg font-semibold">
+      <h2 className="mb-3 flex items-center gap-2.5 text-xl font-bold tracking-tight">
         {title}
         <SourceBadge source={source} />
       </h2>
@@ -136,7 +162,7 @@ function HybridSection({ playlists }: { playlists: UnifiedPlaylist[] }) {
   return (
     <section aria-label="SpotiTube Hybrid">
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="flex items-center gap-2.5 text-lg font-semibold">
+        <h2 className="flex items-center gap-2.5 text-xl font-bold tracking-tight">
           SpotiTube Hybrid
           <SourceBadge source="hybrid" />
         </h2>

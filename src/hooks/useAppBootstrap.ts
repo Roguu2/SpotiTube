@@ -18,11 +18,7 @@ const SEEK_STEP_SECONDS = 10
 export function useAppBootstrap(): void {
   useEffect(() => {
     void useSettingsStore.getState().load()
-    let offUpdates: (() => void) | null = null
-    void useUpdateStore
-      .getState()
-      .init()
-      .then((off) => (offUpdates = off))
+    const offUpdates = useUpdateStore.getState().init()
     void useLibraryStore.getState().loadLibrary()
     useAudioEngineStore
       .getState()
@@ -59,6 +55,8 @@ export function useAppBootstrap(): void {
     let wasEnded = false
     let lastError: string | null = null
     let lastTraySignature = ''
+    /** What the OS was last told; it extrapolates from there, so it only needs telling on a jump. */
+    let lastPosition: { position: number; at: number; rate: number; playing: boolean; duration: number } | null = null
     const offTransport = useAudioEngineStore.subscribe((state) => {
       const { ended, isPlaying, duration, currentTime, error } = state.transport
       if (ended && !wasEnded) void player().handleEnded()
@@ -70,14 +68,24 @@ export function useAppBootstrap(): void {
       if ('mediaSession' in navigator) {
         navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused'
         if (duration > 0 && currentTime <= duration) {
-          try {
-            navigator.mediaSession.setPositionState({
-              duration,
-              position: currentTime,
-              playbackRate: state.dsp.speed
-            })
-          } catch {
-            // Position can briefly exceed duration while seeking; ignore that frame.
+          const now = performance.now()
+          const rate = state.dsp.speed
+          const expected = lastPosition
+            ? lastPosition.position + (lastPosition.playing ? ((now - lastPosition.at) / 1000) * lastPosition.rate : 0)
+            : NaN
+          const changed =
+            !lastPosition ||
+            lastPosition.playing !== isPlaying ||
+            lastPosition.rate !== rate ||
+            lastPosition.duration !== duration ||
+            !(Math.abs(expected - currentTime) < 1.5)
+          if (changed) {
+            try {
+              navigator.mediaSession.setPositionState({ duration, position: currentTime, playbackRate: rate })
+              lastPosition = { position: currentTime, at: now, rate, playing: isPlaying, duration }
+            } catch {
+              // Position can briefly exceed duration while seeking; ignore that frame.
+            }
           }
         }
       }
@@ -95,7 +103,7 @@ export function useAppBootstrap(): void {
       offLibrary()
       offMedia()
       offTransport()
-      offUpdates?.()
+      offUpdates()
     }
   }, [])
 }

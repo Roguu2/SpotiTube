@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Compass, History, Library, Plus, RadioTower, Search, Settings, Sparkles, Volume2 } from 'lucide-react'
+import { Compass, History, Library, Plus, RadioTower, Search, Settings, Sparkles } from 'lucide-react'
 import type { UnifiedPlaylist } from '@core/types'
 import { Artwork } from '@/components/ui/Artwork'
 import { UpdateBanner } from './UpdateBanner'
@@ -9,6 +9,8 @@ import { useLibraryStore, type LibraryFilter } from '@/store/useLibraryStore'
 import { usePlayerStore } from '@/store/usePlayerStore'
 import { useSettingsStore } from '@/store/useSettingsStore'
 import { seasonYear, useRecapStore } from '@/store/useRecapStore'
+import { useAudioEngineStore } from '@/store/useAudioEngineStore'
+import { EqualizerBars } from '@/components/ui/EqualizerBars'
 import { cx, formatTrackCount } from '@/lib/format'
 
 const FILTERS: { id: Exclude<LibraryFilter, 'split'>; label: string }[] = [
@@ -74,7 +76,7 @@ export function Sidebar() {
           aria-label="New hybrid playlist"
           title="New hybrid playlist"
           onClick={() => setCreating(true)}
-          className="rounded-md p-1 text-zinc-500 transition hover:bg-white/8 hover:text-zinc-200"
+          className="flex size-7 items-center justify-center rounded-full text-zinc-500 transition hover:bg-white/10 hover:text-zinc-200 active:scale-95"
         >
           <Plus size={16} />
         </button>
@@ -94,7 +96,7 @@ export function Sidebar() {
                 ? f.id === 'spotify'
                   ? 'bg-spotify/20 text-spotify'
                   : f.id === 'ytmusic'
-                    ? 'bg-ytmusic/20 text-[#ff5c5c]'
+                    ? 'bg-ytmusic/20 text-ytmusic-text'
                     : 'bg-white/12 text-zinc-100'
                 : 'text-zinc-500 hover:bg-white/6 hover:text-zinc-300'
             )}
@@ -190,7 +192,7 @@ function NavButton({ icon, active, onClick, children }: { icon: React.ReactNode;
       aria-current={active ? 'page' : undefined}
       className={cx(
         'group flex w-full items-center gap-3 rounded-lg px-3 py-2 text-[14px] font-semibold transition-colors duration-150',
-        active ? 'bg-white/8 text-zinc-50' : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100'
+        active ? 'bg-white/10 text-zinc-50' : 'text-zinc-400 hover:bg-white/6 hover:text-zinc-100'
       )}
     >
       <span className="transition-transform duration-200 ease-out group-hover:scale-110 group-active:scale-95">{icon}</span>
@@ -200,6 +202,8 @@ function NavButton({ icon, active, onClick, children }: { icon: React.ReactNode;
 }
 
 function SidebarPlaylist({ playlist, active, playing, onClick }: { playlist: UnifiedPlaylist; active: boolean; playing: boolean; onClick: () => void }) {
+  // Only the playing playlist listens to the transport, so the rest don't re-render on play/pause.
+  const audible = useAudioEngineStore((s) => playing && s.transport.isPlaying)
   return (
     <li>
       <button
@@ -208,7 +212,7 @@ function SidebarPlaylist({ playlist, active, playing, onClick }: { playlist: Uni
         aria-current={active ? 'page' : undefined}
         className={cx(
           'group flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors duration-150',
-          active ? 'bg-white/10' : 'hover:bg-white/[0.06]'
+          active ? 'bg-white/10' : 'hover:bg-white/6'
         )}
       >
         <Artwork
@@ -225,7 +229,7 @@ function SidebarPlaylist({ playlist, active, playing, onClick }: { playlist: Uni
             <span className="truncate">{formatTrackCount(playlist.trackCount)}</span>
           </span>
         </span>
-        {playing && <Volume2 size={14} className="shrink-0 text-spotify" />}
+        {playing && <EqualizerBars playing={audible} className="mr-1 shrink-0 text-spotify" />}
       </button>
     </li>
   )

@@ -1,11 +1,10 @@
-import { BrowserWindow } from 'electron'
 import { IpcChannels, type LikeResult } from '@core/ipc'
-import type { UnifiedTrack } from '@core/types'
 import type { HybridProvider } from '../providers/hybrid/HybridProvider'
 import type { SpotifyProvider } from '../providers/spotify/SpotifyProvider'
 import type { YouTubeClient } from '../services/youtube'
 import { errorMessage } from '../services/http'
 import { handle, requireTrack } from './handle'
+import { notifyLibraryChanged } from './library'
 
 interface LikesIpcDeps {
   hybrid: HybridProvider
@@ -22,10 +21,10 @@ export function registerLikesIpc({ hybrid, spotify, youtube }: LikesIpcDeps): vo
   handle(IpcChannels.likesGetIds, () => hybrid.likedTrackIds())
 
   handle(IpcChannels.likesSet, async (value: unknown, liked: unknown): Promise<LikeResult> => {
-    const track = requireTrack<UnifiedTrack>(value)
+    const track = requireTrack(value)
     const on = liked === true
     hybrid.setLiked(track, on)
-    for (const win of BrowserWindow.getAllWindows()) win.webContents.send(IpcChannels.libraryChanged)
+    notifyLibraryChanged()
 
     // Sample tracks only exist in SpotiTube.
     if (track.providerId === 'demo') return { liked: on, service: null }

@@ -1,7 +1,7 @@
-import { YTNodes, type Innertube } from 'youtubei.js'
+import type { YTNodes, Innertube } from 'youtubei.js'
 import type { AlbumPage, AlbumRef, AlbumSummary, ArtistPage, ArtistRef, ArtistSummary } from '@core/ipc'
 import { makePlaylistId, makeTrackId, type UnifiedArtist, type UnifiedPlaylist, type UnifiedTrack } from '@core/types'
-import { bestThumbnail } from '../../services/youtube'
+import { bestThumbnail, ytNodes } from '../../services/youtube'
 import { collectListItems, listItemToTrack } from './mapping'
 
 /**
@@ -46,7 +46,7 @@ function thumbsOf(node: unknown): Thumbs | undefined {
 async function searchListItems(yt: Innertube, query: string, type: 'album' | 'artist'): Promise<YTNodes.MusicResponsiveListItem[]> {
   const results = await yt.music.search(query, { type })
   return (results.contents ?? []).flatMap((section) =>
-    section.is(YTNodes.MusicShelf) ? [...section.contents.filterType(YTNodes.MusicResponsiveListItem)] : []
+    section.is(ytNodes().MusicShelf) ? [...section.contents.filterType(ytNodes().MusicResponsiveListItem)] : []
   )
 }
 
@@ -135,11 +135,11 @@ const MAX_CHANNEL_VIDEOS = 200
  * Its params are tied to the session that loaded the page, so `yt` must be that session.
  */
 async function allVideos(yt: Innertube, shelf: YTNodes.MusicCarouselShelf): Promise<UnifiedTrack[]> {
-  const more = shelf.header?.as(YTNodes.MusicCarouselShelfBasicHeader).more_content
+  const more = shelf.header?.as(ytNodes().MusicCarouselShelfBasicHeader).more_content
   if (!more?.endpoint) return []
   try {
     const page = await more.endpoint.call(yt.actions, { client: 'YTMUSIC', parse: true })
-    const tiles = page.contents_memo?.getType(YTNodes.MusicTwoRowItem) ?? []
+    const tiles = page.contents_memo?.getType(ytNodes().MusicTwoRowItem) ?? []
     return [...tiles]
       .filter((item) => item.id && (item.item_type === 'video' || item.item_type === 'song'))
       .slice(0, MAX_CHANNEL_VIDEOS)
@@ -164,17 +164,17 @@ function linkedArtists(text: YTNodes.MusicResponsiveHeader['strapline_text_one']
 export async function fetchAlbum(yt: Innertube, ref: AlbumRef): Promise<AlbumPage> {
   const id = await albumId(yt, ref)
   const album = await yt.music.getAlbum(id)
-  const header = album.header?.as(YTNodes.MusicResponsiveHeader, YTNodes.MusicDetailHeader)
+  const header = album.header?.as(ytNodes().MusicResponsiveHeader, ytNodes().MusicDetailHeader)
   const title = header?.title?.toString() || ref.name
-  const responsive = header?.is(YTNodes.MusicResponsiveHeader) ? header : undefined
+  const responsive = header?.is(ytNodes().MusicResponsiveHeader) ? header : undefined
   const artists = responsive ? linkedArtists(responsive.strapline_text_one) : ref.artist ? [{ name: ref.artist }] : []
-  const detail = header?.is(YTNodes.MusicDetailHeader) ? header : undefined
+  const detail = header?.is(ytNodes().MusicDetailHeader) ? header : undefined
   const artworkUrl = bestThumbnail(responsive ? thumbsOf(responsive.thumbnail) : detail?.thumbnails)
   const fallbackArtists: UnifiedArtist[] = artists.map((a) => ({ id: a.id ?? a.name, name: a.name }))
 
   // Album rows carry neither the album nor a cover of their own: fill both in from the header.
   const tracks: UnifiedTrack[] = [...(album.contents ?? [])]
-    .filter((item): item is YTNodes.MusicResponsiveListItem => item.is(YTNodes.MusicResponsiveListItem) && !!item.id)
+    .filter((item): item is YTNodes.MusicResponsiveListItem => item.is(ytNodes().MusicResponsiveListItem) && !!item.id)
     .map((item) => {
       const track = listItemToTrack(item)
       return {
@@ -225,17 +225,17 @@ export async function fetchArtist(yt: Innertube, ref: ArtistRef): Promise<Artist
   const seenPlaylists = new Set<string>()
   let videoShelf: YTNodes.MusicCarouselShelf | undefined
   for (const section of artist.sections ?? []) {
-    if (section.is(YTNodes.MusicShelf)) {
+    if (section.is(ytNodes().MusicShelf)) {
       if (page.topSongs.length) continue
-      page.topSongs = [...section.contents.filterType(YTNodes.MusicResponsiveListItem)]
+      page.topSongs = [...section.contents.filterType(ytNodes().MusicResponsiveListItem)]
         .filter((item) => item.id && (item.item_type === 'song' || item.item_type === 'video'))
         .map((item) => listItemToTrack(item))
       for (const track of page.topSongs) seenTracks.add(track.id)
       continue
     }
-    if (!section.is(YTNodes.MusicCarouselShelf)) continue
-    const title = section.header?.as(YTNodes.MusicCarouselShelfBasicHeader).title?.toString() ?? ''
-    const items = [...section.contents.filterType(YTNodes.MusicTwoRowItem)].filter((item) => item.id)
+    if (!section.is(ytNodes().MusicCarouselShelf)) continue
+    const title = section.header?.as(ytNodes().MusicCarouselShelfBasicHeader).title?.toString() ?? ''
+    const items = [...section.contents.filterType(ytNodes().MusicTwoRowItem)].filter((item) => item.id)
 
     const albums: AlbumSummary[] = items
       .filter((item) => item.item_type === 'album')

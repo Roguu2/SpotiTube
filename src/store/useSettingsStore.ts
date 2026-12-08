@@ -110,12 +110,24 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   cozyScene: readStored(COZY_SCENE_KEY, isSceneChoice, 'auto'),
 
   async load() {
-    const [appInfo, settings, auth] = await Promise.all([
-      window.electronAPI.app.getInfo(),
-      window.electronAPI.settings.get(),
-      window.electronAPI.auth.getStatus()
-    ])
-    set({ appInfo, settings, auth })
+    // The app renders nothing until this succeeds, so a hiccup at startup is retried, not left blank.
+    for (let attempt = 1; ; attempt++) {
+      try {
+        const [appInfo, settings, auth] = await Promise.all([
+          window.electronAPI.app.getInfo(),
+          window.electronAPI.settings.get(),
+          window.electronAPI.auth.getStatus()
+        ])
+        set({ appInfo, settings, auth })
+        return
+      } catch (error) {
+        if (attempt >= 3) {
+          toast.error(`Could not load settings: ${errorText(error)}`)
+          return
+        }
+        await new Promise((resolve) => window.setTimeout(resolve, 1000 * attempt))
+      }
+    }
   },
 
   async update(patch) {
@@ -129,7 +141,11 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   },
 
   async refreshAuth() {
-    set({ auth: await window.electronAPI.auth.getStatus() })
+    try {
+      set({ auth: await window.electronAPI.auth.getStatus() })
+    } catch (error) {
+      console.error('Failed to refresh account status:', error)
+    }
   },
 
   async connectSpotify() {

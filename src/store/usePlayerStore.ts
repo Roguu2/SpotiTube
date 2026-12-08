@@ -335,10 +335,12 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
     if (live) startAt = undefined
 
     const token = ++playToken
-    // A queued track that starts playing is no longer "queued".
-    const manual = get().manual.filter((index) => index !== order[position])
-    const fromAutoplay = get().autoplay.includes(order[position])
-    const autoplay = get().autoplay.filter((index) => index !== order[position])
+    // A queued track that starts playing is no longer "queued". The arrays are replaced only when
+    // they change: a new queue reference makes the session saver write the whole queue to disk.
+    const playing = order[position]
+    const manual = get().manual.includes(playing) ? get().manual.filter((index) => index !== playing) : get().manual
+    const fromAutoplay = get().autoplay.includes(playing)
+    const autoplay = fromAutoplay ? get().autoplay.filter((index) => index !== playing) : get().autoplay
     const seed = get().autoplaySeed
     set({
       position,
@@ -656,14 +658,16 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
     },
 
     removeFromQueue(orderPosition) {
-      const { order, position, manual, autoplay } = get()
+      const { order, position, manual, autoplay, queue } = get()
       if (orderPosition <= position || orderPosition >= order.length) return
       const removed = order[orderPosition]
+      const restore = snapshotQueue()
       set({
         order: order.filter((_, p) => p !== orderPosition),
         manual: manual.filter((i) => i !== removed),
         autoplay: autoplay.filter((i) => i !== removed)
       })
+      toast.undoable(`Removed “${queue[removed]?.title ?? 'track'}” from the queue`, restore)
     },
 
     moveInQueue(from, to) {
@@ -679,13 +683,16 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
 
     clearQueue(scope) {
       const { order, position, manual } = get()
+      if (order.length <= position + 1) return
+      const restore = snapshotQueue()
       if (scope === 'all') {
         set({ order: order.slice(0, position + 1), manual: [], autoplay: [] })
-        return
+      } else {
+        const head = order.slice(0, position + 1)
+        const rest = order.slice(position + 1).filter((i) => !manual.includes(i))
+        set({ order: [...head, ...rest], manual: [] })
       }
-      const head = order.slice(0, position + 1)
-      const rest = order.slice(position + 1).filter((i) => !manual.includes(i))
-      set({ order: [...head, ...rest], manual: [] })
+      toast.undoable(scope === 'all' ? 'Cleared the queue' : 'Cleared your queued tracks', restore)
     },
 
     async playFromQueue(orderPosition) {
@@ -720,6 +727,33 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
         order: [...order.slice(0, position + 1), ...order.slice(position + 1).filter((i) => !autoplay.includes(i))],
         autoplay: []
       })
+    }
+  }
+
+  /**
+   * Captures what's up next and returns a function that puts it back. Undo applies only while
+   * the same track is still playing at the same spot; after that the old order no longer fits.
+   */
+  function snapshotQueue(): () => void {
+    const { order, manual, autoplay, position, queue } = get()
+    const playing = order[position]
+    return () => {
+      const now = get()
+      const sameQueue = now.queue.length >= queue.length && now.queue[queue.length - 1] === queue[queue.length - 1]
+      if (!sameQueue || now.position !== position || now.order[now.position] !== playing) {
+        toast.info('The queue has moved on since then')
+        return
+      }
+      // Anything queued since the snapshot stays, after the restored entries.
+      const known = new Set(order)
+      const added = now.order.slice(position + 1).filter((i) => !known.has(i))
+      const fresh = new Set(added)
+      set({
+        order: [...order, ...added],
+        manual: [...manual, ...now.manual.filter((i) => fresh.has(i))],
+        autoplay: [...autoplay, ...now.autoplay.filter((i) => fresh.has(i))]
+      })
+      prefetchNext()
     }
   }
 

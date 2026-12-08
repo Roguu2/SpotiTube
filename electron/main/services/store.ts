@@ -51,8 +51,24 @@ const DEFAULT_SETTINGS: PersistedSettings = {
   ytmusicSync: false
 }
 
+/** Settings that are plain switches; a patch may only set them to true or false. */
+const BOOLEAN_SETTINGS = [
+  'showDemoContent',
+  'closeToTray',
+  'syntheticFallback',
+  'autoUpdate',
+  'restoreSession',
+  'autoplay',
+  'smoothFades',
+  'discordPresence',
+  'trackNotifications',
+  'ytmusicSync'
+] as const satisfies readonly (keyof PersistedSettings)[]
+
 const store = new Store<PersistedState>({
   name: 'spotitube',
+  // Read on every IPC call (settings, playlists, overrides); keep it in memory instead of re-reading the file.
+  cache: true,
   // Track ids contain characters that must not be interpreted as key paths.
   accessPropertiesByDotNotation: false,
   defaults: {
@@ -96,16 +112,11 @@ export function updateSettings(patch: AppSettingsPatch): AppSettings {
     if (problem) throw new Error(problem)
     next.ytDlpPath = path
   }
-  if (patch.showDemoContent !== undefined) next.showDemoContent = patch.showDemoContent
-  if (patch.closeToTray !== undefined) next.closeToTray = patch.closeToTray
-  if (patch.syntheticFallback !== undefined) next.syntheticFallback = patch.syntheticFallback
-  if (patch.autoUpdate !== undefined) next.autoUpdate = patch.autoUpdate
-  if (patch.restoreSession !== undefined) next.restoreSession = patch.restoreSession
-  if (patch.autoplay !== undefined) next.autoplay = patch.autoplay
-  if (patch.smoothFades !== undefined) next.smoothFades = patch.smoothFades
-  if (patch.discordPresence !== undefined) next.discordPresence = patch.discordPresence
-  if (patch.trackNotifications !== undefined) next.trackNotifications = patch.trackNotifications
-  if (patch.ytmusicSync !== undefined) next.ytmusicSync = patch.ytmusicSync
+  // The patch comes from the renderer: anything but a real boolean is ignored.
+  for (const key of BOOLEAN_SETTINGS) {
+    const value: unknown = patch[key]
+    if (typeof value === 'boolean') next[key] = value
+  }
   store.set('settings', next)
   return getSettings()
 }
@@ -162,10 +173,6 @@ export function saveHybridPlaylists(playlists: HybridPlaylistRecord[]): void {
 export function onHybridPlaylistsChanged(listener: () => void): () => void {
   hybridListeners.add(listener)
   return () => hybridListeners.delete(listener)
-}
-
-export function getStreamOverrides(): Record<string, StreamCandidate> {
-  return store.get('streamOverrides')
 }
 
 export function getStreamOverride(trackId: string): StreamCandidate | undefined {

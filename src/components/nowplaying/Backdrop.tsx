@@ -1,12 +1,27 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { dominantColor, rgba, type Rgb } from '@/lib/color'
+import { cx } from '@/lib/format'
+import { blurredImage, dominantColor, rgba, type Rgb } from '@/lib/color'
 
 const NEUTRAL: Rgb = [40, 40, 48]
 
 /** The album art, hugely blurred and slowly drifting, with a tint from its most vivid colour. */
 export function Backdrop({ artworkUrl, seed }: { artworkUrl?: string; seed: string }) {
   const [color, setColor] = useState<Rgb>(NEUTRAL)
+  // The pre-blurred cover, once ready; until then (or if the image can't be read) a CSS blur stands in.
+  const [blurred, setBlurred] = useState<{ url: string; src: string } | null>(null)
+
+  useEffect(() => {
+    if (!artworkUrl) return
+    let cancelled = false
+    void blurredImage(artworkUrl).then((src) => {
+      if (!cancelled && src) setBlurred({ url: artworkUrl, src })
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [artworkUrl])
+  const ready = blurred !== null && blurred.url === artworkUrl
 
   useEffect(() => {
     let cancelled = false
@@ -27,14 +42,17 @@ export function Backdrop({ artworkUrl, seed }: { artworkUrl?: string; seed: stri
       <AnimatePresence initial={false}>
         {artworkUrl && (
           <motion.img
-            key={artworkUrl}
-            src={artworkUrl}
+            key={`${artworkUrl}:${ready ? 'blurred' : 'raw'}`}
+            src={ready ? blurred.src : artworkUrl}
             alt=""
             initial={{ opacity: 0 }}
             animate={{ opacity: 0.55 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 1.2 }}
-            className="st-drift absolute top-1/2 left-1/2 h-[170%] w-[170%] object-cover blur-[110px] saturate-[1.8]"
+            className={cx(
+              'st-drift absolute top-1/2 left-1/2 h-[170%] w-[170%] object-cover',
+              !ready && 'blur-[110px] saturate-[1.8]'
+            )}
           />
         )}
       </AnimatePresence>

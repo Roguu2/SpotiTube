@@ -1,9 +1,10 @@
 import { useEffect } from 'react'
-import { ArrowLeft, ListEnd, ListPlus, LoaderCircle, Play, Shuffle } from 'lucide-react'
+import { ArrowLeft, ListEnd, ListPlus, Shuffle } from 'lucide-react'
 import type { AlbumRef } from '@core/ipc'
 import { Artwork } from '@/components/ui/Artwork'
+import { PlayButton } from '@/components/ui/PlayButton'
 import { Button, IconButton } from '@/components/ui/IconButton'
-import { TrackList } from './TrackList'
+import { TrackList, TrackListSkeleton } from './TrackList'
 import { ArtistLinks } from './CatalogLinks'
 import { refKey, useCatalogStore } from '@/store/useCatalogStore'
 import { useLibraryStore } from '@/store/useLibraryStore'
@@ -75,15 +76,7 @@ export function AlbumView({ albumRef }: { albumRef: AlbumRef }) {
       </header>
 
       <div className="flex flex-wrap items-center gap-3 px-8 py-4">
-        <button
-          type="button"
-          aria-label="Play"
-          disabled={!tracks.length}
-          onClick={() => play(false)}
-          className="flex size-12 shrink-0 items-center justify-center rounded-full bg-spotify text-black shadow-lg shadow-spotify/20 transition hover:scale-105 hover:bg-[#1ed760] disabled:opacity-40"
-        >
-          <Play size={20} fill="currentColor" className="translate-x-px" />
-        </button>
+        <PlayButton label="Play" disabled={!tracks.length} onClick={() => play(false)} />
         <Button variant="secondary" disabled={!tracks.length} onClick={() => play(true)}>
           <Shuffle size={15} /> Shuffle
         </Button>
@@ -97,9 +90,7 @@ export function AlbumView({ albumRef }: { albumRef: AlbumRef }) {
 
       <div className="px-5">
         {!entry || entry.status === 'loading' ? (
-          <div className="flex justify-center py-16 text-zinc-500">
-            <LoaderCircle className="animate-spin" size={22} aria-label="Loading album" />
-          </div>
+          <TrackListSkeleton label="Loading album" />
         ) : entry.status === 'error' ? (
           <div className="flex flex-col items-center gap-3 py-16 text-center text-[14px] text-zinc-400">
             Couldn&apos;t open this album: {entry.message}

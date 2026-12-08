@@ -186,7 +186,7 @@ export function EmbedMiniPlayer() {
           )}
         >
           <GripHorizontal size={13} className="shrink-0 text-zinc-600" />
-          <SourceIcon source="ytmusic" size={12} className="shrink-0 text-[#ff4d4d]" />
+          <SourceIcon source="ytmusic" size={12} className="shrink-0 text-ytmusic-text" />
           <span className="truncate font-medium text-zinc-300">YouTube player</span>
           <span
             className="flex shrink-0 cursor-help items-center"

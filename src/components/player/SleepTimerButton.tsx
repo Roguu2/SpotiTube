@@ -43,10 +43,10 @@ export function SleepTimerButton() {
   return (
     <div className="relative">
       <IconButton ref={setAnchor} label={status} active={timer !== null} onClick={() => setOpen((o) => !o)}>
-        <Moon size={16} />
+        <Moon size={17} />
       </IconButton>
       {badge && (
-        <span className="pointer-events-none absolute -right-1 -bottom-0.5 rounded-full bg-spotify px-1 text-[8.5px] leading-3.5 font-bold text-black tabular-nums">
+        <span className="pointer-events-none absolute -top-0.5 -right-0.5 min-w-4 rounded-full bg-spotify px-1 text-center text-[9px] leading-4 font-bold text-black tabular-nums">
           {badge}
         </span>
       )}

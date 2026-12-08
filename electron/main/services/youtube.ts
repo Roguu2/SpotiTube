@@ -1,22 +1,54 @@
 import vm from 'node:vm'
 import { join } from 'node:path'
 import { app } from 'electron'
-import { Innertube, Log, Platform, UniversalCache, YTNodes } from 'youtubei.js'
+import type { Innertube, UniversalCache } from 'youtubei.js'
 import { getSecret, setSecret } from './store'
 
-// youtubei.js needs a JavaScript evaluator to run YouTube's signature/n-param
-// deciphering functions. Run them in an isolated V8 context with no access to
-// Node globals and a hard timeout, rather than `new Function` in the main realm.
-Platform.shim.eval = (data, env) => {
-  const exports: string[] = []
-  if (env.n) exports.push(`n: exportedVars.nFunction(${JSON.stringify(env.n)})`)
-  if (env.sig) exports.push(`sig: exportedVars.sigFunction(${JSON.stringify(env.sig)})`)
-  const script = `(() => {\n${data.output}\nreturn { ${exports.join(', ')} }\n})()`
-  return vm.runInNewContext(script, Object.create(null), { timeout: 3_000 }) as Record<string, string>
+type Youtubei = typeof import('youtubei.js')
+
+let youtubei: Promise<Youtubei> | null = null
+let loadedYoutubei: Youtubei | null = null
+
+/**
+ * youtubei.js takes over a second to import, so it is loaded on first use
+ * (the first session) instead of before the window can open.
+ */
+export function loadYoutubei(): Promise<Youtubei> {
+  youtubei ??= import('youtubei.js')
+    .then((module) => {
+      // youtubei.js needs a JavaScript evaluator to run YouTube's signature/n-param
+      // deciphering functions. Run them in an isolated V8 context with no access to
+      // Node globals and a hard timeout, rather than `new Function` in the main realm.
+      module.Platform.shim.eval = (data, env) => {
+        const exports: string[] = []
+        if (env.n) exports.push(`n: exportedVars.nFunction(${JSON.stringify(env.n)})`)
+        if (env.sig) exports.push(`sig: exportedVars.sigFunction(${JSON.stringify(env.sig)})`)
+        const script = `(() => {
+${data.output}
+return { ${exports.join(', ')} }
+})()`
+        return vm.runInNewContext(script, Object.create(null), { timeout: 3_000 }) as Record<string, string>
+      }
+      // The parser logs every unknown renderer it meets; keep stdout clean in production.
+      module.Log.setLevel(app.isPackaged ? module.Log.Level.NONE : module.Log.Level.ERROR)
+      loadedYoutubei = module
+      return module
+    })
+    .catch((error: unknown) => {
+      youtubei = null
+      throw error
+    })
+  return youtubei
 }
 
-// The parser logs every unknown renderer it meets; keep stdout clean in production.
-Log.setLevel(app.isPackaged ? Log.Level.NONE : Log.Level.ERROR)
+/**
+ * youtubei.js's node classes, for parsing responses. Every response comes from a
+ * session, and making one loads the module, so by then it is always there.
+ */
+export function ytNodes(): Youtubei['YTNodes'] {
+  if (!loadedYoutubei) throw new Error('youtubei.js is not loaded yet')
+  return loadedYoutubei.YTNodes
+}
 
 /**
  * Owns the InnerTube sessions. An anonymous session handles search and stream
@@ -28,23 +60,33 @@ export class YouTubeClient {
   private issued: Promise<Innertube> | null = null
   private authenticated: Promise<Innertube> | null = null
   private cookie: string | null = getSecret('ytmusicCookie')
-  private readonly cache = new UniversalCache(true, join(app.getPath('userData'), 'yt-cache'))
+  private cache: UniversalCache | null = null
 
   hasCookie(): boolean {
     return this.cookie !== null
   }
 
+  /** The on-disk player cache shared by the sessions, made once the module is loaded. */
+  private cacheOf(module: Youtubei): UniversalCache {
+    this.cache ??= new module.UniversalCache(true, join(app.getPath('userData'), 'yt-cache'))
+    return this.cache
+  }
+
   getAnonymous(): Promise<Innertube> {
-    this.anonymous ??= Innertube.create({
-      cache: this.cache,
-      retrieve_player: true,
-      generate_session_locally: true,
-      // The computer's country, so charts, search and Discover lean local (e.g. Polish hip-hop in Poland).
-      location: app.getLocaleCountryCode() || undefined
-    }).catch((error: unknown) => {
-      this.anonymous = null
-      throw error
-    })
+    this.anonymous ??= loadYoutubei()
+      .then((module) =>
+        module.Innertube.create({
+          cache: this.cacheOf(module),
+          retrieve_player: true,
+          generate_session_locally: true,
+          // The computer's country, so charts, search and Discover lean local (e.g. Polish hip-hop in Poland).
+          location: app.getLocaleCountryCode() || undefined
+        })
+      )
+      .catch((error: unknown) => {
+        this.anonymous = null
+        throw error
+      })
     return this.anonymous
   }
 
@@ -55,13 +97,17 @@ export class YouTubeClient {
    * otherwise. Made on first use.
    */
   getIssuedSession(): Promise<Innertube> {
-    this.issued ??= Innertube.create({
-      retrieve_player: false,
-      location: app.getLocaleCountryCode() || undefined
-    }).catch((error: unknown) => {
-      this.issued = null
-      throw error
-    })
+    this.issued ??= loadYoutubei()
+      .then((module) =>
+        module.Innertube.create({
+          retrieve_player: false,
+          location: app.getLocaleCountryCode() || undefined
+        })
+      )
+      .catch((error: unknown) => {
+        this.issued = null
+        throw error
+      })
     return this.issued
   }
 
@@ -92,7 +138,8 @@ export class YouTubeClient {
   }
 
   private async createAuthenticated(cookie: string): Promise<Innertube> {
-    const session = await Innertube.create({ cookie, cache: this.cache, retrieve_player: false })
+    const module = await loadYoutubei()
+    const session = await module.Innertube.create({ cookie, cache: this.cacheOf(module), retrieve_player: false })
     if (!session.session.logged_in) {
       throw new Error('YouTube did not accept the cookie — copy it again from a signed-in music.youtube.com tab')
     }
@@ -115,7 +162,7 @@ function normalizeCookie(input: string): string {
 async function accountName(session: Innertube): Promise<string> {
   try {
     const info = await session.account.getInfo()
-    const item = info.contents?.contents.firstOfType(YTNodes.AccountItem)
+    const item = info.contents?.contents.firstOfType(ytNodes().AccountItem)
     const name = item?.account_name.toString()
     if (name) return name
   } catch {

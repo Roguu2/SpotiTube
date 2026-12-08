@@ -35,6 +35,8 @@ export default defineConfig({
     plugins: [react(), tailwindcss()],
     build: {
       outDir: 'out/renderer',
+      // electron-vite leaves the renderer unminified by default; minified it is less than half the size to parse.
+      minify: true,
       rolldownOptions: {
         input: { index: resolve('src/index.html') }
       }

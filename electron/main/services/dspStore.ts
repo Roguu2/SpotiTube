@@ -25,6 +25,7 @@ interface DspStoreSchema {
 // so they must not force rewrites of the main settings file.
 const store = new Store<DspStoreSchema>({
   name: 'dsp-profiles',
+  cache: true,
   accessPropertiesByDotNotation: false,
   defaults: {
     global: { ...DEFAULT_DSP, eq: [...DEFAULT_DSP.eq], reverb: { ...DEFAULT_DSP.reverb } },

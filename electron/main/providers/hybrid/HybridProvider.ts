@@ -78,12 +78,14 @@ export class HybridProvider implements IMusicProvider {
     saveHybridPlaylists(getHybridPlaylists().filter((p) => p.id !== sourcePlaylistId))
   }
 
-  addTracks(sourcePlaylistId: string, tracks: UnifiedTrack[]): UnifiedPlaylist {
+  /** Appends the tracks, or inserts them at `at` (used to undo a removal in place). */
+  addTracks(sourcePlaylistId: string, tracks: UnifiedTrack[], at?: number): UnifiedPlaylist {
     return this.mutate(sourcePlaylistId, (record) => {
       const existing = new Set(record.tracks.map((t) => t.id))
       // Hybrid playlists only reference real catalog tracks, never other hybrids.
       const additions = tracks.filter((t) => t.providerId !== 'hybrid' && !existing.has(t.id))
-      return { ...record, tracks: [...record.tracks, ...additions] }
+      const index = Math.min(at ?? record.tracks.length, record.tracks.length)
+      return { ...record, tracks: [...record.tracks.slice(0, index), ...additions, ...record.tracks.slice(index)] }
     })
   }
 

@@ -82,3 +82,44 @@ export async function dominantColor(url: string | undefined, fallbackSeed: strin
 export function rgba([r, g, b]: Rgb, alpha: number): string {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`
 }
+
+const BLUR_SIZE = 64
+const blurCache = new Map<string, Promise<string | null>>()
+
+/**
+ * The image blurred and saturated once into a tiny canvas, as a data URL. Scaled up by CSS it
+ * looks like a huge blur, but costs nothing per frame, unlike a CSS blur filter on a layer that
+ * keeps animating. Returns `null` when the image cannot be read (a CDN without CORS).
+ */
+export function blurredImage(url: string): Promise<string | null> {
+  let pending = blurCache.get(url)
+  if (!pending) {
+    pending = new Promise((resolve) => {
+      const image = new Image()
+      image.crossOrigin = 'anonymous'
+      image.decoding = 'async'
+      image.onload = () => {
+        try {
+          const canvas = document.createElement('canvas')
+          canvas.width = BLUR_SIZE
+          canvas.height = BLUR_SIZE
+          const context = canvas.getContext('2d')
+          if (!context) return resolve(null)
+          context.filter = 'blur(5px) saturate(1.8)'
+          // Drawn a little larger than the canvas so the blur has no dark fringe at the edges.
+          context.drawImage(image, -8, -8, BLUR_SIZE + 16, BLUR_SIZE + 16)
+          resolve(canvas.toDataURL('image/png'))
+        } catch {
+          resolve(null)
+        }
+      }
+      image.onerror = () => resolve(null)
+      image.src = url
+    })
+    blurCache.set(url, pending)
+    // Keep the cache small: one entry per recent track is plenty.
+    if (blurCache.size > 24) blurCache.delete(blurCache.keys().next().value as string)
+  }
+  return pending
+}
+

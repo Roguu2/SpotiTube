@@ -3,6 +3,8 @@ import { Play } from 'lucide-react'
 import type { UnifiedPlaylist } from '@core/types'
 import { Artwork } from '@/components/ui/Artwork'
 import { SourceBadge } from '@/components/ui/SourceBadge'
+import { EqualizerBars } from '@/components/ui/EqualizerBars'
+import { useAudioEngineStore } from '@/store/useAudioEngineStore'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { usePlayerStore } from '@/store/usePlayerStore'
 import { cx, formatTrackCount } from '@/lib/format'
@@ -20,6 +22,7 @@ export function PlaylistCard({ playlist }: { playlist: UnifiedPlaylist }) {
   const loadTracks = useLibraryStore((s) => s.loadTracks)
   const playQueue = usePlayerStore((s) => s.playQueue)
   const isCurrent = usePlayerStore((s) => s.context?.playlistId === playlist.id)
+  const audible = useAudioEngineStore((s) => isCurrent && s.transport.isPlaying)
 
   const play = async (): Promise<void> => {
     const tracks = await loadTracks(playlist.id)
@@ -66,7 +69,10 @@ export function PlaylistCard({ playlist }: { playlist: UnifiedPlaylist }) {
         </button>
       </div>
       <div className="mt-3 min-w-0">
-        <div className="truncate text-[14px] font-semibold text-zinc-100">{playlist.name}</div>
+        <div className="flex min-w-0 items-center gap-2">
+          {isCurrent && <EqualizerBars playing={audible} className="shrink-0 text-spotify" />}
+          <span className={cx('truncate text-[14px] font-semibold', isCurrent ? 'text-spotify' : 'text-zinc-100')}>{playlist.name}</span>
+        </div>
         <div className="mt-0.5 truncate text-[12.5px] text-zinc-500">
           {playlist.owner ? `${playlist.owner} · ` : ''}
           {formatTrackCount(playlist.trackCount)}

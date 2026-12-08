@@ -4,7 +4,7 @@ import tray20 from '../../../build/tray-20.png?asset'
 import tray24 from '../../../build/tray-24.png?asset'
 import tray32 from '../../../build/tray-32.png?asset'
 import { IpcChannels, type MediaCommand, type NowPlayingInfo } from '@core/ipc'
-import { isTrustedSender } from '../ipc/handle'
+import { broadcast, isTrustedSender } from '../ipc/handle'
 
 const MEDIA_KEYS: [accelerator: string, command: MediaCommand][] = [
   ['MediaPlayPause', 'play-pause'],
@@ -20,10 +20,23 @@ type NowPlayingListener = (info: NowPlayingInfo | null) => void
 const nowPlayingListeners = new Set<NowPlayingListener>()
 let nowPlaying: NowPlayingInfo | null = null
 
+/** Only a well-formed state (or `null` for nothing playing) reaches the tray and taskbar. */
+function isNowPlaying(value: unknown): value is NowPlayingInfo | null {
+  if (value === null) return true
+  const info = value as Partial<NowPlayingInfo> | undefined
+  return (
+    !!info &&
+    typeof info === 'object' &&
+    typeof info.title === 'string' &&
+    typeof info.artist === 'string' &&
+    typeof info.isPlaying === 'boolean'
+  )
+}
+
 /** Relays the renderer's now-playing state to every OS surface (tray, taskbar, Dock). */
 export function startNowPlayingBridge(): void {
-  ipcMain.on(IpcChannels.mediaNowPlaying, (event, info: NowPlayingInfo | null) => {
-    if (!isTrustedSender(event)) return
+  ipcMain.on(IpcChannels.mediaNowPlaying, (event, info: unknown) => {
+    if (!isTrustedSender(event) || !isNowPlaying(info)) return
     nowPlaying = info
     for (const listener of nowPlayingListeners) listener(info)
   })
@@ -36,9 +49,7 @@ export function onNowPlaying(listener: NowPlayingListener): () => void {
 }
 
 export function sendMediaCommand(command: MediaCommand): void {
-  for (const win of BrowserWindow.getAllWindows()) {
-    win.webContents.send(IpcChannels.mediaCommand, command)
-  }
+  broadcast(IpcChannels.mediaCommand, command)
 }
 
 /**

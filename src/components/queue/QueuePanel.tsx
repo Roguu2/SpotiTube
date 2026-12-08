@@ -1,4 +1,4 @@
-import { Fragment, memo, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { Fragment, memo, useMemo, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { motion } from 'framer-motion'
 import { ChevronDown, ChevronUp, GripVertical, Infinity as InfinityIcon, ListMusic, LoaderCircle, Play, X } from 'lucide-react'
 import { artistLine, type UnifiedTrack } from '@core/types'
@@ -7,6 +7,7 @@ import { IconButton } from '@/components/ui/IconButton'
 import { EqualizerBars } from '@/components/ui/EqualizerBars'
 import { VersionPicker } from './VersionPicker'
 import { EmbedQueueSlot } from '@/components/player/EmbedSlots'
+import { Switch } from '@/components/ui/Switch'
 import { usePlayerStore } from '@/store/usePlayerStore'
 import { useAudioEngineStore } from '@/store/useAudioEngineStore'
 import { useSettingsStore } from '@/store/useSettingsStore'
@@ -27,7 +28,7 @@ export function QueuePanel() {
       animate={{ width: QUEUE_PANEL_WIDTH, opacity: 1 }}
       exit={{ width: 0, opacity: 0 }}
       transition={{ type: 'spring', stiffness: 380, damping: 38 }}
-      className="shrink-0 overflow-hidden border-l border-white/5 bg-surface/80 backdrop-blur-xl"
+      className="shrink-0 overflow-hidden border-l border-white/5 bg-surface/80"
     >
       <div className="flex h-full flex-col" style={{ width: QUEUE_PANEL_WIDTH }}>
         <header className="flex items-center justify-between px-5 pt-4 pb-3">
@@ -126,15 +127,20 @@ function UpNextSection() {
   const [dragFrom, setDragFrom] = useState<number | null>(null)
   const [dropAt, setDropAt] = useState<number | null>(null)
 
-  if (!current) return null
-
-  const upcoming = order.slice(position + 1).map((index, i) => ({
-    orderPosition: position + 1 + i,
-    track: queue[index],
-    queued: manual.includes(index),
-    suggested: autoplay.includes(index)
-  }))
+  // Sets keep this linear: `includes` per row made it O(rows × queued) on every render.
+  const upcoming = useMemo(() => {
+    const queuedSet = new Set(manual)
+    const suggestedSet = new Set(autoplay)
+    return order.slice(position + 1).map((index, i) => ({
+      orderPosition: position + 1 + i,
+      track: queue[index],
+      queued: queuedSet.has(index),
+      suggested: suggestedSet.has(index)
+    }))
+  }, [queue, order, position, manual, autoplay])
   const hasQueued = upcoming.some((u) => u.queued)
+
+  if (!current) return null
 
   const onDragOver = (event: DragEvent<HTMLLIElement>, orderPosition: number): void => {
     if (dragFrom === null) return
@@ -316,7 +322,7 @@ const QueueRow = memo(function QueueRow({
           <span className="truncate text-[11.5px] text-zinc-500">{artistLine(track)}</span>
         </div>
       </div>
-      <span className="shrink-0 text-[11.5px] text-zinc-500 tabular-nums group-hover:hidden">{formatDurationMs(track.durationMs)}</span>
+      <span className="shrink-0 text-[11.5px] text-zinc-500 tabular-nums group-focus-within:hidden group-hover:hidden">{formatDurationMs(track.durationMs)}</span>
       <button
         type="button"
         aria-label={`Remove ${track.title} from queue`}
@@ -354,16 +360,7 @@ function AutoplaySwitch() {
         <div className="text-[12.5px] font-medium text-zinc-200">Autoplay</div>
         <div className="text-[11px] text-zinc-500">{hint}</div>
       </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={enabled}
-        aria-label="Autoplay similar tracks"
-        onClick={() => void setAutoplayEnabled(!enabled)}
-        className={cx('relative h-5 w-9 shrink-0 rounded-full transition-colors', enabled ? 'bg-spotify' : 'bg-white/15')}
-      >
-        <span className={cx('absolute top-0.5 size-4 rounded-full bg-white shadow transition-[left]', enabled ? 'left-[18px]' : 'left-0.5')} />
-      </button>
+      <Switch checked={enabled} onChange={(on) => void setAutoplayEnabled(on)} label="Autoplay similar tracks" />
     </div>
   )
 }

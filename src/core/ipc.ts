@@ -525,7 +525,8 @@ export interface ElectronAPI {
     create(name: string, description?: string): Promise<UnifiedPlaylist>
     rename(playlistId: string, name: string): Promise<UnifiedPlaylist>
     delete(playlistId: string): Promise<void>
-    addTracks(playlistId: string, tracks: UnifiedTrack[]): Promise<UnifiedPlaylist>
+    /** Appends, or inserts at `at` when given. */
+    addTracks(playlistId: string, tracks: UnifiedTrack[], at?: number): Promise<UnifiedPlaylist>
     removeTracks(playlistId: string, trackIds: string[]): Promise<UnifiedPlaylist>
   }
   stream: {

@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { ArrowDownUp, ArrowLeft, Check, ChevronDown, Ellipsis, ListEnd, ListPlus, LoaderCircle, Pencil, Play, Search, Shuffle, Trash } from 'lucide-react'
+import { ArrowDownUp, ArrowLeft, Check, ChevronDown, Ellipsis, ListEnd, ListPlus, LocateFixed, Pencil, Search, Shuffle, Trash } from 'lucide-react'
 import { Artwork } from '@/components/ui/Artwork'
+import { PlayButton } from '@/components/ui/PlayButton'
 import { SourceBadge } from '@/components/ui/SourceBadge'
 import { Button, IconButton } from '@/components/ui/IconButton'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { Menu, MenuItem, MenuLabel } from '@/components/ui/Menu'
-import { TrackList } from './TrackList'
+import { TrackList, TrackListSkeleton } from './TrackList'
 import { AddToHybridMenu } from './AddToHybridMenu'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { usePlayerStore } from '@/store/usePlayerStore'
@@ -26,6 +28,7 @@ export function PlaylistView({ playlistId }: { playlistId: string }) {
   const [menuAnchor, setMenuAnchor] = useState<HTMLButtonElement | null>(null)
   const [menuOpen, setMenuOpen] = useState(false)
   const [renaming, setRenaming] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
   const [name, setName] = useState('')
 
   // (Re)load whenever the cache entry is missing — e.g. after a hybrid edit invalidated it.
@@ -39,6 +42,15 @@ export function PlaylistView({ playlistId }: { playlistId: string }) {
   const [sort, setSort] = useState<TrackSort>(() => readPlaylistSort(playlistId))
   // What you see is what plays: the filtered, sorted list drives play, shuffle and queueing.
   const tracks = useMemo(() => filterAndSortTracks(allTracks, query, sort), [allTracks, query, sort])
+  const currentId = usePlayerStore((s) => s.current?.id)
+  const playingHere = useMemo(() => !!currentId && tracks.some((t) => t.id === currentId), [currentId, tracks])
+
+  // Brings the playing row into view and focuses it, so Enter replays it and arrows move on from there.
+  const jumpToPlaying = (): void => {
+    const row = document.querySelector<HTMLElement>(`[data-track-id="${CSS.escape(currentId ?? '')}"]`)
+    row?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    row?.focus({ preventScroll: true })
+  }
 
   if (!playlist) return null
   const isHybrid = playlist.source === 'hybrid'
@@ -88,7 +100,7 @@ export function PlaylistView({ playlistId }: { playlistId: string }) {
                   onBlur={submitRename}
                   onKeyDown={(e) => e.key === 'Escape' && setRenaming(false)}
                   aria-label="Playlist name"
-                  className="w-full max-w-xl rounded-lg bg-black/40 px-3 py-1 text-4xl font-bold tracking-tight text-zinc-50 ring-1 ring-white/20 outline-none"
+                  className="w-full max-w-xl rounded-lg bg-black/40 px-3 py-1 text-5xl font-extrabold tracking-tight text-zinc-50 ring-1 ring-white/20 outline-none"
                 />
               </form>
             ) : (
@@ -106,15 +118,7 @@ export function PlaylistView({ playlistId }: { playlistId: string }) {
       </header>
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-3 px-8 py-4">
-        <button
-          type="button"
-          aria-label="Play"
-          disabled={!tracks.length}
-          onClick={() => play(false)}
-          className="flex size-12 shrink-0 items-center justify-center rounded-full bg-spotify text-black shadow-lg shadow-spotify/20 transition hover:scale-105 hover:bg-[#1ed760] disabled:opacity-40"
-        >
-          <Play size={20} fill="currentColor" className="translate-x-px" />
-        </button>
+        <PlayButton label="Play" disabled={!tracks.length} onClick={() => play(false)} />
         <Button variant="secondary" disabled={!tracks.length} onClick={() => play(true)}>
           <Shuffle size={15} /> Shuffle
         </Button>
@@ -156,16 +160,31 @@ export function PlaylistView({ playlistId }: { playlistId: string }) {
                 icon={<Trash size={14} />}
                 onSelect={() => {
                   setMenuOpen(false)
-                  void deleteHybrid(playlistId)
+                  setConfirmDelete(true)
                 }}
               >
                 Delete playlist
               </MenuItem>
             </Menu>
+            <ConfirmDialog
+              open={confirmDelete}
+              title="Delete playlist?"
+              confirmLabel="Delete"
+              onConfirm={() => deleteHybrid(playlistId)}
+              onClose={() => setConfirmDelete(false)}
+            >
+              “{playlist.name}” and its {formatTrackCount(playlist.trackCount)} will be removed from SpotiTube. The tracks themselves
+              stay on Spotify and YouTube Music.
+            </ConfirmDialog>
           </>
         )}
         {allTracks.length > 1 && (
           <div className="ml-auto flex items-center gap-2">
+            {playingHere && tracks.length > 12 && (
+              <IconButton label="Jump to the playing track" size="sm" onClick={jumpToPlaying}>
+                <LocateFixed size={15} />
+              </IconButton>
+            )}
             <div className="relative">
               <Search size={14} className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-zinc-500" />
               <input
@@ -186,9 +205,7 @@ export function PlaylistView({ playlistId }: { playlistId: string }) {
 
       <div className="px-5">
         {state?.loading && !allTracks.length ? (
-          <div className="flex justify-center py-16 text-zinc-500">
-            <LoaderCircle className="animate-spin" size={22} aria-label="Loading tracks" />
-          </div>
+          <TrackListSkeleton />
         ) : state?.error ? (
           <div className="mx-3 rounded-xl bg-red-500/10 px-4 py-3 text-sm text-red-300 ring-1 ring-red-500/25">
             Could not load tracks: {state.error}

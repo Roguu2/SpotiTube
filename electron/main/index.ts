@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, session } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, session } from 'electron'
 import { electronApp, optimizer } from '@electron-toolkit/utils'
 import { Agent, setGlobalDispatcher } from 'undici'
 import { IpcChannels, type PresenceInfo, type TrackNotice } from '@core/ipc'
@@ -16,6 +16,8 @@ import { registerCozyIpc } from './ipc/cozy'
 import { registerRadioIpc } from './ipc/radio'
 import { registerStatsIpc } from './ipc/stats'
 import { flushStats } from './services/yearStats'
+import { errorMessage } from './services/http'
+import { isSourceId } from './services/validate'
 import { registerMediaScheme, serveMedia } from './services/companionImage'
 import { YtMusicSync } from './services/ytmusicSync'
 import { DiscordPresence } from './services/discord'
@@ -115,6 +117,40 @@ function restrictPermissions(): void {
   })
 }
 
+/**
+ * Whether a Discord status from the renderer is well-formed. Discord's code
+ * reads these fields later, inside a timer, where a bad value would throw.
+ */
+function isPresenceInfo(value: unknown): value is PresenceInfo {
+  const info = value as Partial<PresenceInfo> | null
+  const optionalString = (field: unknown): boolean => field === undefined || typeof field === 'string'
+  const finite = (field: unknown): boolean => typeof field === 'number' && Number.isFinite(field)
+  if (!info || typeof info !== 'object') return false
+  if (info.url !== undefined && !isHttpsUrl(info.url)) return false
+  return (
+    typeof info.title === 'string' &&
+    typeof info.artists === 'string' &&
+    optionalString(info.album) &&
+    optionalString(info.artworkUrl) &&
+    isSourceId(info.source) &&
+    typeof info.isPlaying === 'boolean' &&
+    finite(info.position) &&
+    // Live radio reports an endless (Infinity) length; that is allowed and shown as no end time.
+    typeof info.duration === 'number' &&
+    !Number.isNaN(info.duration)
+  )
+}
+
+/** Discord's "Open on …" button only takes web links. */
+function isHttpsUrl(value: unknown): boolean {
+  if (typeof value !== 'string') return false
+  try {
+    return new URL(value).protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
 async function bootstrap(): Promise<void> {
   restrictPermissions()
   const youtube = new YouTubeClient()
@@ -158,10 +194,12 @@ async function bootstrap(): Promise<void> {
   ytSync.start()
 
   const presence = new DiscordPresence()
-  ipcMain.on(IpcChannels.presenceUpdate, (event, enabled: unknown, info: PresenceInfo | null) => {
-    if (!isTrustedSender(event)) return
+  ipcMain.on(IpcChannels.presenceUpdate, (event, enabled: unknown, info: unknown) => {
+    if (!isTrustedSender(event) || (info !== null && !isPresenceInfo(info))) return
     presence.setEnabled(enabled === true)
-    presence.update(enabled === true ? info : null)
+    presence.update(
+      enabled === true && info ? { ...info, duration: Number.isFinite(info.duration) ? info.duration : 0 } : null
+    )
   })
   ipcMain.on(IpcChannels.mediaNotifyTrack, (event, notice: TrackNotice) => {
     // The mini player is always in view, so it needs no announcement.
@@ -215,15 +253,24 @@ if (!app.requestSingleInstanceLock()) {
     isQuitting = true
   })
 
-  void app.whenReady().then(async () => {
-    electronApp.setAppUserModelId(APP_ID)
+  void app
+    .whenReady()
+    .then(async () => {
+      electronApp.setAppUserModelId(APP_ID)
 
-    // F12 toggles DevTools in development; Ctrl/Cmd+R reload is disabled in production.
-    app.on('browser-window-created', (_, window) => optimizer.watchWindowShortcuts(window))
+      // F12 toggles DevTools in development; Ctrl/Cmd+R reload is disabled in production.
+      app.on('browser-window-created', (_, window) => optimizer.watchWindowShortcuts(window))
 
-    await bootstrap()
-    app.on('activate', showMainWindow)
-  })
+      await bootstrap()
+      app.on('activate', showMainWindow)
+    })
+    .catch((error: unknown) => {
+      // Without this the app would sit in the background with no window and no explanation.
+      console.error('SpotiTube failed to start:', error)
+      dialog.showErrorBox('SpotiTube could not start', errorMessage(error))
+      isQuitting = true
+      app.quit()
+    })
 
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit()

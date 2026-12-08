@@ -281,15 +281,31 @@ export const useLibraryStore = create<LibraryState>((set, get) => {
 
     async removeFromHybrid(playlistId, trackIds) {
       try {
-        await window.electronAPI.hybrid.removeTracks(playlistId, trackIds)
         const cached = get().tracks[playlistId]
-        if (cached) {
-          const remove = new Set(trackIds)
-          invalidateHybrid(
-            playlistId,
-            cached.tracks.filter((t) => !remove.has(t.id))
-          )
-        }
+        await window.electronAPI.hybrid.removeTracks(playlistId, trackIds)
+        if (!cached) return
+        const remove = new Set(trackIds)
+        // Where each removed track sat, so Undo can put it back in the same place.
+        const removed = cached.tracks.flatMap((track, index) => (remove.has(track.id) ? [{ track, index }] : []))
+        invalidateHybrid(
+          playlistId,
+          cached.tracks.filter((t) => !remove.has(t.id))
+        )
+        if (!removed.length) return
+        const name = get().playlists.find((p) => p.id === playlistId)?.name ?? 'the playlist'
+        toast.undoable(
+          removed.length === 1 ? `Removed “${removed[0].track.title}” from ${name}` : `Removed ${removed.length} tracks from ${name}`,
+          () =>
+            void (async () => {
+              try {
+                // Ascending, so every earlier index is already back when the next one goes in.
+                for (const { track, index } of removed) await window.electronAPI.hybrid.addTracks(playlistId, [track], index)
+                invalidateHybrid(playlistId)
+              } catch (error) {
+                toast.error(errorText(error))
+              }
+            })()
+        )
       } catch (error) {
         toast.error(errorText(error))
       }

@@ -307,7 +307,13 @@ export class YouTubeEmbedPlayer {
   }
 
   setLoop(loop: LoopRegion): void {
+    const wasEnabled = this.loop.enabled
     this.loop = sanitizeLoop(loop)
+    // The ticker's rate depends on whether a loop is on.
+    if (this.tickTimer !== null && wasEnabled !== this.loop.enabled) {
+      this.stopTicker()
+      this.startTicker()
+    }
   }
 
   // ── Internals ────────────────────────────────────────────────────────────
@@ -520,10 +526,14 @@ export class YouTubeEmbedPlayer {
 
   private startTicker(): void {
     if (this.tickTimer !== null) return
-    this.tickTimer = window.setInterval(() => {
-      this.enforceLoop()
-      this.emit(false)
-    }, TICK_MS)
+    // Fine-grained only while an A-B loop needs catching at B; otherwise at the emit rate.
+    this.tickTimer = window.setInterval(
+      () => {
+        this.enforceLoop()
+        this.emit(false)
+      },
+      this.loop.enabled ? TICK_MS : EMIT_INTERVAL_MS
+    )
   }
 
   private stopTicker(): void {

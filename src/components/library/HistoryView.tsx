@@ -1,10 +1,12 @@
-import { useMemo } from 'react'
-import { History, LoaderCircle, Play, Sparkles, Trash } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { History, Sparkles, Trash } from 'lucide-react'
 import type { PlayRecord } from '@core/ipc'
 import type { UnifiedPlaylist, UnifiedTrack } from '@core/types'
 import { Button } from '@/components/ui/IconButton'
+import { PlayButton } from '@/components/ui/PlayButton'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { PlaylistCard } from './PlaylistCard'
-import { TrackList } from './TrackList'
+import { TrackList, TrackListSkeleton } from './TrackList'
 import { useHistoryStore } from '@/store/useHistoryStore'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { usePlayerStore } from '@/store/usePlayerStore'
@@ -73,6 +75,7 @@ export function HistoryView() {
   const plays = useHistoryStore((s) => s.plays)
   const loaded = useHistoryStore((s) => s.loaded)
   const clear = useHistoryStore((s) => s.clear)
+  const [confirmClear, setConfirmClear] = useState(false)
   const playlists = useLibraryStore((s) => s.playlists)
   const playQueue = usePlayerStore((s) => s.playQueue)
   const openRecap = useRecapStore((s) => s.openRecap)
@@ -85,12 +88,12 @@ export function HistoryView() {
 
   return (
     <div className="px-8 pt-6 pb-10">
-      <h1 className="text-3xl font-bold tracking-tight">Recently played</h1>
-      <p className="mt-1 text-[14px] text-zinc-500">Everything you listened to, from both services.</p>
+      <h1 className="text-3xl font-extrabold tracking-tight">Recently played</h1>
+      <p className="mt-1 text-[14px] text-zinc-400">Everything you listened to, from both services.</p>
 
       {!loaded ? (
-        <div className="flex justify-center py-16 text-zinc-500">
-          <LoaderCircle className="animate-spin" size={22} aria-label="Loading history" />
+        <div className="mt-8">
+          <TrackListSkeleton label="Loading history" />
         </div>
       ) : !plays.length ? (
         <div className="mt-16 flex flex-col items-center gap-3 text-center text-sm text-zinc-500">
@@ -100,22 +103,24 @@ export function HistoryView() {
       ) : (
         <>
           <div className="mt-5 flex items-center gap-3">
-            <button
-              type="button"
-              aria-label="Play recently played"
-              onClick={() => void playQueue(allTracks, 0, CONTEXT)}
-              className="flex size-12 items-center justify-center rounded-full bg-spotify text-black shadow-lg shadow-spotify/20 transition hover:scale-105 hover:bg-[#1ed760]"
-            >
-              <Play size={20} fill="currentColor" className="translate-x-px" />
-            </button>
+            <PlayButton label="Play recently played" onClick={() => void playQueue(allTracks, 0, CONTEXT)} />
             {recapYear !== null && (
               <Button variant="secondary" onClick={() => void openRecap(recapYear)}>
                 <Sparkles size={15} /> Your {recapYear} Recap
               </Button>
             )}
-            <Button variant="ghost" onClick={() => void clear()}>
+            <Button variant="ghost" onClick={() => setConfirmClear(true)}>
               <Trash size={15} /> Clear history
             </Button>
+            <ConfirmDialog
+              open={confirmClear}
+              title="Clear listening history?"
+              confirmLabel="Clear history"
+              onConfirm={clear}
+              onClose={() => setConfirmClear(false)}
+            >
+              All {plays.length.toLocaleString()} saved plays will be deleted. This can't be undone.
+            </ConfirmDialog>
           </div>
 
           {jumpBack.length > 0 && (

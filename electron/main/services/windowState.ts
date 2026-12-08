@@ -26,6 +26,7 @@ const MIN_VISIBLE_PX = 120
 
 const store = new Store<WindowState>({
   name: 'window-state',
+  cache: true,
   defaults: { bounds: null, maximized: false, miniPosition: null }
 })
 

@@ -26,6 +26,7 @@ import type { TrackMatcher } from './trackMatcher'
 import type { StreamResolver } from './streamResolver'
 import type { StreamProxy } from './streamProxy'
 import { errorMessage } from './http'
+import { requireProviderId } from './validate'
 import { getProfileName, getSettings, getStreamOverride, setStreamOverride } from './store'
 import { broadcastRadioTitle, resolveStreamUrl as resolveRadioStream } from './radio'
 
@@ -58,8 +59,10 @@ export class ProviderRegistry {
   ) {}
 
   provider(id: ProviderId): IMusicProvider {
-    if (id === 'radio') throw new Error('Radio stations are not part of a music library')
-    return this.providers[id]
+    // Ids reach here from the renderer (playlist id prefixes, tracks), so only known ones are looked up.
+    const known = requireProviderId(id)
+    if (known === 'radio') throw new Error('Radio stations are not part of a music library')
+    return this.providers[known]
   }
 
   async getLibrary(): Promise<LibrarySnapshot> {

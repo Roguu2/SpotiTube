@@ -53,7 +53,7 @@ export function UpdateBanner() {
             <button
               type="button"
               onClick={() => void install()}
-              className="mt-2 inline-flex h-7 items-center gap-1.5 rounded-md bg-spotify px-2.5 text-[12px] font-semibold text-black hover:bg-[#1ed760]"
+              className="mt-2 inline-flex h-7 items-center gap-1.5 rounded-md bg-spotify px-2.5 text-[12px] font-semibold text-black hover:bg-spotify-bright"
             >
               <RotateCw size={13} /> Restart to update
             </button>

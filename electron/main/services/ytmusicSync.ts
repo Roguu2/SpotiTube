@@ -1,5 +1,4 @@
 import Store from 'electron-store'
-import { BrowserWindow } from 'electron'
 import type { Innertube } from 'youtubei.js'
 import { IpcChannels, type YtSyncStatus } from '@core/ipc'
 import type { UnifiedPlaylist, UnifiedTrack } from '@core/types'
@@ -16,6 +15,7 @@ import {
   type HybridPlaylistRecord
 } from './store'
 import { collectListItems, listItemToTrack } from '../providers/ytmusic/mapping'
+import { broadcast } from '../ipc/handle'
 
 /**
  * Sync through your YouTube Music account. Every SpotiTube playlist has a
@@ -31,6 +31,8 @@ const MARKER = /\[spotitube:([\w-]{1,64})\]/
 const description = (hybridId: string): string =>
   `Synced by SpotiTube — keep this tag so your computers can find this playlist: [spotitube:${hybridId}]`
 const INTERVAL_MS = 5 * 60_000
+/** The first pass waits until the app has settled, so it doesn't slow down startup. */
+const STARTUP_DELAY_MS = 45_000
 /** Local edits are pushed shortly after they happen, once a burst of them settles. */
 const CHANGE_DEBOUNCE_MS = 5_000
 const MAX_TRACKS = 5_000
@@ -55,6 +57,7 @@ interface SyncState {
 
 const state = new Store<SyncState>({
   name: 'ytmusic-sync',
+  cache: true,
   accessPropertiesByDotNotation: false,
   defaults: { links: {}, foreign: [], videoIds: {}, lastSyncAt: null }
 })
@@ -70,10 +73,6 @@ export interface YtMusicSyncDeps {
   matcher: TrackMatcher
   /** The account's playlists, as the library lists them. */
   listAccountPlaylists(): Promise<UnifiedPlaylist[]>
-}
-
-function broadcast(channel: string, payload?: unknown): void {
-  for (const win of BrowserWindow.getAllWindows()) win.webContents.send(channel, payload)
 }
 
 /** Base ∪ both sides' additions, minus either side's removals; this computer's order first. */
@@ -93,6 +92,7 @@ export function mergeThreeWay(base: string[], local: string[], remote: string[])
 
 export class YtMusicSync {
   private timer: NodeJS.Timeout | null = null
+  private startupTimer: NodeJS.Timeout | null = null
   private changeTimer: NodeJS.Timeout | null = null
   private running: Promise<void> | null = null
   private again = false
@@ -120,13 +120,19 @@ export class YtMusicSync {
   start(): void {
     if (this.timer) return
     this.timer = setInterval(() => void this.run(), INTERVAL_MS)
-    if (this.active) void this.run()
+    // run() checks again whether sync is on, so turning it off meanwhile is respected.
+    this.startupTimer = setTimeout(() => {
+      this.startupTimer = null
+      void this.run()
+    }, STARTUP_DELAY_MS)
   }
 
   stop(): void {
     if (this.timer) clearInterval(this.timer)
+    if (this.startupTimer) clearTimeout(this.startupTimer)
     if (this.changeTimer) clearTimeout(this.changeTimer)
     this.timer = null
+    this.startupTimer = null
     this.changeTimer = null
   }
 
@@ -184,7 +190,8 @@ export class YtMusicSync {
     const account = await this.deps.listAccountPlaylists()
     const titles = new Map(account.map((p) => [p.sourcePlaylistId, p.name]))
     const linksBefore = JSON.stringify(state.get('links'))
-    const links = { ...state.get('links') }
+    // A deep copy: links are updated in place below, and the store hands out frozen (cached) objects.
+    const links = structuredClone(state.get('links'))
     const foreign = new Set(state.get('foreign'))
     const local = new Map(getHybridPlaylists().map((p) => [p.id, p]))
     let localChanged = false

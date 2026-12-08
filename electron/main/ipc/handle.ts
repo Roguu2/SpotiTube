@@ -1,9 +1,11 @@
-import { ipcMain, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
+import { BrowserWindow, ipcMain, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
 import { is } from '@electron-toolkit/utils'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { IpcChannel, IpcResult } from '@core/ipc'
+import type { UnifiedTrack } from '@core/types'
 import { errorMessage } from '../services/http'
+import { requireValidTrack } from '../services/validate'
 
 /** The bundled renderer page (this file is bundled into out/main). */
 const RENDERER_PAGE = resolve(join(import.meta.dirname, '../renderer/index.html'))
@@ -59,10 +61,14 @@ export function requireString(value: unknown, name: string): string {
   return value
 }
 
-export function requireTrack<T extends { id: string; providerId: string }>(value: unknown): T {
-  const track = value as T | null
-  if (!track || typeof track.id !== 'string' || typeof track.providerId !== 'string') {
-    throw new TypeError('Invalid track payload')
+/** A track from the renderer, checked field by field and copied without anything extra. */
+export function requireTrack(value: unknown): UnifiedTrack {
+  return requireValidTrack(value)
+}
+
+/** Sends an event to every open window (closed ones are skipped). */
+export function broadcast(channel: string, ...args: unknown[]): void {
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (!win.isDestroyed() && !win.webContents.isDestroyed()) win.webContents.send(channel, ...args)
   }
-  return track
 }

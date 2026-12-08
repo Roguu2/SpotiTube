@@ -1,4 +1,4 @@
-import { useEffect, useRef, type RefObject } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type RefObject } from 'react'
 import type { DesktopPlatform } from '@core/ipc'
 import { getEmbedPlayer } from './audio/YouTubeEmbedPlayer'
 import { AnimatePresence } from 'framer-motion'
@@ -10,17 +10,12 @@ import { PlaylistView } from './components/library/PlaylistView'
 import { SearchView } from './components/library/SearchView'
 import { HistoryView } from './components/library/HistoryView'
 import { DiscoverView } from './components/library/DiscoverView'
-import { RadioView } from './components/radio/RadioView'
 import { AlbumView } from './components/library/AlbumView'
 import { ArtistView } from './components/library/ArtistView'
 import { PlayerBar } from './components/player/PlayerBar'
 import { EmbedMiniPlayer } from './components/player/EmbedMiniPlayer'
 import { MiniPlayer } from './components/player/MiniPlayer'
-import { CozyView } from './components/cozy/CozyView'
 import { QueuePanel } from './components/queue/QueuePanel'
-import { SettingsModal } from './components/settings/SettingsModal'
-import { NowPlayingView } from './components/nowplaying/NowPlayingView'
-import { RecapView } from './components/recap/RecapView'
 import { Toasts } from './components/ui/Toasts'
 import { useAppBootstrap } from './hooks/useAppBootstrap'
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts'
@@ -30,6 +25,15 @@ import { useTrackNotifications } from './hooks/useTrackNotifications'
 import { useLibraryStore } from './store/useLibraryStore'
 import { useSettingsStore } from './store/useSettingsStore'
 import { useRecapStore } from './store/useRecapStore'
+
+// Views most sessions never open load on first use, keeping them out of the startup bundle.
+const RadioView = lazy(() => import('./components/radio/RadioView').then((m) => ({ default: m.RadioView })))
+const CozyView = lazy(() => import('./components/cozy/CozyView').then((m) => ({ default: m.CozyView })))
+const SettingsModal = lazy(() => import('./components/settings/SettingsModal').then((m) => ({ default: m.SettingsModal })))
+const NowPlayingView = lazy(() =>
+  import('./components/nowplaying/NowPlayingView').then((m) => ({ default: m.NowPlayingView }))
+)
+const RecapView = lazy(() => import('./components/recap/RecapView').then((m) => ({ default: m.RecapView })))
 
 export function App() {
   useAppBootstrap()
@@ -63,12 +67,14 @@ export function App() {
       {miniMode ? (
         <MiniPlayer />
       ) : cozyMode ? (
-        <CozyView />
+        <Suspense fallback={<div className="h-full bg-base" />}>
+          <CozyView />
+        </Suspense>
       ) : (
         <FullLayout platform={appInfo.platform} mainRef={mainRef} />
       )}
       <EmbedMiniPlayer />
-      <SettingsModal />
+      <LazySettings />
       <Toasts />
     </div>
   )
@@ -96,15 +102,36 @@ function FullLayout({ platform, mainRef }: { platform: DesktopPlatform; mainRef:
           {view.kind === 'search' && <SearchView />}
           {view.kind === 'history' && <HistoryView />}
           {view.kind === 'discover' && <DiscoverView />}
-          {view.kind === 'radio' && <RadioView />}
+          {view.kind === 'radio' && (
+            <Suspense fallback={null}>
+              <RadioView />
+            </Suspense>
+          )}
           {view.kind === 'album' && <AlbumView key={JSON.stringify(view.ref)} albumRef={view.ref} />}
           {view.kind === 'artist' && <ArtistView key={JSON.stringify(view.ref)} artistRef={view.ref} />}
         </main>
         <AnimatePresence initial={false}>{queueOpen && <QueuePanel key="queue" />}</AnimatePresence>
-        <AnimatePresence>{nowPlayingOpen && <NowPlayingView key="now-playing" />}</AnimatePresence>
-        <AnimatePresence>{recapOpen && <RecapView key="recap" />}</AnimatePresence>
+        <Suspense fallback={null}>
+          <AnimatePresence>{nowPlayingOpen && <NowPlayingView key="now-playing" />}</AnimatePresence>
+        </Suspense>
+        <Suspense fallback={null}>
+          <AnimatePresence>{recapOpen && <RecapView key="recap" />}</AnimatePresence>
+        </Suspense>
       </div>
       <PlayerBar />
     </>
+  )
+}
+
+/** Settings load the first time they are opened, then stay mounted so the modal can animate closed. */
+function LazySettings() {
+  const open = useSettingsStore((s) => s.settingsOpen)
+  const [loaded, setLoaded] = useState(open)
+  if (open && !loaded) setLoaded(true)
+  if (!loaded) return null
+  return (
+    <Suspense fallback={null}>
+      <SettingsModal />
+    </Suspense>
   )
 }

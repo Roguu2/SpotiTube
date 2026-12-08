@@ -272,11 +272,12 @@ function useCozyScene(track: UnifiedTrack | null): { scene: Scene; guess: SceneG
     let live = true
     window.electronAPI.lyrics
       .genres(artist)
-      .catch(() => [] as string[])
       .then((tags) => {
         genreCache.set(artist, tags)
         if (live) refresh()
       })
+      // A failed lookup is not cached, so the next track by this artist tries again.
+      .catch(() => undefined)
     return () => {
       live = false
     }

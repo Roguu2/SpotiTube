@@ -1,8 +1,8 @@
-import { YTNodes, type Helpers } from 'youtubei.js'
+import type { YTNodes, Helpers } from 'youtubei.js'
 import { makePlaylistId, type IMusicProvider, type UnifiedPlaylist, type UnifiedTrack } from '@core/types'
 import type { AlbumPage, AlbumRef, ArtistPage, ArtistRef, DiscoverCategory } from '@core/ipc'
 import { fetchAlbum, fetchArtist } from './catalog'
-import { bestThumbnail, type YouTubeClient } from '../../services/youtube'
+import { bestThumbnail, ytNodes, type YouTubeClient } from '../../services/youtube'
 import type { StreamResolver } from '../../services/streamResolver'
 import { collectListItems, listItemToTrack, panelToTracks } from './mapping'
 
@@ -48,9 +48,9 @@ export class YouTubeMusicProvider implements IMusicProvider {
     const collect = (nodes: Helpers.ObservedArray<Helpers.YTNode> | undefined): void => {
       if (!nodes) return
       for (const node of nodes) {
-        if (node.is(YTNodes.Grid)) items.push(...node.items.filterType(YTNodes.MusicTwoRowItem))
-        else if (node.is(YTNodes.MusicShelf)) collect(node.contents)
-        else if (node.is(YTNodes.MusicTwoRowItem)) items.push(node)
+        if (node.is(ytNodes().Grid)) items.push(...node.items.filterType(ytNodes().MusicTwoRowItem))
+        else if (node.is(ytNodes().MusicShelf)) collect(node.contents)
+        else if (node.is(ytNodes().MusicTwoRowItem)) items.push(node)
       }
     }
     collect(library.contents)
@@ -210,9 +210,9 @@ export class YouTubeMusicProvider implements IMusicProvider {
     const value = (async () => {
       const yt = await this.youtube.getAnonymous()
       const page = await yt.actions.execute('/browse', { browseId: MOODS_AND_GENRES, client: 'YTMUSIC', parse: true })
-      const grids = page.contents_memo?.getType(YTNodes.Grid) ?? []
+      const grids = page.contents_memo?.getType(ytNodes().Grid) ?? []
       return grids.slice(0, 2).flatMap((grid, index) =>
-        grid.items.filterType(YTNodes.MusicNavigationButton).flatMap((button): DiscoverCategory[] => {
+        grid.items.filterType(ytNodes().MusicNavigationButton).flatMap((button): DiscoverCategory[] => {
           const params = button.endpoint?.payload?.params as string | undefined
           return params ? [{ id: params, title: button.button_text, group: index === 0 ? 'mood' : 'genre' }] : []
         })
@@ -235,9 +235,9 @@ export class YouTubeMusicProvider implements IMusicProvider {
         client: 'YTMUSIC',
         parse: true
       })
-      const shelves = page.contents_memo?.getType(YTNodes.MusicCarouselShelf) ?? []
+      const shelves = page.contents_memo?.getType(ytNodes().MusicCarouselShelf) ?? []
       const toPlaylists = (shelf: YTNodes.MusicCarouselShelf): UnifiedPlaylist[] =>
-        shelf.contents.filterType(YTNodes.MusicTwoRowItem).flatMap((item): UnifiedPlaylist[] => {
+        shelf.contents.filterType(ytNodes().MusicTwoRowItem).flatMap((item): UnifiedPlaylist[] => {
           if (item.item_type !== 'playlist' || !item.id) return []
           const id = item.id.replace(/^VL/, '')
           return [

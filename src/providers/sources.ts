@@ -28,8 +28,8 @@ export const SOURCES: Record<SourceId, SourceMeta> = {
     label: 'YT Music',
     short: 'YT',
     color: '#FF0000',
-    pillClass: 'bg-ytmusic/15 text-[#ff4d4d] ring-1 ring-inset ring-ytmusic/45',
-    textClass: 'text-[#ff4d4d]'
+    pillClass: 'bg-ytmusic/15 text-ytmusic-text ring-1 ring-inset ring-ytmusic/45',
+    textClass: 'text-ytmusic-text'
   },
   hybrid: {
     id: 'hybrid',

@@ -1,6 +1,6 @@
-import { YTNodes, type Helpers } from 'youtubei.js'
+import type { YTNodes, Helpers } from 'youtubei.js'
 import { makeTrackId, type ProviderId, type StreamCandidate, type UnifiedTrack } from '@core/types'
-import { bestThumbnail } from '../../services/youtube'
+import { bestThumbnail, ytNodes } from '../../services/youtube'
 
 type ListItem = YTNodes.MusicResponsiveListItem
 
@@ -9,11 +9,11 @@ export function collectListItems(nodes: Helpers.ObservedArray<Helpers.YTNode> | 
   if (!nodes) return []
   const rows: ListItem[] = []
   for (const node of nodes) {
-    if (node.is(YTNodes.MusicResponsiveListItem)) {
+    if (node.is(ytNodes().MusicResponsiveListItem)) {
       rows.push(node)
-    } else if (node.is(YTNodes.MusicShelf)) {
-      rows.push(...node.contents.filterType(YTNodes.MusicResponsiveListItem))
-    } else if (node.is(YTNodes.ItemSection)) {
+    } else if (node.is(ytNodes().MusicShelf)) {
+      rows.push(...node.contents.filterType(ytNodes().MusicResponsiveListItem))
+    } else if (node.is(ytNodes().ItemSection)) {
       rows.push(...collectListItems(node.contents))
     }
   }
@@ -37,7 +37,7 @@ export function listItemToTrack(item: ListItem, providerId: ProviderId = 'ytmusi
     album: item.album ? { id: item.album.id ?? item.album.name, name: item.album.name, artworkUrl } : undefined,
     durationMs: (item.duration?.seconds ?? 0) * 1000,
     artworkUrl,
-    explicit: item.badges?.some((b) => b.is(YTNodes.MusicInlineBadge) && b.label === 'Explicit') ?? false,
+    explicit: item.badges?.some((b) => b.is(ytNodes().MusicInlineBadge) && b.label === 'Explicit') ?? false,
     streamVideoId: videoId
   }
 }
@@ -58,8 +58,8 @@ export function panelToTracks(nodes: Helpers.ObservedArray<Helpers.YTNode> | und
   if (!nodes) return []
   const videos: YTNodes.PlaylistPanelVideo[] = []
   for (const node of nodes) {
-    if (node.is(YTNodes.PlaylistPanelVideo)) videos.push(node)
-    else if (node.is(YTNodes.PlaylistPanelVideoWrapper) && node.primary) videos.push(node.primary)
+    if (node.is(ytNodes().PlaylistPanelVideo)) videos.push(node)
+    else if (node.is(ytNodes().PlaylistPanelVideoWrapper) && node.primary) videos.push(node.primary)
   }
   return videos
     .filter((video) => video.video_id)

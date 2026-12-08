@@ -42,9 +42,9 @@ export function DiscoverView() {
   const surprising = starting?.startsWith('surprise:') ?? false
 
   return (
-    <div className="px-8 pt-8 pb-12">
+    <div className="px-8 pt-6 pb-12">
       <header className="mb-6">
-        <h1 className="text-[32px] font-extrabold tracking-tight text-white">Discover</h1>
+        <h1 className="text-3xl font-extrabold tracking-tight">Discover</h1>
         <p className="mt-1 text-[14px] text-zinc-400">Not sure what to play? Pick a mood or a genre — or let SpotiTube choose.</p>
       </header>
 
@@ -52,7 +52,7 @@ export function DiscoverView() {
         type="button"
         disabled={status !== 'ready' || surprising}
         onClick={() => void surprise()}
-        className="group relative flex w-full items-center gap-5 overflow-hidden rounded-2xl bg-gradient-to-r from-spotify/90 via-emerald-500/70 to-ytmusic/80 p-6 text-left shadow-xl shadow-black/30 transition hover:brightness-110 disabled:opacity-60"
+        className="group relative flex w-full items-center gap-5 overflow-hidden rounded-2xl bg-linear-to-r/oklch from-spotify/90 to-ytmusic/80 p-6 text-left shadow-xl shadow-black/30 transition hover:brightness-110 disabled:opacity-60"
       >
         <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-black/25 text-white">
           {surprising ? <LoaderCircle size={26} className="animate-spin" /> : <Sparkles size={26} />}
@@ -114,7 +114,7 @@ function TileSection({
   if (!categories.length) return null
   return (
     <section className="mt-9">
-      <h2 className="mb-3 text-[18px] font-bold tracking-tight text-white">{title}</h2>
+      <h2 className="mb-3 text-xl font-bold tracking-tight">{title}</h2>
       <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2.5">
         {categories.map((category) => {
           const h = hue(category.title)
@@ -158,7 +158,7 @@ function CategoryPanel({ category }: { category: DiscoverCategory }) {
           type="button"
           disabled={entry?.status !== 'ready' || starting !== null}
           onClick={() => void surprise(category)}
-          className="ml-auto flex items-center gap-2 rounded-full bg-spotify px-4 py-2 text-[13px] font-bold text-black transition hover:scale-[1.03] hover:bg-[#1ed760] disabled:opacity-50 disabled:hover:scale-100"
+          className="ml-auto flex items-center gap-2 rounded-full bg-spotify px-4 py-2 text-[13px] font-bold text-black transition hover:scale-[1.03] hover:bg-spotify-bright disabled:opacity-50 disabled:hover:scale-100"
         >
           {starting === `surprise:${category.id}` ? <LoaderCircle size={15} className="animate-spin" /> : <Shuffle size={15} />}
           Play something {category.group === 'mood' ? 'for this mood' : 'from this genre'}
@@ -235,7 +235,7 @@ function DiscoverCard({ category, playlist }: { category: DiscoverCategory; play
         aria-label={`Save ${playlist.name} to your library`}
         title="Save to your library"
         onClick={() => void save(playlist)}
-        className="absolute top-4 right-4 flex size-7 items-center justify-center rounded-full bg-black/60 text-white opacity-0 backdrop-blur transition group-hover:opacity-100 hover:bg-black/80"
+        className="absolute top-4 right-4 flex size-7 items-center justify-center rounded-full bg-black/60 text-white opacity-0 backdrop-blur transition group-hover:opacity-100 hover:bg-black/80 focus-visible:opacity-100"
       >
         <Plus size={15} />
       </button>

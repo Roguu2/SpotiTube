@@ -1,12 +1,11 @@
-import { app, BrowserWindow } from 'electron'
-import electronUpdater, { type ProgressInfo, type UpdateInfo } from 'electron-updater'
-import privateGitHub from 'electron-updater/out/providers/PrivateGitHubProvider.js'
+import { app } from 'electron'
+import type { AppUpdater, ProgressInfo, UpdateInfo } from 'electron-updater'
+import type privateGitHub from 'electron-updater/out/providers/PrivateGitHubProvider.js'
 import type { CustomPublishOptions } from 'builder-util-runtime'
 import { IpcChannels, type UpdateState } from '@core/ipc'
 import { getSettings } from './store'
 import { errorMessage } from './http'
-
-const { autoUpdater } = electronUpdater
+import { broadcast } from '../ipc/handle'
 
 const STARTUP_DELAY_MS = 15_000
 const CHECK_INTERVAL_MS = 4 * 60 * 60_000
@@ -24,15 +23,37 @@ const RELEASES_URL = `https://github.com/${RELEASES_OWNER}/${RELEASES_REPO}/rele
  */
 type ProviderArgs = ConstructorParameters<typeof privateGitHub.PrivateGitHubProvider>
 
-class GitHubApiProvider extends privateGitHub.PrivateGitHubProvider {
-  constructor(options: CustomPublishOptions, updater: ProviderArgs[1], runtimeOptions: ProviderArgs[3]) {
-    super({ ...options, provider: 'github', owner: RELEASES_OWNER, repo: RELEASES_REPO }, updater, '', runtimeOptions)
-  }
+interface Updater {
+  autoUpdater: AppUpdater
+  GitHubApiProvider: new (
+    options: CustomPublishOptions,
+    updater: ProviderArgs[1],
+    runtimeOptions: ProviderArgs[3]
+  ) => InstanceType<typeof privateGitHub.PrivateGitHubProvider>
 }
-// The parent sends "authorization: token …" with every request; a public repo needs none (and an empty token is refused).
-Object.defineProperty(GitHubApiProvider.prototype, 'configureHeaders', {
-  value: (accept: string) => ({ accept })
-})
+
+/**
+ * electron-updater is only needed once the first check runs (after the startup
+ * delay), so it is imported then rather than slowing down the app's start.
+ */
+async function loadUpdater(): Promise<Updater> {
+  const [{ default: electronUpdater }, { default: privateGitHubModule }] = await Promise.all([
+    import('electron-updater'),
+    import('electron-updater/out/providers/PrivateGitHubProvider.js')
+  ])
+
+  class GitHubApiProvider extends privateGitHubModule.PrivateGitHubProvider {
+    constructor(options: CustomPublishOptions, updater: ProviderArgs[1], runtimeOptions: ProviderArgs[3]) {
+      super({ ...options, provider: 'github', owner: RELEASES_OWNER, repo: RELEASES_REPO }, updater, '', runtimeOptions)
+    }
+  }
+  // The parent sends "authorization: token …" with every request; a public repo needs none (and an empty token is refused).
+  Object.defineProperty(GitHubApiProvider.prototype, 'configureHeaders', {
+    value: (accept: string) => ({ accept })
+  })
+
+  return { autoUpdater: electronUpdater.autoUpdater, GitHubApiProvider }
+}
 
 /** A 5xx from GitHub: the server side failed, so another route to the same files may well work. */
 function isServerError(error: unknown): boolean {
@@ -73,11 +94,27 @@ export class UpdateService {
     releasesUrl: RELEASES_URL
   }
   private timer: NodeJS.Timeout | null = null
+  private startupTimer: NodeJS.Timeout | null = null
   private retryTimer: NodeJS.Timeout | null = null
   /** Switched to GitHub's API for the rest of the session after github.com failed. */
   private viaApi = false
+  private updater: Promise<Updater> | null = null
 
-  constructor() {
+  /** Loads electron-updater on first use and wires up its events, once. */
+  private load(): Promise<Updater> {
+    this.updater ??= loadUpdater()
+      .then((loaded) => {
+        this.listen(loaded.autoUpdater)
+        return loaded
+      })
+      .catch((error: unknown) => {
+        this.updater = null
+        throw error
+      })
+    return this.updater
+  }
+
+  private listen(autoUpdater: AppUpdater): void {
     autoUpdater.autoDownload = false
     autoUpdater.autoInstallOnAppQuit = true
     autoUpdater.logger = null
@@ -124,14 +161,19 @@ export class UpdateService {
         void this.check()
       }
     }
-    setTimeout(tick, STARTUP_DELAY_MS)
+    this.startupTimer = setTimeout(() => {
+      this.startupTimer = null
+      tick()
+    }, STARTUP_DELAY_MS)
     this.timer = setInterval(tick, CHECK_INTERVAL_MS)
   }
 
   stop(): void {
     if (this.timer) clearInterval(this.timer)
+    if (this.startupTimer) clearTimeout(this.startupTimer)
     if (this.retryTimer) clearTimeout(this.retryTimer)
     this.timer = null
+    this.startupTimer = null
     this.retryTimer = null
   }
 
@@ -139,6 +181,7 @@ export class UpdateService {
     if (!app.isPackaged) return this.state
     if (this.state.status === 'downloading' || this.state.status === 'downloaded') return this.state
     try {
+      const { autoUpdater } = await this.load()
       await this.withFallback(() => autoUpdater.checkForUpdates())
     } catch (error) {
       this.failed(error)
@@ -150,6 +193,7 @@ export class UpdateService {
     if (this.state.status !== 'available' && this.state.status !== 'error') return this.state
     try {
       this.update({ status: 'downloading', progress: { percent: 0, bytesPerSecond: 0, transferred: 0, total: 0 } })
+      const { autoUpdater } = await this.load()
       await this.withFallback(async () => {
         // After switching routes the update has to be looked up again before it can be downloaded.
         if (this.state.status !== 'downloading') await autoUpdater.checkForUpdates()
@@ -168,6 +212,7 @@ export class UpdateService {
     } catch (error) {
       if (this.viaApi || !isServerError(error)) throw error
       this.viaApi = true
+      const { autoUpdater, GitHubApiProvider } = await this.load()
       autoUpdater.setFeedURL({ provider: 'custom', updateProvider: GitHubApiProvider })
       await run()
     }
@@ -188,14 +233,13 @@ export class UpdateService {
     // Silent: the assisted NSIS installer would otherwise show its full wizard and wait
     // for clicks. Force-run relaunches SpotiTube once the update is installed.
     // Deferred so the IPC reply reaches the renderer before windows close.
-    setImmediate(() => autoUpdater.quitAndInstall(true, true))
+    // A downloaded update means electron-updater is already loaded.
+    setImmediate(() => void this.load().then(({ autoUpdater }) => autoUpdater.quitAndInstall(true, true)))
   }
 
   private update(patch: Partial<UpdateState>): void {
     this.state = { ...this.state, ...patch }
-    for (const win of BrowserWindow.getAllWindows()) {
-      win.webContents.send(IpcChannels.updatesStateChanged, this.state)
-    }
+    broadcast(IpcChannels.updatesStateChanged, this.state)
   }
 }
 

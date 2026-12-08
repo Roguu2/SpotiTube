@@ -184,10 +184,10 @@ export function RadioView() {
   const playingPlace = currentId ? (placeOfStation.get(currentId)?.id ?? null) : null
 
   return (
-    <div className="flex h-full min-h-[600px] flex-col px-8 pt-8 pb-6">
+    <div className="flex h-full min-h-[600px] flex-col px-8 pt-6 pb-6">
       <header className="mb-5 flex items-end gap-4">
         <div className="min-w-0 flex-1">
-          <h1 className="text-[32px] font-extrabold tracking-tight text-white">Radio</h1>
+          <h1 className="text-3xl font-extrabold tracking-tight">Radio</h1>
           <p className="mt-1 text-[14px] text-zinc-400">
             Live stations from all over the world. Spin the globe and pick a place, or search for a station.
           </p>
@@ -522,7 +522,7 @@ function StationRow({ station, current, onPlay }: { station: RadioStation; curre
   const quality = [station.codec, station.bitrate ? `${station.bitrate}k` : undefined].filter(Boolean).join(' ')
 
   return (
-    <li className={cx('group flex items-center gap-1 rounded-lg pr-1 transition-colors', current ? 'bg-white/8' : 'hover:bg-white/5')}>
+    <li className={cx('group flex items-center gap-1 rounded-lg pr-1 transition-colors', current ? 'bg-white/10' : 'hover:bg-white/6')}>
       <button
         type="button"
         onClick={onPlay}

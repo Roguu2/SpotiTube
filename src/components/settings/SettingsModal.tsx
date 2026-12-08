@@ -19,6 +19,8 @@ import {
 } from 'lucide-react'
 import type { StorageUsage, UpdateState, YtSyncStatus } from '@core/ipc'
 import { Modal } from '@/components/ui/Modal'
+import { Switch } from '@/components/ui/Switch'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { Button } from '@/components/ui/IconButton'
 import { SourceBadge } from '@/components/ui/SourceBadge'
 import { useSettingsStore } from '@/store/useSettingsStore'
@@ -68,7 +70,7 @@ export function SettingsModal() {
                 onClick={() => setTabId(t.id)}
                 className={cx(
                   'flex items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[13.5px] font-medium transition-colors duration-150',
-                  active ? 'bg-white/10 text-white' : 'text-zinc-400 hover:bg-white/5 hover:text-zinc-100'
+                  active ? 'bg-white/10 text-white' : 'text-zinc-400 hover:bg-white/6 hover:text-zinc-100'
                 )}
               >
                 <Icon size={16} className={active ? 'text-spotify' : 'text-zinc-500'} />
@@ -146,25 +148,7 @@ function SettingToggle({
       )}
     >
       <RowText label={label} description={description} />
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        aria-label={label}
-        disabled={disabled}
-        onClick={() => onChange(!checked)}
-        className={cx(
-          'relative mt-0.5 h-5 w-9 shrink-0 cursor-pointer rounded-full transition-[background-color,box-shadow] duration-150 disabled:cursor-not-allowed',
-          checked ? 'bg-spotify group-hover:shadow-[0_0_0_4px_rgba(29,185,84,0.18)]' : 'bg-white/15 group-hover:shadow-[0_0_0_4px_rgba(255,255,255,0.06)]'
-        )}
-      >
-        <span
-          className={cx(
-            'absolute top-0.5 left-0.5 size-4 rounded-full bg-white shadow transition-transform duration-200 ease-out group-active:scale-90',
-            checked && 'translate-x-4'
-          )}
-        />
-      </button>
+      <Switch checked={checked} onChange={onChange} label={label} disabled={disabled} className="mt-0.5" />
     </label>
   )
 }
@@ -770,6 +754,7 @@ function StorageTab() {
   const clearHistory = useHistoryStore((s) => s.clear)
   const [storage, setStorage] = useState<StorageUsage | null>(null)
   const [clearingCache, setClearingCache] = useState(false)
+  const [confirmClear, setConfirmClear] = useState(false)
 
   useEffect(() => {
     void window.electronAPI.storage.getUsage().then(setStorage)
@@ -788,9 +773,18 @@ function StorageTab() {
             </>
           }
         >
-          <Button size="sm" variant="secondary" disabled={!playCount} onClick={() => void clearHistory()}>
+          <Button size="sm" variant="secondary" disabled={!playCount} onClick={() => setConfirmClear(true)}>
             Clear
           </Button>
+          <ConfirmDialog
+            open={confirmClear}
+            title="Clear listening history?"
+            confirmLabel="Clear history"
+            onConfirm={clearHistory}
+            onClose={() => setConfirmClear(false)}
+          >
+            All {playCount.toLocaleString()} saved plays will be deleted. This can't be undone.
+          </ConfirmDialog>
         </Row>
         <Row
           label="Cache"

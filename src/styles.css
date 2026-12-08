@@ -10,7 +10,11 @@
   --color-surface-raised: #18181d;
   --color-border: #26262d;
   --color-spotify: #1db954;
+  /* Spotify's lighter green, for hover on green buttons. */
+  --color-spotify-bright: #1ed760;
   --color-ytmusic: #ff0000;
+  /* YouTube red softened enough to read as text on the dark surfaces. */
+  --color-ytmusic-text: #ff4d4d;
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-cozy: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
 }
@@ -85,9 +89,10 @@
   -webkit-app-region: no-drag;
 }
 
+/* The player bar's surface. No backdrop blur: nothing ever scrolls behind it, so a blur would only
+   cost GPU time on every repaint (the seek bar repaints it several times a second). */
 @utility glass {
   background: rgb(18 18 22 / 0.72);
-  backdrop-filter: blur(24px) saturate(140%);
 }
 
 /* ── Range sliders ─────────────────────────────────────────────────────── */
@@ -176,18 +181,21 @@
 
 /* ── Now-playing bars ──────────────────────────────────────────────────── */
 
+/* Scaled rather than resized: a transform animates on the compositor, a height would re-layout every frame. */
 @keyframes st-eq {
   0%,
   100% {
-    height: 25%;
+    transform: scaleY(0.25);
   }
   50% {
-    height: 100%;
+    transform: scaleY(1);
   }
 }
 
 .st-eq-bar {
-  height: 40%;
+  height: 100%;
+  transform: scaleY(0.4);
+  transform-origin: bottom;
   animation: st-eq 0.9s ease-in-out infinite;
 }
 
@@ -590,4 +598,35 @@
 .st-img-doze {
   transform-origin: 50% 100%;
   animation: st-doze 4.5s ease-in-out infinite;
+}
+
+/* Cover art arriving from the network. */
+@keyframes st-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+.st-fade-in {
+  animation: st-fade-in 280ms ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .st-fade-in {
+    animation: none;
+  }
+}
+
+/* The player bar's title and cover when the track changes. */
+@keyframes st-track-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}
+.st-track-in {
+  animation: st-track-in 260ms ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .st-track-in {
+    animation: none;
+  }
 }

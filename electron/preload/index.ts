@@ -55,7 +55,7 @@ const electronAPI: ElectronAPI = {
     create: (name, description) => invoke(IpcChannels.hybridCreate, name, description),
     rename: (playlistId, name) => invoke(IpcChannels.hybridRename, playlistId, name),
     delete: (playlistId) => invoke(IpcChannels.hybridDelete, playlistId),
-    addTracks: (playlistId, tracks) => invoke(IpcChannels.hybridAddTracks, playlistId, tracks),
+    addTracks: (playlistId, tracks, at) => invoke(IpcChannels.hybridAddTracks, playlistId, tracks, at),
     removeTracks: (playlistId, trackIds) => invoke(IpcChannels.hybridRemoveTracks, playlistId, trackIds)
   },
   stream: {

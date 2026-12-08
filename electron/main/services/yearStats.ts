@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import type { ListeningEntry, Recap, RecapArtist } from '@core/ipc'
 import type { UnifiedTrack } from '@core/types'
 import { getPlays } from './historyStore'
+import { cleanTrack, isTrack } from './validate'
 
 /**
  * A year of listening, for the end-of-year Recap. Listening history keeps only
@@ -66,11 +67,6 @@ function empty(year: number): YearStats {
 function dayKey(date: Date): string {
   const pad = (n: number): string => String(n).padStart(2, '0')
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
-}
-
-function isTrack(value: unknown): value is UnifiedTrack {
-  const track = value as UnifiedTrack | null
-  return !!track && typeof track.id === 'string' && typeof track.title === 'string' && Array.isArray(track.artists)
 }
 
 function artistKey(name: string): string {
@@ -172,7 +168,7 @@ export function recordListening(input: unknown): void {
     const seconds = typeof entry.seconds === 'number' && Number.isFinite(entry.seconds) ? Math.min(MAX_ENTRY_SECONDS, Math.max(0, entry.seconds)) : 0
     const plays = Number.isInteger(entry.plays) && (entry.plays as number) > 0 ? Math.min(entry.plays as number, 20) : 0
     if (!seconds && !plays) continue
-    add(stats, entry.track, seconds, plays, now)
+    add(stats, cleanTrack(entry.track), seconds, plays, now)
   }
   markDirty(year)
 }

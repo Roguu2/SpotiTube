@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState, type WheelEvent } from 'react'
 import {
   ListMusic,
   LoaderCircle,
@@ -62,7 +63,8 @@ function NowPlaying() {
   const sourceLabel = source?.mode === 'embed' ? 'YouTube player' : 'via YT Music'
 
   return (
-    <div className="flex min-w-0 items-center gap-3">
+    // Keyed by track, so a new song eases in instead of snapping.
+    <div key={current.id} className="st-track-in flex min-w-0 items-center gap-3">
       <button
         type="button"
         aria-label="Open Now playing"
@@ -203,10 +205,10 @@ function RightControls() {
       </div>
 
       <IconButton label="Cozy mode (Ctrl+Shift+C)" onClick={() => void setCozyMode(true)}>
-        <Sofa size={16} />
+        <Sofa size={17} />
       </IconButton>
       <IconButton label="Mini player (Ctrl+Shift+M)" onClick={() => void setMiniMode(true)}>
-        <PictureInPicture2 size={16} />
+        <PictureInPicture2 size={17} />
       </IconButton>
 
       <VolumeControl />
@@ -223,9 +225,33 @@ export function VolumeControl({ sliderClassName = 'w-24' }: { sliderClassName?: 
   const toggleMute = useAudioEngineStore((s) => s.toggleMute)
 
   const VolumeIcon = muted || volume === 0 ? VolumeX : volume < 0.5 ? Volume1 : Volume2
+  const level = Math.round((muted ? 0 : volume) * 100)
+
+  // The mouse wheel over the control nudges the volume by 5 %, with a brief readout above it.
+  const [readout, setReadout] = useState(0)
+  const hideTimer = useRef<number | null>(null)
+  useEffect(() => () => void (hideTimer.current !== null && window.clearTimeout(hideTimer.current)), [])
+  const onWheel = (event: WheelEvent<HTMLDivElement>): void => {
+    if (!hydrated || event.deltaY === 0) return
+    const base = muted ? 0 : volume
+    setVolume(Math.min(1, Math.max(0, Math.round((base + (event.deltaY < 0 ? 0.05 : -0.05)) * 100) / 100)))
+    setReadout((n) => n + 1)
+    if (hideTimer.current !== null) window.clearTimeout(hideTimer.current)
+    hideTimer.current = window.setTimeout(() => setReadout(0), 900)
+  }
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="relative flex items-center gap-2" onWheel={onWheel}>
+      {readout > 0 && (
+        <span
+          key={readout}
+          aria-hidden="true"
+          style={{ animation: 'st-pop 140ms ease-out both' }}
+          className="pointer-events-none absolute -top-8 left-1/2 rounded-md bg-surface-raised px-2 py-0.5 text-[11px] font-semibold text-zinc-200 tabular-nums shadow-lg ring-1 ring-white/10"
+        >
+          {level}%
+        </span>
+      )}
       <IconButton label={muted ? 'Unmute' : 'Mute'} onClick={toggleMute} disabled={!hydrated}>
         <VolumeIcon size={17} />
       </IconButton>
@@ -238,7 +264,7 @@ export function VolumeControl({ sliderClassName = 'w-24' }: { sliderClassName?: 
           value={muted ? 0 : volume}
           onChange={setVolume}
           disabled={!hydrated}
-          valueText={`${Math.round((muted ? 0 : volume) * 100)}%`}
+          valueText={`${level}%`}
         />
       </div>
     </div>

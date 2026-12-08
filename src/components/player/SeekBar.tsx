@@ -1,7 +1,28 @@
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from 'react'
 import { useAudioEngineStore } from '@/store/useAudioEngineStore'
 import { usePlayerStore } from '@/store/usePlayerStore'
 import { cx, formatTime } from '@/lib/format'
+
+const REMAINING_KEY = 'spotitube.showRemaining'
+const remainingListeners = new Set<() => void>()
+let showRemaining = localStorage.getItem(REMAINING_KEY) === '1'
+
+/** Whether the end of the bar shows time left instead of the length; shared by every seek bar and remembered. */
+function useShowRemaining(): [boolean, () => void] {
+  const value = useSyncExternalStore(
+    (listener) => {
+      remainingListeners.add(listener)
+      return () => remainingListeners.delete(listener)
+    },
+    () => showRemaining
+  )
+  const toggle = (): void => {
+    showRemaining = !showRemaining
+    localStorage.setItem(REMAINING_KEY, showRemaining ? '1' : '0')
+    remainingListeners.forEach((l) => l())
+  }
+  return [value, toggle]
+}
 
 /**
  * Seek bar with buffered range, A-B loop region and hover preview. Dragging
@@ -19,6 +40,7 @@ export function SeekBar({ disabled = false, showTimes = true }: { disabled?: boo
   const trackRef = useRef<HTMLDivElement>(null)
   const [drag, setDrag] = useState<number | null>(null)
   const [hover, setHover] = useState<number | null>(null)
+  const [remaining, toggleRemaining] = useShowRemaining()
 
   const pending = resumeAt !== null && transport.duration <= 0
   const duration = pending ? resumeDuration : transport.duration
@@ -90,9 +112,9 @@ export function SeekBar({ disabled = false, showTimes = true }: { disabled?: boo
           if (e.key === 'ArrowRight') seek(currentTime + 5)
           if (e.key === 'ArrowLeft') seek(currentTime - 5)
         }}
-        className={cx('group relative flex h-4 flex-1 cursor-pointer items-center', disabled && 'pointer-events-none opacity-50')}
+        className={cx('group relative flex h-4 flex-1 cursor-pointer items-center rounded-sm outline-none', disabled && 'pointer-events-none opacity-50')}
       >
-        <div className="relative h-1 w-full overflow-hidden rounded-full bg-white/12 transition-[height] group-hover:h-1.5">
+        <div className="relative h-1 w-full overflow-hidden rounded-full bg-white/12 transition-[height] group-hover:h-1.5 group-focus-visible:h-1.5">
           <div
             className="absolute inset-y-0 left-0 bg-white/20"
             style={{ width: `${pct(currentTime + transport.bufferedAhead)}%` }}
@@ -115,7 +137,7 @@ export function SeekBar({ disabled = false, showTimes = true }: { disabled?: boo
           </>
         )}
         <div
-          className="pointer-events-none absolute size-3 -translate-x-1/2 rounded-full bg-white opacity-0 shadow-md shadow-black/60 transition-opacity group-hover:opacity-100"
+          className="pointer-events-none absolute size-3 -translate-x-1/2 rounded-full bg-white opacity-0 shadow-md shadow-black/60 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
           style={{ left: `${pct(time)}%` }}
         />
         {hover !== null && duration > 0 && (
@@ -127,7 +149,16 @@ export function SeekBar({ disabled = false, showTimes = true }: { disabled?: boo
           </div>
         )}
       </div>
-      {showTimes && <span className="w-10">{formatTime(duration)}</span>}
+      {showTimes && (
+        <button
+          type="button"
+          onClick={toggleRemaining}
+          title={remaining ? 'Show track length' : 'Show time left'}
+          className="w-10 rounded text-left transition-colors hover:text-zinc-200"
+        >
+          {remaining && duration > 0 ? `-${formatTime(Math.max(0, duration - time))}` : formatTime(duration)}
+        </button>
+      )}
     </div>
   )
 }

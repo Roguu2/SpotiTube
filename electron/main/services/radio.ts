@@ -1,9 +1,10 @@
-import { app, BrowserWindow } from 'electron'
+import { app } from 'electron'
 import Store from 'electron-store'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { IpcChannels, type RadioCountry, type RadioNowPlaying, type RadioQuery, type RadioSaved, type RadioStation, type RadioTag } from '@core/ipc'
 import { fetchJson } from './http'
+import { broadcast } from '../ipc/handle'
 
 /**
  * Live radio from Radio Browser (https://www.radio-browser.info): a free,
@@ -54,6 +55,7 @@ interface MapFile {
 
 const savedStore = new Store<RadioSaved>({
   name: 'radio',
+  cache: true,
   accessPropertiesByDotNotation: false,
   defaults: { favorites: [], recent: [] }
 })
@@ -412,5 +414,5 @@ export function addRecent(station: unknown): RadioStation[] {
 /** Tells every window which song a station is playing now. */
 export function broadcastRadioTitle(trackId: string, title: string): void {
   const info: RadioNowPlaying = { trackId, title }
-  for (const win of BrowserWindow.getAllWindows()) win.webContents.send(IpcChannels.radioNowPlaying, info)
+  broadcast(IpcChannels.radioNowPlaying, info)
 }

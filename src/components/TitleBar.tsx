@@ -17,7 +17,7 @@ export function TitleBar({ platform }: TitleBarProps) {
 
   return (
     <header
-      className="app-drag flex h-11 shrink-0 items-center justify-between border-b border-white/5 bg-base/80 backdrop-blur-xl"
+      className="app-drag flex h-11 shrink-0 items-center justify-between border-b border-white/5 bg-base/80"
       onDoubleClick={() => window.electronAPI.window.toggleMaximize()}
     >
       {/* macOS traffic lights sit in the first ~80px (hiddenInset). */}

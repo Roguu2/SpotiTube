@@ -3,6 +3,7 @@ import { ArrowLeft, LoaderCircle, Play, Plus, Radio } from 'lucide-react'
 import type { AlbumSummary, ArtistPage, ArtistRef } from '@core/ipc'
 import type { UnifiedPlaylist } from '@core/types'
 import { Artwork } from '@/components/ui/Artwork'
+import { PlayButton } from '@/components/ui/PlayButton'
 import { Button, IconButton } from '@/components/ui/IconButton'
 import { TrackList } from './TrackList'
 import { refKey, useCatalogStore } from '@/store/useCatalogStore'
@@ -59,16 +60,12 @@ export function ArtistView({ artistRef }: { artistRef: ArtistRef }) {
       </header>
 
       <div className="flex flex-wrap items-center gap-3 px-8 py-4">
-        <button
-          type="button"
-          aria-label={`Play ${artist?.name ?? artistRef.name}`}
+        <PlayButton
+          label={`Play ${artist?.name ?? artistRef.name}`}
           title={hasTop ? 'Top songs, then similar music' : 'Videos, then similar music'}
           disabled={!top.length}
           onClick={() => void playQueue(top, 0, context)}
-          className="flex size-12 shrink-0 items-center justify-center rounded-full bg-spotify text-black shadow-lg shadow-spotify/20 transition hover:scale-105 hover:bg-[#1ed760] disabled:opacity-40"
-        >
-          <Play size={20} fill="currentColor" className="translate-x-px" />
-        </button>
+        />
         <Button variant="secondary" disabled={!top.length} onClick={() => void startRadio(top[0])}>
           <Radio size={15} /> Radio
         </Button>
@@ -115,7 +112,7 @@ function ArtistSections({ artist, context }: { artist: ArtistPage; context: { la
     <div className="space-y-9">
       {artist.topSongs.length > 0 && (
         <section className="px-5">
-          <h2 className="mb-2 px-3 text-[20px] font-bold tracking-tight text-white">Top songs</h2>
+          <h2 className="mb-2 px-3 text-xl font-bold tracking-tight">Top songs</h2>
           <TrackList tracks={artist.topSongs} context={context} hideHeader />
         </section>
       )}
@@ -123,7 +120,7 @@ function ArtistSections({ artist, context }: { artist: ArtistPage; context: { la
       <AlbumShelf title="Singles & EPs" albums={artist.singles} artistName={artist.name} />
       {videos.length > 0 && (
         <section className="px-5">
-          <h2 className="mb-2 px-3 text-[20px] font-bold tracking-tight text-white">
+          <h2 className="mb-2 px-3 text-xl font-bold tracking-tight">
             Videos
             <span className="ml-2 text-[13px] font-medium text-zinc-500">{artist.videos.length}</span>
           </h2>
@@ -140,7 +137,7 @@ function ArtistSections({ artist, context }: { artist: ArtistPage; context: { la
       <PlaylistShelf playlists={artist.playlists} />
       {artist.similar.length > 0 && (
         <section className="px-8">
-          <h2 className="mb-3 text-[20px] font-bold tracking-tight text-white">Fans also like</h2>
+          <h2 className="mb-3 text-xl font-bold tracking-tight">Fans also like</h2>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(132px,1fr))] gap-4">
             {artist.similar.map((similar) => (
               <button
@@ -149,11 +146,11 @@ function ArtistSections({ artist, context }: { artist: ArtistPage; context: { la
                 onClick={() => navigate({ kind: 'artist', ref: { id: similar.id, name: similar.name } })}
                 className="group rounded-xl p-2.5 text-center transition duration-200 ease-out hover:-translate-y-1 hover:bg-white/[0.06]"
               >
-                <img
+                <Artwork
                   src={similar.artworkUrl}
                   alt=""
-                  loading="lazy"
-                  className="mx-auto aspect-square w-full rounded-full bg-zinc-900 object-cover shadow-lg shadow-black/40 transition duration-300 ease-out group-hover:scale-105 group-hover:shadow-xl"
+                  rounded="full"
+                  className="mx-auto aspect-square w-full shadow-lg shadow-black/40 transition duration-300 ease-out group-hover:scale-105 group-hover:shadow-xl"
                 />
                 <div className="mt-2.5 truncate text-[13.5px] font-semibold text-zinc-100">{similar.name}</div>
                 {similar.subtitle && <div className="truncate text-[11.5px] text-zinc-500">{similar.subtitle}</div>}
@@ -188,7 +185,7 @@ function PlaylistShelf({ playlists }: { playlists: UnifiedPlaylist[] }) {
 
   return (
     <section className="px-8">
-      <h2 className="mb-3 text-[20px] font-bold tracking-tight text-white">Playlists</h2>
+      <h2 className="mb-3 text-xl font-bold tracking-tight">Playlists</h2>
       <div className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-4">
         {playlists.map((playlist) => (
           <div
@@ -224,7 +221,7 @@ function PlaylistShelf({ playlists }: { playlists: UnifiedPlaylist[] }) {
               aria-label={`Save ${playlist.name} to your library`}
               title="Save to your library"
               onClick={() => void save(playlist)}
-              className="absolute top-4 right-4 flex size-7 items-center justify-center rounded-full bg-black/60 text-white opacity-0 backdrop-blur transition group-hover:opacity-100 hover:bg-black/80"
+              className="absolute top-4 right-4 flex size-7 items-center justify-center rounded-full bg-black/60 text-white opacity-0 backdrop-blur transition group-hover:opacity-100 hover:bg-black/80 focus-visible:opacity-100"
             >
               <Plus size={15} />
             </button>
@@ -240,7 +237,7 @@ function AlbumShelf({ title, albums, artistName }: { title: string; albums: Albu
   if (!albums.length) return null
   return (
     <section className="px-8">
-      <h2 className="mb-3 text-[20px] font-bold tracking-tight text-white">{title}</h2>
+      <h2 className="mb-3 text-xl font-bold tracking-tight">{title}</h2>
       <div className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-4">
         {albums.map((album) => (
           <button

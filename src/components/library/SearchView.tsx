@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react'
 import { LoaderCircle, Search, X } from 'lucide-react'
 import type { UnifiedTrack } from '@core/types'
-import { SourceBadge } from '@/components/ui/SourceBadge'
-import { TrackList } from './TrackList'
+import { SourceBadge, SourceIcon } from '@/components/ui/SourceBadge'
+import { TrackList, TrackListSkeleton } from './TrackList'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { usePlayerStore } from '@/store/usePlayerStore'
 
@@ -19,7 +19,7 @@ export function SearchView() {
 
   return (
     <div className="px-8 pt-6 pb-10">
-      <h1 className="text-3xl font-bold tracking-tight">Search</h1>
+      <h1 className="text-3xl font-extrabold tracking-tight">Search</h1>
       <div className="relative mt-5 max-w-2xl">
         <Search size={17} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-zinc-500" />
         <input
@@ -58,10 +58,22 @@ export function SearchView() {
           />
           <ResultColumn source="ytmusic" tracks={results.ytmusic} error={results.errors.ytmusic} query={search.query} />
         </div>
+      ) : search.loading ? (
+        <div className="mt-8 grid grid-cols-2 gap-6">
+          <TrackListSkeleton compact rows={6} label="Searching Spotify" />
+          <TrackListSkeleton compact rows={6} label="Searching YouTube Music" />
+        </div>
       ) : (
-        <p className="mt-16 text-center text-sm text-zinc-500">
-          Results from both catalogs appear side by side. Add anything to a hybrid playlist to mix them.
-        </p>
+        <div className="mt-20 flex flex-col items-center gap-4 text-center text-sm text-zinc-500">
+          <div className="flex items-center gap-3 text-zinc-600">
+            <SourceIcon source="spotify" size={26} />
+            <span className="h-px w-8 bg-white/10" />
+            <SourceIcon source="ytmusic" size={26} />
+          </div>
+          <p className="max-w-sm leading-relaxed">
+            Results from both catalogs appear side by side. Add anything to a hybrid playlist to mix them.
+          </p>
+        </div>
       )}
     </div>
   )
@@ -81,7 +93,7 @@ function ResultColumn({ source, tracks, error, note, query }: ResultColumnProps)
     <section aria-label={`${source === 'spotify' ? 'Spotify' : 'YouTube Music'} results`} className="min-w-0">
       <header className="mb-3 flex items-center gap-2.5">
         <SourceBadge source={source} />
-        <span className="text-[13px] text-zinc-500 tabular-nums">{tracks.length} results</span>
+        <span className="text-[13px] text-zinc-500 tabular-nums">{tracks.length} {tracks.length === 1 ? 'result' : 'results'}</span>
       </header>
       {note && <p className="mb-3 rounded-lg bg-white/[0.04] px-3 py-2 text-[12px] text-zinc-400">{note}</p>}
       {error && <p className="mb-3 rounded-lg bg-red-500/10 px-3 py-2 text-[12px] text-red-300">{error}</p>}
