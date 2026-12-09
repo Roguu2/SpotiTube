@@ -155,19 +155,18 @@ function HybridSection({ playlists }: { playlists: UnifiedPlaylist[] }) {
 
   const create = async (): Promise<void> => {
     const count = playlists.length + 1
-    const playlist = await createHybrid(`Hybrid Mix ${count}`)
+    const playlist = await createHybrid(`My playlist ${count}`)
     if (playlist) navigate({ kind: 'playlist', playlistId: playlist.id })
   }
 
   return (
-    <section aria-label="SpotiTube Hybrid">
+    <section aria-label="My playlists">
       <div className="mb-3 flex items-center justify-between">
         <h2 className="flex items-center gap-2.5 text-xl font-bold tracking-tight">
-          SpotiTube Hybrid
-          <SourceBadge source="hybrid" />
+          My playlists
         </h2>
         <Button size="sm" variant="ghost" onClick={() => void create()}>
-          <Plus size={14} /> New hybrid playlist
+          <Plus size={14} /> New playlist
         </Button>
       </div>
       {playlists.length ? (
@@ -178,8 +177,8 @@ function HybridSection({ playlists }: { playlists: UnifiedPlaylist[] }) {
         </div>
       ) : (
         <p className="rounded-xl border border-dashed border-white/10 px-4 py-5 text-[13px] text-zinc-500">
-          Mix Spotify and YouTube Music tracks in one playlist: use the{' '}
-          <span className="font-medium text-zinc-300">add to hybrid</span> button on any track.
+          Your own playlists can mix songs from Spotify and YouTube Music. Hover a song and click{' '}
+          <span className="font-medium text-zinc-300">+</span> (or right-click it) to add it to one.
         </p>
       )}
     </section>

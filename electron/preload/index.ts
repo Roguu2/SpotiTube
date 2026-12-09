@@ -1,6 +1,8 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import {
   IpcChannels,
+  type CozyScreenCommand,
+  type CozyScreenState,
   type ElectronAPI,
   type IpcChannel,
   type IpcResult,
@@ -120,6 +122,17 @@ const electronAPI: ElectronAPI = {
     getCompanionImage: () => invoke(IpcChannels.cozyGetCompanionImage),
     pickCompanionImage: () => invoke(IpcChannels.cozyPickCompanionImage),
     clearCompanionImage: () => invoke(IpcChannels.cozyClearCompanionImage)
+  },
+  cozyScreen: {
+    getDisplays: () => invoke(IpcChannels.cozyScreenGetDisplays),
+    open: (displayId) => invoke(IpcChannels.cozyScreenOpen, displayId),
+    close: () => invoke(IpcChannels.cozyScreenClose),
+    onChanged: (listener) => subscribe<[boolean]>(IpcChannels.cozyScreenChanged, listener),
+    pushState: (state) => ipcRenderer.send(IpcChannels.cozyScreenPushState, state),
+    onCommand: (listener) => subscribe<[CozyScreenCommand]>(IpcChannels.cozyScreenCommand, listener),
+    onState: (listener) => subscribe<[CozyScreenState]>(IpcChannels.cozyScreenState, listener),
+    ready: () => ipcRenderer.send(IpcChannels.cozyScreenReady),
+    command: (command) => ipcRenderer.send(IpcChannels.cozyScreenCommand, command)
   },
   discover: {
     getCategories: () => invoke(IpcChannels.discoverGetCategories),

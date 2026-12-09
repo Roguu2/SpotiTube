@@ -39,7 +39,7 @@ export function ArtistLinks({
           <button
             type="button"
             onClick={(e: MouseEvent) => {
-              // Rows play on double-click and select on click; a link click is neither.
+              // A click on a row plays it; a link click only opens the link.
               e.stopPropagation()
               open({ kind: 'artist', ref: artistRefOf(artist) })
             }}

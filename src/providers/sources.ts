@@ -33,8 +33,8 @@ export const SOURCES: Record<SourceId, SourceMeta> = {
   },
   hybrid: {
     id: 'hybrid',
-    label: 'Hybrid',
-    short: 'HY',
+    label: 'Mine',
+    short: 'MY',
     color: '#1DB954',
     pillClass: 'bg-gradient-to-r from-spotify to-ytmusic text-white shadow-sm shadow-black/40',
     textClass: 'text-zinc-100'

@@ -224,7 +224,7 @@ export function PlaylistView({ playlistId }: { playlistId: string }) {
           </p>
         ) : (
           <p className="px-3 py-12 text-center text-sm text-zinc-500">
-            {isHybrid ? 'This hybrid playlist is empty — add tracks from any Spotify or YT Music playlist or search.' : 'This playlist is empty.'}
+            {isHybrid ? 'This playlist is empty. Find songs in Search or any playlist, then click + next to a song to add it here.' : 'This playlist is empty.'}
           </p>
         )}
       </div>

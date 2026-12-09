@@ -230,6 +230,8 @@ export class YouTubeEmbedPlayer {
         disablekb: '1',
         fs: '0',
         iv_load_policy: '3',
+        // Ask for no captions up front; hideCaptions() covers the videos that turn them on anyway.
+        cc_load_policy: '0',
         playsinline: '1',
         rel: '0',
         start: String(Math.floor(startAt))
@@ -360,6 +362,17 @@ export class YouTubeEmbedPlayer {
     this.post({ event: 'command', func, args, id: 1, channel: 'widget' })
   }
 
+  /**
+   * The embed has no controls, so there is no CC button: YouTube switches captions on by
+   * itself when the video's language differs from the viewer's, or when the uploader forced
+   * them. Unloading the captions module turns them off; it is sent on every play because
+   * YouTube loads it again for each video.
+   */
+  private hideCaptions(): void {
+    this.command('unloadModule', ['captions'])
+    this.command('unloadModule', ['cc'])
+  }
+
   private applyAudio(): void {
     if (this.muted || this.volume <= 0) {
       // YouTube treats "volume 0 + unMute" as unmuted and bumps the volume back up to 5,
@@ -481,8 +494,10 @@ export class YouTubeEmbedPlayer {
       pending.resolve()
     }
 
-    if (state === PlayerState.Playing) this.startTicker()
-    else this.stopTicker()
+    if (state === PlayerState.Playing) {
+      this.startTicker()
+      this.hideCaptions()
+    } else this.stopTicker()
 
     if (state === PlayerState.Playing && this.fadeInOnPlay !== null) {
       const ms = this.fadeInOnPlay

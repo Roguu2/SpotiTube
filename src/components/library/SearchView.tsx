@@ -5,14 +5,34 @@ import { SourceBadge, SourceIcon } from '@/components/ui/SourceBadge'
 import { TrackList, TrackListSkeleton } from './TrackList'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { usePlayerStore } from '@/store/usePlayerStore'
+import { useSettingsStore } from '@/store/useSettingsStore'
+import { cx } from '@/lib/format'
+
+const PLACEHOLDERS = {
+  both: 'Songs and artists on Spotify and YouTube Music',
+  spotify: 'Songs and artists on Spotify',
+  ytmusic: 'Songs and artists on YouTube Music'
+} as const
 
 export function SearchView() {
   const search = useLibraryStore((s) => s.search)
   const setQuery = useLibraryStore((s) => s.setSearchQuery)
   const providers = useLibraryStore((s) => s.providers)
+  const sources = useSettingsStore((s) => s.settings?.searchSources ?? 'both')
   const inputRef = useRef<HTMLInputElement>(null)
+  const showSpotify = sources !== 'ytmusic'
+  const showYt = sources !== 'spotify'
 
   useEffect(() => inputRef.current?.focus(), [])
+
+  // Search again when the catalogs to show change (in Settings), so a newly shown one isn't empty.
+  const sourcesSeen = useRef(sources)
+  useEffect(() => {
+    if (sourcesSeen.current === sources) return
+    sourcesSeen.current = sources
+    const { query } = useLibraryStore.getState().search
+    if (query.trim()) setQuery(query)
+  }, [sources, setQuery])
 
   const spotifyDemo = providers.find((p) => p.providerId === 'spotify')?.showingDemo ?? false
   const { results } = search
@@ -27,7 +47,7 @@ export function SearchView() {
           type="search"
           value={search.query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Songs and artists on Spotify and YouTube Music"
+          placeholder={PLACEHOLDERS[sources]}
           aria-label="Search"
           className="h-12 w-full rounded-full bg-white/[0.07] pr-12 pl-11 text-[15px] text-zinc-100 ring-1 ring-white/10 outline-none transition placeholder:text-zinc-500 focus:bg-white/10 focus:ring-white/25 [&::-webkit-search-cancel-button]:hidden"
         />
@@ -46,35 +66,72 @@ export function SearchView() {
           )
         )}
       </div>
+      <SourceChoice />
 
       {results ? (
-        <div className="mt-8 grid grid-cols-2 gap-6">
-          <ResultColumn
-            source="spotify"
-            tracks={results.spotify}
-            error={results.errors.spotify}
-            note={spotifyDemo ? 'Showing matches from the sample library — connect Spotify to search its full catalog.' : undefined}
-            query={search.query}
-          />
-          <ResultColumn source="ytmusic" tracks={results.ytmusic} error={results.errors.ytmusic} query={search.query} />
+        <div className={cx('mt-8 grid gap-6', showSpotify && showYt ? 'grid-cols-2' : 'max-w-4xl grid-cols-1')}>
+          {showSpotify && (
+            <ResultColumn
+              source="spotify"
+              tracks={results.spotify}
+              error={results.errors.spotify}
+              note={spotifyDemo ? 'Showing matches from the sample library — connect Spotify to search its full catalog.' : undefined}
+              query={search.query}
+            />
+          )}
+          {showYt && <ResultColumn source="ytmusic" tracks={results.ytmusic} error={results.errors.ytmusic} query={search.query} />}
         </div>
       ) : search.loading ? (
-        <div className="mt-8 grid grid-cols-2 gap-6">
-          <TrackListSkeleton compact rows={6} label="Searching Spotify" />
-          <TrackListSkeleton compact rows={6} label="Searching YouTube Music" />
+        <div className={cx('mt-8 grid gap-6', showSpotify && showYt ? 'grid-cols-2' : 'max-w-4xl grid-cols-1')}>
+          {showSpotify && <TrackListSkeleton compact rows={6} label="Searching Spotify" />}
+          {showYt && <TrackListSkeleton compact rows={6} label="Searching YouTube Music" />}
         </div>
       ) : (
         <div className="mt-20 flex flex-col items-center gap-4 text-center text-sm text-zinc-500">
           <div className="flex items-center gap-3 text-zinc-600">
-            <SourceIcon source="spotify" size={26} />
-            <span className="h-px w-8 bg-white/10" />
-            <SourceIcon source="ytmusic" size={26} />
+            {showSpotify && <SourceIcon source="spotify" size={26} />}
+            {showSpotify && showYt && <span className="h-px w-8 bg-white/10" />}
+            {showYt && <SourceIcon source="ytmusic" size={26} />}
           </div>
           <p className="max-w-sm leading-relaxed">
-            Results from both catalogs appear side by side. Add anything to a hybrid playlist to mix them.
+            {showSpotify && showYt
+              ? 'Results from both catalogs appear side by side. Add anything to a playlist to mix them.'
+              : `Only ${showSpotify ? 'Spotify' : 'YouTube Music'} results are shown — change that above.`}
           </p>
         </div>
       )}
+    </div>
+  )
+}
+
+const SOURCE_CHOICES = [
+  { value: 'both', label: 'Both' },
+  { value: 'spotify', label: 'Spotify' },
+  { value: 'ytmusic', label: 'YouTube Music' }
+] as const
+
+/** Which catalogs to search; remembered (it's the same choice as in Settings). */
+function SourceChoice() {
+  const sources = useSettingsStore((s) => s.settings?.searchSources ?? 'both')
+  const update = useSettingsStore((s) => s.update)
+  return (
+    <div role="radiogroup" aria-label="Search in" className="mt-3 flex items-center gap-1.5 text-[12.5px]">
+      {SOURCE_CHOICES.map((choice) => (
+        <button
+          key={choice.value}
+          type="button"
+          role="radio"
+          aria-checked={sources === choice.value}
+          onClick={() => void update({ searchSources: choice.value })}
+          className={cx(
+            'flex items-center gap-1.5 rounded-full px-3 py-1.5 font-medium text-zinc-400 ring-1 ring-white/10 transition duration-150 hover:bg-white/[0.06] hover:text-zinc-100',
+            sources === choice.value && 'bg-white/15 text-white ring-white/20'
+          )}
+        >
+          {choice.value !== 'both' && <SourceIcon source={choice.value} size={13} />}
+          {choice.label}
+        </button>
+      ))}
     </div>
   )
 }

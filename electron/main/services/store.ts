@@ -48,7 +48,9 @@ const DEFAULT_SETTINGS: PersistedSettings = {
   smoothFades: true,
   discordPresence: false,
   trackNotifications: false,
-  ytmusicSync: false
+  ytmusicSync: false,
+  likesPlaylistId: '',
+  searchSources: 'both'
 }
 
 /** Settings that are plain switches; a patch may only set them to true or false. */
@@ -116,6 +118,10 @@ export function updateSettings(patch: AppSettingsPatch): AppSettings {
   for (const key of BOOLEAN_SETTINGS) {
     const value: unknown = patch[key]
     if (typeof value === 'boolean') next[key] = value
+  }
+  if (typeof patch.likesPlaylistId === 'string') next.likesPlaylistId = patch.likesPlaylistId.trim().slice(0, 100)
+  if (patch.searchSources === 'both' || patch.searchSources === 'spotify' || patch.searchSources === 'ytmusic') {
+    next.searchSources = patch.searchSources
   }
   store.set('settings', next)
   return getSettings()

@@ -73,8 +73,8 @@ export function Sidebar() {
         <span className="text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">Playlists</span>
         <button
           type="button"
-          aria-label="New hybrid playlist"
-          title="New hybrid playlist"
+          aria-label="New playlist"
+          title="New playlist"
           onClick={() => setCreating(true)}
           className="flex size-7 items-center justify-center rounded-full text-zinc-500 transition hover:bg-white/10 hover:text-zinc-200 active:scale-95"
         >
@@ -115,8 +115,8 @@ export function Sidebar() {
             onChange={(e) => setName(e.target.value)}
             onBlur={() => !name.trim() && setCreating(false)}
             onKeyDown={(e) => e.key === 'Escape' && setCreating(false)}
-            placeholder="New hybrid playlist"
-            aria-label="New hybrid playlist name"
+            placeholder="New playlist"
+            aria-label="New playlist name"
             className="h-8 w-full rounded-md bg-black/40 px-2.5 text-[13px] ring-1 ring-white/15 outline-none placeholder:text-zinc-600 focus:ring-white/30"
           />
         </form>

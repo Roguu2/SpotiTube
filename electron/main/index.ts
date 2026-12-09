@@ -13,6 +13,7 @@ import { registerLikesIpc } from './ipc/likes'
 import { registerStorageIpc } from './ipc/storage'
 import { registerYtSyncIpc } from './ipc/ytsync'
 import { registerCozyIpc } from './ipc/cozy'
+import { closeCozyScreen } from './services/cozyScreen'
 import { registerRadioIpc } from './ipc/radio'
 import { registerStatsIpc } from './ipc/stats'
 import { flushStats } from './services/yearStats'
@@ -75,6 +76,8 @@ function showMainWindow(): void {
     })
     mainWindow.on('closed', () => {
       mainWindow = null
+      // The cozy screen only mirrors the app window: it goes with it.
+      closeCozyScreen()
     })
     return
   }

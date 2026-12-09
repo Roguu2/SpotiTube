@@ -86,6 +86,14 @@ export const IpcChannels = {
   cozyGetCompanionImage: 'cozy:get-companion-image',
   cozyPickCompanionImage: 'cozy:pick-companion-image',
   cozyClearCompanionImage: 'cozy:clear-companion-image',
+  cozyScreenGetDisplays: 'cozy-screen:get-displays',
+  cozyScreenOpen: 'cozy-screen:open',
+  cozyScreenClose: 'cozy-screen:close',
+  cozyScreenChanged: 'cozy-screen:changed',
+  cozyScreenPushState: 'cozy-screen:push-state',
+  cozyScreenState: 'cozy-screen:state',
+  cozyScreenReady: 'cozy-screen:ready',
+  cozyScreenCommand: 'cozy-screen:command',
 
   discoverGetCategories: 'discover:get-categories',
   discoverGetPlaylists: 'discover:get-playlists',
@@ -175,7 +183,13 @@ export interface AppSettings {
   trackNotifications: boolean
   /** Keep SpotiTube playlists in the connected YouTube Music account, so every device has them. */
   ytmusicSync: boolean
+  /** The SpotiTube playlist hearts go into; '' for the built-in Liked songs. */
+  likesPlaylistId: string
+  /** Which catalogs Search shows. */
+  searchSources: SearchSources
 }
+
+export type SearchSources = 'both' | 'spotify' | 'ytmusic'
 
 /** Where a play started from, as shown in the queue and in Recently played. */
 export interface PlayContext {
@@ -229,6 +243,43 @@ export interface UpdateState {
 }
 
 export type AppSettingsPatch = Partial<Omit<AppSettings, 'spotifyRedirectUri'>>
+
+/** A screen the cozy screen can open on. */
+export interface CozyDisplay {
+  id: number
+  /** The name Windows/macOS gives it, e.g. "LG TV", or "Screen 2". */
+  label: string
+  width: number
+  height: number
+  primary: boolean
+  /** The screen the app's own window is on. */
+  current: boolean
+}
+
+/** What the cozy screen shows, sent from the app's window (which plays the music). */
+export interface CozyScreenState {
+  current: UnifiedTrack | null
+  next: UnifiedTrack | null
+  isPlaying: boolean
+  isBuffering: boolean
+  currentTime: number
+  duration: number
+  volume: number
+  muted: boolean
+  /** The current track's lyrics offset, in seconds. */
+  lyricsOffset: number
+  companion: string
+  companionLook: string
+  scene: string
+}
+
+/** What the cozy screen's own buttons ask the app's window to do. */
+export type CozyScreenCommand =
+  | { type: 'toggle-play' }
+  | { type: 'next' }
+  | { type: 'previous' }
+  | { type: 'toggle-mute' }
+  | { type: 'volume'; volume: number }
 
 export type MediaCommand = 'play-pause' | 'next' | 'previous' | 'stop'
 
@@ -603,6 +654,28 @@ export interface ElectronAPI {
     /** Opens a file dialog; the new picture's URL, or null if cancelled. Rejects files that aren't images. */
     pickCompanionImage(): Promise<string | null>
     clearCompanionImage(): Promise<void>
+  }
+  /**
+   * Cozy mode on another screen (a TV on HDMI, or one cast to with Win+K): a second,
+   * fullscreen window that shows what this window plays. Music stays in this window.
+   */
+  cozyScreen: {
+    getDisplays(): Promise<CozyDisplay[]>
+    /** Opens (or moves) the cozy screen onto a display; false if that display is gone. */
+    open(displayId: number): Promise<boolean>
+    close(): Promise<void>
+    /** Whether the cozy screen is open; fires when it opens or closes. */
+    onChanged(listener: (open: boolean) => void): () => void
+    /** App window: what the cozy screen should show. */
+    pushState(state: CozyScreenState): void
+    /** App window: the cozy screen's buttons. */
+    onCommand(listener: (command: CozyScreenCommand) => void): () => void
+    /** Cozy screen: what to show. */
+    onState(listener: (state: CozyScreenState) => void): () => void
+    /** Cozy screen: asks for a fresh state once it is listening. */
+    ready(): void
+    /** Cozy screen: a button was pressed. */
+    command(command: CozyScreenCommand): void
   }
   discover: {
     getCategories(): Promise<DiscoverCategory[]>

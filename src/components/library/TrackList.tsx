@@ -133,7 +133,12 @@ const TrackRow = memo(function TrackRow({
       role="row"
       tabIndex={0}
       data-track-id={track.id}
-      onDoubleClick={onPlay}
+      // One click plays the song; clicks on its buttons and links (and in menus opened from it) do their own thing.
+      onClick={(e) => {
+        const target = e.target as HTMLElement
+        if (!e.currentTarget.contains(target) || target.closest('button, a, input')) return
+        onPlay()
+      }}
       onKeyDown={(e) => e.key === 'Enter' && onPlay()}
       onContextMenu={(e) => {
         e.preventDefault()

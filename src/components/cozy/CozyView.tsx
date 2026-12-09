@@ -1,10 +1,9 @@
 import { useEffect, useReducer, useRef, useState, type CSSProperties, type ReactNode, type WheelEvent } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Expand, ImagePlus, Palette, Pause, Play, Shrink, SkipBack, SkipForward, Volume1, Volume2, VolumeX, X } from 'lucide-react'
+import { Cast, Expand, ImagePlus, Palette, Pause, Play, Shrink, SkipBack, SkipForward, Volume1, Volume2, VolumeX, X } from 'lucide-react'
 import { artistLine, type UnifiedTrack } from '@core/types'
 import { Artwork } from '@/components/ui/Artwork'
 import { LikeButton } from '@/components/ui/LikeButton'
-import { EqualizerBars } from '@/components/ui/EqualizerBars'
 import { Slider } from '@/components/ui/Slider'
 import { Backdrop } from '@/components/nowplaying/Backdrop'
 import { useEmbedActive } from '@/components/player/EmbedMiniPlayer'
@@ -17,6 +16,8 @@ import { cx } from '@/lib/format'
 import { Atmosphere } from './Atmosphere'
 import { COMPANIONS, Companion } from './Companion'
 import { SCENE_LIST, SCENES, guessScene, type Scene, type SceneGuess } from './scenes'
+import { SCREEN_BUTTON_LABEL, ScreenPicker } from './ScreenPicker'
+import { useCozyScreenStore } from '@/hooks/useCozyScreenBridge'
 
 /** Controls and the cursor fade out after this long without the mouse moving. */
 const IDLE_MS = 3_000
@@ -26,13 +27,16 @@ const WHEEL_STEP = 0.05
 /**
  * Cozy mode: the whole window as a calm, slow screen for a second monitor —
  * the cover (or YouTube's player, which must stay visible) over a drifting
- * backdrop, a big clock, the current lyric line and what plays next, with a
- * little companion in the corner. The scene (light, colours, what drifts by)
+ * backdrop, a quiet clock and the current lyric line, with a little companion
+ * in the corner. What plays next shows with the controls, only while the mouse moves. The scene (light, colours, what drifts by)
  * follows the genre of what's playing, or one you pick. Controls appear only
  * while the mouse moves; the mouse wheel changes the volume. Lays itself out
  * vertically on a portrait screen.
+ *
+ * With `screen`, it is the cozy screen on a TV: everything comes from the app's
+ * window, the picture is always the cover, and closing it closes only that window.
  */
-export function CozyView() {
+export function CozyView({ screen = false }: { screen?: boolean }) {
   const current = usePlayerStore((s) => s.current)
   const setCozyMode = useSettingsStore((s) => s.setCozyMode)
   const companion = useSettingsStore((s) => s.cozyCompanion)
@@ -45,14 +49,16 @@ export function CozyView() {
   const { scene, guess } = useCozyScene(current)
   const [awake, setAwake] = useState(true)
   const [pickerOpen, setPickerOpen] = useState(false)
+  const [screenPickerOpen, setScreenPickerOpen] = useState(false)
+  const onTv = useCozyScreenStore((s) => s.open)
   const [fullscreen, setFullscreen] = useState(document.fullscreenElement !== null)
   const [volumeShownAt, setVolumeShownAt] = useState<number | null>(null)
   const idleTimer = useRef<number | null>(null)
   const pickerOpenRef = useRef(false)
 
   useEffect(() => {
-    pickerOpenRef.current = pickerOpen
-  }, [pickerOpen])
+    pickerOpenRef.current = pickerOpen || screenPickerOpen
+  }, [pickerOpen, screenPickerOpen])
 
   useEffect(() => {
     void loadCompanionImage()
@@ -71,7 +77,10 @@ export function CozyView() {
     // Esc closes the picker, then leaves fullscreen, then cozy mode. (Electron doesn't leave fullscreen on Esc by itself.)
     const onKey = (event: KeyboardEvent): void => {
       if (event.key !== 'Escape') return
-      if (pickerOpenRef.current) setPickerOpen(false)
+      if (pickerOpenRef.current) {
+        setPickerOpen(false)
+        setScreenPickerOpen(false)
+      } else if (screen) window.electronAPI.window.close()
       else if (document.fullscreenElement) void document.exitFullscreen()
       else void setCozyMode(false)
     }
@@ -82,7 +91,7 @@ export function CozyView() {
       document.removeEventListener('fullscreenchange', onFullscreen)
       window.removeEventListener('keydown', onKey)
     }
-  }, [setCozyMode])
+  }, [setCozyMode, screen])
 
   // The volume readout fades away a moment after the last wheel notch.
   useEffect(() => {
@@ -144,17 +153,44 @@ export function CozyView() {
             awake ? 'opacity-100' : 'pointer-events-none opacity-0'
           )}
         >
-          <CozyButton label="Scene & companion" onClick={() => setPickerOpen((open) => !open)} active={pickerOpen}>
-            <Palette size={18} />
-          </CozyButton>
-          <CozyButton label={fullscreen ? 'Leave fullscreen' : 'Fullscreen'} onClick={toggleFullscreen}>
-            {fullscreen ? <Shrink size={18} /> : <Expand size={18} />}
-          </CozyButton>
-          <CozyButton label="Leave cozy mode (Esc)" onClick={() => void setCozyMode(false)}>
-            <X size={20} />
-          </CozyButton>
+          {screen ? (
+            // The TV only shows; scene, companion and the rest are picked on the app's window.
+            <CozyButton label="Close this screen (Esc)" onClick={() => window.electronAPI.window.close()}>
+              <X size={20} />
+            </CozyButton>
+          ) : (
+            <>
+              <CozyButton
+                label={SCREEN_BUTTON_LABEL}
+                onClick={() => {
+                  setPickerOpen(false)
+                  setScreenPickerOpen((open) => !open)
+                }}
+                active={screenPickerOpen || onTv}
+              >
+                <Cast size={18} />
+              </CozyButton>
+              <CozyButton
+                label="Scene & companion"
+                onClick={() => {
+                  setScreenPickerOpen(false)
+                  setPickerOpen((open) => !open)
+                }}
+                active={pickerOpen}
+              >
+                <Palette size={18} />
+              </CozyButton>
+              <CozyButton label={fullscreen ? 'Leave fullscreen' : 'Fullscreen'} onClick={toggleFullscreen}>
+                {fullscreen ? <Shrink size={18} /> : <Expand size={18} />}
+              </CozyButton>
+              <CozyButton label="Leave cozy mode (Esc)" onClick={() => void setCozyMode(false)}>
+                <X size={20} />
+              </CozyButton>
+            </>
+          )}
           <AnimatePresence>
-            {pickerOpen && <ScenePicker scene={scene} guess={guess} onClose={() => setPickerOpen(false)} />}
+            {pickerOpen && <ScenePicker key="scene" scene={scene} guess={guess} onClose={() => setPickerOpen(false)} />}
+            {screenPickerOpen && <ScreenPicker key="screen" onClose={() => setScreenPickerOpen(false)} />}
           </AnimatePresence>
         </div>
       </header>
@@ -194,20 +230,10 @@ export function CozyView() {
                   exit={{ opacity: 0, y: -10 }}
                   transition={{ duration: 0.8, ease: 'easeOut' }}
                 >
-                  <p className="mb-[1.6vmin] flex items-center gap-2 text-[clamp(10px,0.8vw,13px)] font-medium tracking-[0.32em] text-[rgb(var(--cozy-accent)/0.6)] uppercase portrait:justify-center">
-                    <span className="text-[rgb(var(--cozy-accent)/0.85)]">
-                      <EqualizerBars playing={playing} />
-                    </span>
-                    Now playing
-                    {guess?.because && <span className="truncate opacity-75">· {guess.because}</span>}
-                  </p>
                   <h1 className="st-soft line-clamp-2 font-cozy text-[clamp(32px,4.2vw,80px)] leading-[1.02] font-[420] tracking-[-0.01em] text-[#fff6ec]">
                     {current.title}
                   </h1>
                   <p className="mt-[1.6vmin] truncate text-[clamp(16px,1.6vw,26px)] font-light text-white/75">{artistLine(current)}</p>
-                  {current.album?.name && (
-                    <p className="st-soft mt-1 truncate font-cozy text-[clamp(14px,1.2vw,20px)] text-white/45 italic">{current.album.name}</p>
-                  )}
                 </motion.div>
               </AnimatePresence>
               <LyricLine />
@@ -235,7 +261,10 @@ export function CozyView() {
                 )}
               />
             )}
-            <UpNext />
+            {/* What's next only shows with the controls; at rest the screen keeps to the song. */}
+            <div className={cx('min-w-0 transition-opacity duration-500', awake ? 'opacity-100' : 'opacity-0')}>
+              <UpNext />
+            </div>
           </div>
           <div
             className={cx(
@@ -243,7 +272,7 @@ export function CozyView() {
               awake ? 'opacity-100' : 'pointer-events-none opacity-0'
             )}
           >
-            <Controls />
+            <Controls screen={screen} />
           </div>
         </div>
       </footer>
@@ -461,31 +490,37 @@ function Clock() {
     return () => window.clearTimeout(timer)
   }, [])
 
-  const hour = now.getHours()
-  const greeting =
-    hour < 5 ? 'Late night' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : hour < 22 ? 'Good evening' : 'Late night'
-
   return (
     <div className="drop-shadow-[0_2px_16px_rgba(0,0,0,0.45)]">
-      <div className="st-soft mb-[0.6vmin] font-cozy text-[clamp(15px,1.4vw,24px)] text-[rgb(var(--cozy-accent)/0.75)] italic">{greeting}</div>
-      <div className="st-soft font-cozy text-[clamp(44px,7vw,132px)] leading-[0.95] font-[300] tracking-[-0.02em] text-[#fff6ec] tabular-nums">
+      <div className="st-soft font-cozy text-[clamp(36px,5vw,96px)] leading-[0.95] font-[300] tracking-[-0.02em] text-[#fff6ec]/90 tabular-nums">
         {now.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
       </div>
-      <div className="mt-[1.2vmin] text-[clamp(12px,1.05vw,18px)] font-light tracking-wide text-white/55 first-letter:uppercase">
+      <div className="mt-[1vmin] text-[clamp(12px,0.95vw,16px)] font-light tracking-wide text-white/45 first-letter:uppercase">
         {now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}
       </div>
     </div>
   )
 }
 
-/** The line being sung, softly replaced as the song moves on; nothing when there are no synced lyrics. */
+/**
+ * Cozy shows each line a moment before it is sung, so there is time to read it and sing along
+ * (on top of the small lead every lyrics view gets).
+ */
+const COZY_LYRIC_LEAD_S = 0.45
+
+/**
+ * The line being sung, with the next one waiting underneath; nothing when there are no synced lyrics.
+ * Lines crossfade instead of waiting for the old one to leave, so the new line is readable at once.
+ */
 function LyricLine() {
   const current = usePlayerStore((s) => s.current)
   const entry = useLyricsStore((s) => (current ? s.entries[current.id] : undefined))
   const offset = useLyricsStore((s) => (current ? (s.offsets[current.id] ?? 0) : 0))
   const load = useLyricsStore((s) => s.load)
   const lines = entry?.status === 'ready' ? (entry.lyrics?.synced ?? null) : null
-  const index = useAudioEngineStore((s) => (lines ? activeLineIndex(lines, s.transport.currentTime, offset) : -1))
+  const index = useAudioEngineStore((s) =>
+    lines ? activeLineIndex(lines, s.transport.currentTime + COZY_LYRIC_LEAD_S, offset) : -1
+  )
 
   useEffect(() => {
     if (current) load(current)
@@ -493,19 +528,21 @@ function LyricLine() {
 
   if (!lines || index < 0) return null
   const text = lines[index].text || '♪'
+  const next = lines[index + 1]?.text
   return (
-    <div className="st-soft mt-[4.5vmin] min-h-[3.2em] font-cozy text-[clamp(19px,2vw,34px)] leading-snug font-[350] text-[rgb(var(--cozy-accent)/0.9)] italic">
-      <AnimatePresence mode="wait">
-        <motion.p
+    <div className="st-soft relative mt-[4.5vmin] min-h-[4.6em] font-cozy text-[clamp(19px,2vw,34px)] leading-snug font-[350] italic">
+      <AnimatePresence initial={false}>
+        <motion.div
           key={`${index}-${text}`}
-          initial={{ opacity: 0, y: 6, filter: 'blur(4px)' }}
-          animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-          exit={{ opacity: 0, y: -6, filter: 'blur(4px)' }}
-          transition={{ duration: 0.45, ease: 'easeOut' }}
-          className="line-clamp-2"
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -10 }}
+          transition={{ duration: 0.22, ease: 'easeOut' }}
+          className="absolute inset-x-0 top-0"
         >
-          {text}
-        </motion.p>
+          <p className="line-clamp-2 text-[rgb(var(--cozy-accent)/0.92)]">{text}</p>
+          {next && <p className="mt-1 line-clamp-1 text-[0.62em] text-white/35 not-italic">{next}</p>}
+        </motion.div>
       </AnimatePresence>
     </div>
   )
@@ -524,7 +561,7 @@ function UpNext() {
   )
 }
 
-function Controls() {
+function Controls({ screen }: { screen: boolean }) {
   const current = usePlayerStore((s) => s.current)
   const togglePlay = usePlayerStore((s) => s.togglePlay)
   const next = usePlayerStore((s) => s.next)
@@ -533,7 +570,7 @@ function Controls() {
 
   return (
     <>
-      {current && <LikeButton track={current} size={20} className="size-10 text-white/70" />}
+      {current && !screen && <LikeButton track={current} size={20} className="size-10 text-white/70" />}
       <CozyButton label="Previous" onClick={() => void previous()}>
         <SkipBack size={20} fill="currentColor" />
       </CozyButton>

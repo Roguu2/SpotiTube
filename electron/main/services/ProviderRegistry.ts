@@ -116,18 +116,20 @@ export class ProviderRegistry {
 
     const errors: SearchResults['errors'] = {}
     const { spotify, ytmusic, demo } = this.providers
+    // A catalog hidden in Settings isn't searched at all.
+    const { searchSources } = getSettings()
+    const none = Promise.resolve<UnifiedTrack[]>([])
 
     // YouTube Music search is public; Spotify search needs a connected account.
-    const spotifySearch = spotify.isAuthenticated()
-      ? spotify.searchTracks(q)
-      : demo.searchTracks(q, 'spotify')
+    const spotifySearch =
+      searchSources === 'ytmusic' ? none : spotify.isAuthenticated() ? spotify.searchTracks(q) : demo.searchTracks(q, 'spotify')
 
     const [spotifyResults, ytResults] = await Promise.all([
       spotifySearch.catch((error: unknown) => {
         errors.spotify = errorMessage(error)
         return []
       }),
-      ytmusic.searchTracks(q).catch(async (error: unknown) => {
+      (searchSources === 'spotify' ? none : ytmusic.searchTracks(q)).catch(async (error: unknown) => {
         errors.ytmusic = errorMessage(error)
         return demo.searchTracks(q, 'ytmusic')
       })

@@ -6,7 +6,7 @@ import {
   type UnifiedPlaylist,
   type UnifiedTrack
 } from '@core/types'
-import { getHybridPlaylists, saveHybridPlaylists, type HybridPlaylistRecord } from '../../services/store'
+import { getHybridPlaylists, getSettings, saveHybridPlaylists, type HybridPlaylistRecord } from '../../services/store'
 import { gradientArtwork } from '../demo/artwork'
 
 const MAX_NAME_LENGTH = 100
@@ -97,15 +97,26 @@ export class HybridProvider implements IMusicProvider {
     }))
   }
 
-  /** Ids of the tracks in Liked songs. */
+  /**
+   * The playlist hearts go into: the one picked in Settings while it still exists,
+   * otherwise the built-in Liked songs.
+   */
+  likesPlaylistId(): string {
+    const chosen = getSettings().likesPlaylistId
+    return chosen && getHybridPlaylists().some((p) => p.id === chosen) ? chosen : LIKED_PLAYLIST_ID
+  }
+
+  /** Ids of the tracks in the hearts playlist. */
   likedTrackIds(): string[] {
-    return getHybridPlaylists().find((p) => p.id === LIKED_PLAYLIST_ID)?.tracks.map((t) => t.id) ?? []
+    const id = this.likesPlaylistId()
+    return getHybridPlaylists().find((p) => p.id === id)?.tracks.map((t) => t.id) ?? []
   }
 
   /** Hearts or un-hearts a track: Liked songs is created on the first like, newest likes first. */
   setLiked(track: UnifiedTrack, liked: boolean): void {
     const playlists = getHybridPlaylists()
-    const record = playlists.find((p) => p.id === LIKED_PLAYLIST_ID)
+    const targetId = this.likesPlaylistId()
+    const record = playlists.find((p) => p.id === targetId)
     if (!record) {
       if (!liked) return
       // createdAt 0 keeps it first in the list on every computer.
@@ -122,7 +133,7 @@ export class HybridProvider implements IMusicProvider {
     }
     const has = record.tracks.some((t) => t.id === track.id)
     if (has === liked) return
-    this.mutate(LIKED_PLAYLIST_ID, (r) => ({
+    this.mutate(targetId, (r) => ({
       ...r,
       tracks: liked ? [track, ...r.tracks] : r.tracks.filter((t) => t.id !== track.id)
     }))

@@ -58,8 +58,8 @@ It works straight away with sample playlists, and you can connect your own accou
   <tr>
     <td width="50%" valign="top">
       <h3>🛋️ Cozy mode</h3>
-      A calm, warm full-screen view with a big clock and the current lyric: perfect on a second screen or in the
-      background while you work or relax.
+      A calm, warm full-screen view with a quiet clock and the current lyric: perfect on a second screen, or sent to
+      your TV, in the background while you work or relax.
     </td>
     <td width="50%" valign="top">
       <h3>🪟 Small when you need it</h3>
@@ -70,7 +70,8 @@ It works straight away with sample playlists, and you can connect your own accou
   <tr>
     <td width="50%" valign="top">
       <h3>❤️ Likes that follow you</h3>
-      Heart a song to keep it in <b>Liked songs</b>, and on Spotify or YouTube Music too when your account is connected.
+      Heart a song to keep it in <b>Liked songs</b> (or a playlist of your own you pick), and on Spotify or YouTube
+      Music too when your account is connected.
     </td>
     <td width="50%" valign="top">
       <h3>💻 On all your computers</h3>
@@ -88,13 +89,16 @@ It works straight away with sample playlists, and you can connect your own accou
 <summary><b>Every feature, in detail</b></summary>
 
 - **Unified library** — Spotify and YouTube Music playlists in one view, each playlist badged by where it comes
-  from (Spotify green, YT Music red, Hybrid gradient). Filter tabs: **All**, **Spotify only**,
+  from (Spotify green, YT Music red, your own playlists a gradient). Filter tabs: **All**, **Spotify only**,
   **YT Music only** and **Split view** (both catalogs in parallel columns).
 - **Likes** — the heart in the player bar, Now playing and the mini player saves songs to a **Liked songs** playlist
-  (it syncs like any hybrid playlist) and, when the account is connected, to Spotify's Liked Songs or your YouTube
-  Music likes. Spotify accounts connected before 0.4 need to reconnect once to allow it.
-- **Hybrid playlists** — mix tracks from both services into local SpotiTube playlists.
-- **Side-by-side search** across both catalogs. Playing a result starts a radio: that song, then music like it.
+  (it syncs like any of your playlists) and, when the account is connected, to Spotify's Liked Songs or your YouTube
+  Music likes. Spotify accounts connected before 0.4 need to reconnect once to allow it. In *Settings → Playback* you
+  can send hearts to one of your own playlists instead, so no separate Liked songs playlist is made.
+- **My playlists** — mix tracks from both services into local SpotiTube playlists (hover a song and click **+**, or
+  right-click it). A single click on a song plays it.
+- **Side-by-side search** across both catalogs, or just one: the *Both / Spotify / YouTube Music* switch under the
+  search box hides the other service's results. Playing a result starts a radio: that song, then music like it.
 - **Sync through your YouTube Music account** — with YouTube Music connected, turn on *Sync playlists with this
   account* in Settings: your SpotiTube playlists (and Liked songs) are kept as private playlists in that account, so
   every computer signed in to it, and the YouTube Music apps, have them. Additions, removals, renames and deletions on
@@ -125,9 +129,11 @@ It works straight away with sample playlists, and you can connect your own accou
 - **Discord status** — optionally show *Listening to SpotiTube* with the song, artist, cover, a progress bar and an
   *Open on Spotify / YouTube Music* button on your Discord profile (Settings; Discord must be running).
 - **Cozy mode** — a calm full-screen view for a second monitor (`Ctrl/Cmd + Shift + C` or the sofa button): the
-  cover over a slowly drifting backdrop, a big clock, the current lyric line and what's next. Controls and the cursor
-  fade away when the mouse rests; it lays itself out vertically on a portrait screen. `Esc` leaves fullscreen, then
-  cozy mode.
+  cover over a slowly drifting backdrop, a quiet clock and the current lyric line (shown a moment early, so you can
+  sing along). Controls, what's next and the cursor fade away when the mouse rests; it lays itself out vertically on
+  a portrait screen. `Esc` leaves fullscreen, then cozy mode. The **cast** button shows it full screen on another
+  display — a second monitor or a TV over HDMI or Miracast (`Win + K`, then `Win + P` → *Extend*) — while the app's
+  window stays yours to use; the TV's screen is kept awake.
 - **Mini player** — shrink the window into a small always-on-top player (`Ctrl/Cmd + Shift + M` or the
   picture-in-picture button): compact (square video and the essentials) or larger with every control. YouTube's
   player stands in for the cover. It remembers where you put it and which size you like.

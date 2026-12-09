@@ -49,8 +49,8 @@ export function AddToHybridMenu({ tracks, excludePlaylistId, trigger, className 
         <button
           ref={setAnchor}
           type="button"
-          aria-label="Add to hybrid playlist"
-          title="Add to hybrid playlist"
+          aria-label="Add to playlist"
+          title="Add to playlist"
           onClick={(e) => {
             e.stopPropagation()
             setOpen((o) => !o)
@@ -66,7 +66,7 @@ export function AddToHybridMenu({ tracks, excludePlaylistId, trigger, className 
       )}
 
       <Menu anchor={anchor} open={open} onClose={close} className="w-64">
-        <MenuLabel>Add {tracks.length === 1 ? 'to' : `${tracks.length} tracks to`} hybrid playlist</MenuLabel>
+        <MenuLabel>Add {tracks.length === 1 ? 'to' : `${tracks.length} tracks to`} playlist</MenuLabel>
         <div className="max-h-64 overflow-y-auto">
           {hybrids.map((p) => (
             <MenuItem
@@ -80,7 +80,7 @@ export function AddToHybridMenu({ tracks, excludePlaylistId, trigger, className 
               {p.name}
             </MenuItem>
           ))}
-          {hybrids.length === 0 && <p className="px-2.5 py-1.5 text-[12.5px] text-zinc-500">No hybrid playlists yet.</p>}
+          {hybrids.length === 0 && <p className="px-2.5 py-1.5 text-[12.5px] text-zinc-500">No playlists yet.</p>}
         </div>
         <MenuSeparator />
         {creating ? (

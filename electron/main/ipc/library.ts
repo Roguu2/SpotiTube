@@ -135,6 +135,9 @@ export function registerLibraryIpc({ registry, spotifyAuth, spotify, hybrid, you
     if (before.spotifyClientId !== after.spotifyClientId || before.showDemoContent !== after.showDemoContent) {
       spotify.resetSession()
       notifyLibraryChanged()
+    } else if (before.likesPlaylistId !== after.likesPlaylistId) {
+      // The hearts follow the newly picked playlist.
+      notifyLibraryChanged()
     }
     return after
   })

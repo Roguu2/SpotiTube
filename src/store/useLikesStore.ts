@@ -1,6 +1,8 @@
 import { create } from 'zustand'
 import type { UnifiedTrack } from '@core/types'
 import { toast } from './useToastStore'
+import { useLibraryStore } from './useLibraryStore'
+import { useSettingsStore } from './useSettingsStore'
 import { errorText } from '@/lib/util'
 
 interface LikesState {
@@ -11,6 +13,13 @@ interface LikesState {
 }
 
 const SERVICE_NAMES = { spotify: 'Spotify', ytmusic: 'YouTube Music' } as const
+
+/** The name of the playlist hearts go into, as the toasts call it. */
+function likesPlaylistName(): string {
+  const id = useSettingsStore.getState().settings?.likesPlaylistId
+  const chosen = id ? useLibraryStore.getState().playlists.find((p) => p.providerId === 'hybrid' && p.sourcePlaylistId === id) : undefined
+  return chosen?.name ?? 'Liked songs'
+}
 
 export const useLikesStore = create<LikesState>((set, get) => ({
   liked: {},
@@ -36,11 +45,12 @@ export const useLikesStore = create<LikesState>((set, get) => ({
         const service = track.source === 'spotify' ? 'Spotify' : 'YouTube Music'
         toast.error(`${on ? 'Liked' : 'Unliked'} in SpotiTube, but ${service} said: ${result.serviceError}`)
       } else {
-        toast.success(on ? `Added to Liked songs${where}` : `Removed from Liked songs${where}`)
+        const name = likesPlaylistName()
+        toast.success(on ? `Added to ${name}${where}` : `Removed from ${name}${where}`)
       }
     } catch (error) {
       void get().load()
-      toast.error(`Couldn't update Liked songs: ${errorText(error)}`)
+      toast.error(`Couldn't update ${likesPlaylistName()}: ${errorText(error)}`)
     }
   }
 }))

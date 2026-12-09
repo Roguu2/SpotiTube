@@ -22,6 +22,7 @@ import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts'
 import { usePlaybackPersistence } from './hooks/usePlaybackPersistence'
 import { usePresenceBridge } from './hooks/usePresenceBridge'
 import { useTrackNotifications } from './hooks/useTrackNotifications'
+import { useCozyScreenBridge } from './hooks/useCozyScreenBridge'
 import { useLibraryStore } from './store/useLibraryStore'
 import { useSettingsStore } from './store/useSettingsStore'
 import { useRecapStore } from './store/useRecapStore'
@@ -41,6 +42,7 @@ export function App() {
   usePlaybackPersistence()
   usePresenceBridge()
   useTrackNotifications()
+  useCozyScreenBridge()
 
   const appInfo = useSettingsStore((s) => s.appInfo)
   const miniMode = useSettingsStore((s) => s.miniMode)
