@@ -17,6 +17,7 @@ import { useLibraryStore } from '@/store/useLibraryStore'
 import { useEmbedLayoutStore } from '@/store/useEmbedLayoutStore'
 import { useLyricsStore } from '@/store/useLyricsStore'
 import { isRadio } from '@/lib/radio'
+import { t } from '@/i18n'
 
 const PREFETCH_DELAY_MS = 5_000
 
@@ -56,7 +57,7 @@ export function NowPlayingView() {
 
   return (
     <motion.section
-      aria-label="Now playing and lyrics"
+      aria-label={t('Now playing and lyrics')}
       // Opacity only: moving the view would misplace the YouTube player laid over its slot.
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
@@ -67,11 +68,11 @@ export function NowPlayingView() {
       <Backdrop artworkUrl={current?.artworkUrl} seed={current?.id ?? ''} />
 
       <header className="flex shrink-0 items-center gap-3 px-10 pt-5 pb-3">
-        <IconButton label="Close Now playing (Esc)" onClick={() => close(false)} className="text-white/70 hover:bg-white/10">
+        <IconButton label={t('Close Now playing ({shortcut})', { shortcut: 'Esc' })} onClick={() => close(false)} className="text-white/70 hover:bg-white/10">
           <ChevronDown size={20} />
         </IconButton>
         <div className="min-w-0">
-          <p className="text-[10.5px] font-semibold tracking-[0.18em] text-white/50 uppercase">Now playing</p>
+          <p className="text-[10.5px] font-semibold tracking-[0.18em] text-white/50 uppercase">{t('Now playing')}</p>
           {context && (
             <button
               type="button"
@@ -135,7 +136,7 @@ export function NowPlayingView() {
         </div>
       ) : (
         <div className="flex flex-1 items-center justify-center text-[14px] text-white/50">
-          Pick a track to start listening.
+          {t('Pick a track to start listening.')}
         </div>
       )}
     </motion.section>

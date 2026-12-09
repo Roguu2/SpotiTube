@@ -1,4 +1,5 @@
 import type { SourceId } from '@core/types'
+import { t } from '@/i18n'
 
 export interface SourceMeta {
   id: SourceId
@@ -33,15 +34,15 @@ export const SOURCES: Record<SourceId, SourceMeta> = {
   },
   hybrid: {
     id: 'hybrid',
-    label: 'Mine',
-    short: 'MY',
+    label: t('Mine'),
+    short: t('MY'),
     color: '#1DB954',
     pillClass: 'bg-gradient-to-r from-spotify to-ytmusic text-white shadow-sm shadow-black/40',
     textClass: 'text-zinc-100'
   },
   local: {
     id: 'local',
-    label: 'Local',
+    label: t('Local'),
     short: 'LO',
     color: '#a1a1aa',
     pillClass: 'bg-zinc-500/15 text-zinc-300 ring-1 ring-inset ring-zinc-500/40',

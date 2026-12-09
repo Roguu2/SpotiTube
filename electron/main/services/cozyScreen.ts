@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { is } from '@electron-toolkit/utils'
 import { IpcChannels, type CozyDisplay, type CozyScreenCommand } from '@core/ipc'
 import appIcon from '../../../build/icon.png?asset'
+import { t } from '../i18n'
 
 /**
  * Cozy mode on another screen: a frameless, fullscreen window on a TV or second
@@ -25,7 +26,7 @@ function notifyOwner(open: boolean): void {
 }
 
 function labelOf(display: Display, index: number): string {
-  return display.label?.trim() || `Screen ${index + 1}`
+  return display.label?.trim() || t('Screen {n}', { n: index + 1 })
 }
 
 export function listDisplays(from: BrowserWindow | null): CozyDisplay[] {

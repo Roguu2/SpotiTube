@@ -9,6 +9,7 @@ import { fetchJson, HttpError } from '../../services/http'
 import type { TrackMatcher } from '../../services/trackMatcher'
 import type { StreamResolver } from '../../services/streamResolver'
 import type { SpotifyAuth } from './SpotifyAuth'
+import { t } from '../../i18n'
 
 const API = 'https://api.spotify.com/v1'
 const LIKED_SONGS_ID = 'liked'
@@ -206,8 +207,33 @@ export class SpotifyProvider implements IMusicProvider {
       await this.auth.refresh()
       response = await send(await this.auth.getAccessToken())
     }
-    if (response.status === 403) throw new Error('Reconnect Spotify in Settings to let SpotiTube save likes there')
+    if (response.status === 403) throw new Error(t('Reconnect Spotify in Settings to let SpotiTube save likes there'))
     if (!response.ok) throw new HttpError(response.status, url, await response.text().catch(() => ''))
+  }
+
+  /** Adds a track to the end of (or removes it from) one of the user's playlists. */
+  async setInPlaylist(playlistId: string, sourceTrackId: string, present: boolean): Promise<void> {
+    const uri = `spotify:track:${sourceTrackId}`
+    const send = async (endpoint: 'items' | 'tracks', token: string): Promise<Response> =>
+      fetch(`${API}/playlists/${encodeURIComponent(playlistId)}/${endpoint}`, {
+        method: present ? 'POST' : 'DELETE',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(present ? { uris: [uri] } : endpoint === 'items' ? { items: [{ uri }] } : { tracks: [{ uri }] }),
+        signal: AbortSignal.timeout(15_000)
+      })
+    const attempt = async (endpoint: 'items' | 'tracks'): Promise<Response> => {
+      let response = await send(endpoint, await this.auth.getAccessToken())
+      if (response.status === 401) {
+        await this.auth.refresh()
+        response = await send(endpoint, await this.auth.getAccessToken())
+      }
+      return response
+    }
+    // Spotify is moving playlist contents from `/tracks` to `/items`; either may be the one that works.
+    let response = await attempt('items')
+    if ([404, 410].includes(response.status)) response = await attempt('tracks')
+    if (response.status === 403) throw new Error(t('Reconnect Spotify in Settings to let SpotiTube add songs to your playlists'))
+    if (!response.ok) throw new HttpError(response.status, `${API}/playlists/${playlistId}`, await response.text().catch(() => ''))
   }
 
   private async paginate<T>(path: string, limit: number): Promise<T[]> {

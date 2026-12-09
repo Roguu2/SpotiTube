@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { closeSync, copyFileSync, mkdirSync, openSync, readdirSync, readSync, rmSync, statSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { t } from '../i18n'
 
 /**
  * Your own picture as cozy mode's companion. The chosen file is checked to
@@ -76,18 +77,18 @@ export function getCompanionImageUrl(): string | null {
 /** Asks for an image and makes it the companion; null when the dialog is cancelled. */
 export async function pickCompanionImage(): Promise<string | null> {
   const options: OpenDialogOptions = {
-    title: 'Choose your companion',
+    title: t('Choose your companion'),
     properties: ['openFile'],
-    filters: [{ name: 'Images', extensions: ['png', 'gif', 'webp', 'jpg', 'jpeg'] }]
+    filters: [{ name: t('Images'), extensions: ['png', 'gif', 'webp', 'jpg', 'jpeg'] }]
   }
   const window = BrowserWindow.getFocusedWindow()
   const result = window ? await dialog.showOpenDialog(window, options) : await dialog.showOpenDialog(options)
   const source = result.filePaths[0]
   if (result.canceled || !source) return null
 
-  if (statSync(source).size > MAX_BYTES) throw new Error('That image is over 20 MB; pick a smaller one')
+  if (statSync(source).size > MAX_BYTES) throw new Error(t('That image is over 20 MB; pick a smaller one'))
   const type = sniff(source)
-  if (!type) throw new Error('That file is not a PNG, GIF, WebP or JPEG image')
+  if (!type) throw new Error(t('That file is not a PNG, GIF, WebP or JPEG image'))
 
   // A new name for every pick, so the page never shows a cached older picture.
   const name = `companion-${randomUUID()}.${type.ext}`

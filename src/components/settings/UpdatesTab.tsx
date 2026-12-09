@@ -3,6 +3,7 @@ import type { UpdateState } from '@core/ipc'
 import { Button } from '@/components/ui/IconButton'
 import { useSettingsStore } from '@/store/useSettingsStore'
 import { useUpdateStore } from '@/store/useUpdateStore'
+import { t } from '@/i18n'
 import { Card, ExternalButton, Row, SettingToggle } from './parts'
 
 /* ── Updates ─────────────────────────────────────────────────────────── */
@@ -19,14 +20,14 @@ export function UpdatesTab() {
   const busy = update.status === 'checking' || update.status === 'downloading'
 
   const statusText: Record<UpdateState['status'], string> = {
-    idle: 'Not checked yet',
-    checking: 'Checking for updates…',
-    available: `Version ${update.version} is available`,
-    'not-available': 'You have the latest version',
-    downloading: `Downloading ${update.version}… ${Math.round(update.progress?.percent ?? 0)}%`,
-    downloaded: `Version ${update.version} is ready to install`,
-    error: update.error ?? 'Update check failed',
-    unsupported: 'Updates are only available in installed builds'
+    idle: t('Not checked yet'),
+    checking: t('Checking for updates…'),
+    available: t('Version {version} is available', { version: update.version ?? '' }),
+    'not-available': t('You have the latest version'),
+    downloading: t('Downloading {version}… {percent}%', { version: update.version ?? '', percent: Math.round(update.progress?.percent ?? 0) }),
+    downloaded: t('Version {version} is ready to install', { version: update.version ?? '' }),
+    error: update.error ?? t('Update check failed'),
+    unsupported: t('Updates are only available in installed builds')
   }
 
   return (
@@ -51,16 +52,16 @@ export function UpdatesTab() {
         >
           {update.status === 'downloaded' ? (
             <Button variant="primary" onClick={() => void install()}>
-              <RotateCw size={14} /> Restart to update
+              <RotateCw size={14} /> {t('Restart to update')}
             </Button>
           ) : update.status === 'available' ? (
             <Button variant="primary" onClick={() => void download()}>
-              <ArrowDownToLine size={14} /> Download
+              <ArrowDownToLine size={14} /> {t('Download')}
             </Button>
           ) : (
             <Button variant="secondary" disabled={busy || update.status === 'unsupported'} onClick={() => void check()}>
               {update.status === 'checking' && <LoaderCircle size={14} className="animate-spin" />}
-              Check for updates
+              {t('Check for updates')}
             </Button>
           )}
         </Row>
@@ -69,14 +70,14 @@ export function UpdatesTab() {
         )}
         {update.status === 'error' && (
           <div className="px-4 py-3">
-            <ExternalButton href={update.releasesUrl}>Download the latest version manually</ExternalButton>
+            <ExternalButton href={update.releasesUrl}>{t('Download the latest version manually')}</ExternalButton>
           </div>
         )}
       </Card>
       <Card>
         <SettingToggle
-          label="Automatic updates"
-          description="Check for new versions in the background and download them; they install the next time SpotiTube restarts."
+          label={t('Automatic updates')}
+          description={t('Check for new versions in the background and download them; they install the next time SpotiTube restarts.')}
           checked={settings.autoUpdate}
           onChange={(v) => void updateSettings({ autoUpdate: v })}
         />

@@ -29,6 +29,7 @@ import { errorMessage } from './http'
 import { requireProviderId } from './validate'
 import { getProfileName, getSettings, getStreamOverride, setStreamOverride } from './store'
 import { broadcastRadioTitle, resolveStreamUrl as resolveRadioStream } from './radio'
+import { t } from '../i18n'
 
 /** Uploads handed to the renderer as embed fallbacks. */
 const MAX_CANDIDATES = 6
@@ -61,7 +62,7 @@ export class ProviderRegistry {
   provider(id: ProviderId): IMusicProvider {
     // Ids reach here from the renderer (playlist id prefixes, tracks), so only known ones are looked up.
     const known = requireProviderId(id)
-    if (known === 'radio') throw new Error('Radio stations are not part of a music library')
+    if (known === 'radio') throw new Error(t('Radio stations are not part of a music library'))
     return this.providers[known]
   }
 
@@ -258,14 +259,14 @@ export class ProviderRegistry {
   }
 
   async getSimilar(track: UnifiedTrack): Promise<UnifiedTrack[]> {
-    if (track.source === 'radio') throw new Error('Radio stations have no similar tracks')
+    if (track.source === 'radio') throw new Error(t('Radio stations have no similar tracks'))
     const override = getStreamOverride(track.id)
     const seed =
       override?.videoId ??
       track.streamVideoId ??
       this.matcher.peek(track.id)?.videoId ??
       (await this.matcher.acceptable(track))[0]?.videoId
-    if (!seed) throw new Error(`No YouTube Music match to base a radio on for “${track.title}”`)
+    if (!seed) throw new Error(t('No YouTube Music match to base a radio on for “{title}”', { title: track.title }))
     return this.providers.ytmusic.getRadio(seed)
   }
 

@@ -5,6 +5,7 @@ import { usePlayerStore } from './usePlayerStore'
 import { useLibraryStore } from './useLibraryStore'
 import { toast } from './useToastStore'
 import { errorText, shuffle } from '@/lib/util'
+import { t } from '@/i18n'
 
 type PlaylistsEntry = { status: 'loading' } | { status: 'ready'; playlists: UnifiedPlaylist[] } | { status: 'error'; message: string }
 
@@ -49,7 +50,7 @@ export const useDiscoverStore = create<DiscoverState>((set, get) => ({
       set({ categories: await window.electronAPI.discover.getCategories(), categoriesStatus: 'ready' })
     } catch (error) {
       set({ categoriesStatus: 'error' })
-      toast.error(`Couldn't load moods and genres: ${errorText(error)}`)
+      toast.error(t("Couldn't load moods and genres: {error}", { error: errorText(error) }))
     }
   },
 
@@ -77,7 +78,7 @@ export const useDiscoverStore = create<DiscoverState>((set, get) => ({
     try {
       const tracks: UnifiedTrack[] = await window.electronAPI.library.getPlaylistTracks(playlist.id)
       if (!tracks.length) {
-        toast.error(`“${playlist.name}” is empty right now — try another one`)
+        toast.error(t('“{name}” is empty right now — try another one', { name: playlist.name }))
         return
       }
       recentPicks.push(playlist.id)
@@ -85,7 +86,7 @@ export const useDiscoverStore = create<DiscoverState>((set, get) => ({
       set({ lastPick: { category, playlist } })
       await usePlayerStore.getState().playQueue(shuffle(tracks), 0, { label: `${category.title} · ${playlist.name}` })
     } catch (error) {
-      toast.error(`Couldn't play “${playlist.name}”: ${errorText(error)}`)
+      toast.error(t("Couldn't play “{name}”: {error}", { name: playlist.name, error: errorText(error) }))
     } finally {
       set({ starting: null })
     }
@@ -101,12 +102,12 @@ export const useDiscoverStore = create<DiscoverState>((set, get) => ({
       const fresh = playlists.filter((p) => !recentPicks.includes(p.id))
       const pool = fresh.length ? fresh : playlists
       if (!pool.length) {
-        toast.error(`No playlists for ${chosen.title} right now`)
+        toast.error(t('No playlists for {category} right now', { category: chosen.title }))
         return
       }
       await get().play(chosen, pickRandom(pool))
     } catch (error) {
-      toast.error(`Couldn't find something to play: ${errorText(error)}`)
+      toast.error(t("Couldn't find something to play: {error}", { error: errorText(error) }))
     } finally {
       if (get().starting === `surprise:${chosen.id}`) set({ starting: null })
     }
@@ -117,7 +118,7 @@ export const useDiscoverStore = create<DiscoverState>((set, get) => ({
       const tracks = await window.electronAPI.library.getPlaylistTracks(playlist.id)
       await useLibraryStore.getState().createHybrid(playlist.name, tracks)
     } catch (error) {
-      toast.error(`Couldn't save “${playlist.name}”: ${errorText(error)}`)
+      toast.error(t("Couldn't save “{name}”: {error}", { name: playlist.name, error: errorText(error) }))
     }
   }
 }))

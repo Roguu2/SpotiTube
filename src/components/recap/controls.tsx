@@ -2,6 +2,7 @@ import type { Dispatch, SetStateAction } from 'react'
 import { Disc3, Pause, Play, Volume2, VolumeX, X } from 'lucide-react'
 import { CHAPTER_MS, type Chapter } from './buildChapters'
 import { cx } from '@/lib/format'
+import { t } from '@/i18n'
 
 /** The bar along the top: the year, the soundtrack switch, pause and close. */
 export function RecapHeader({
@@ -24,17 +25,17 @@ export function RecapHeader({
   return (
     <header className="relative z-10 flex items-center gap-3 px-8 pt-5">
       <Disc3 size={18} className="text-white/60" />
-      <span className="text-[11px] font-bold tracking-[0.3em] text-white/60 uppercase">SpotiTube Recap · {year}</span>
+      <span className="text-[11px] font-bold tracking-[0.3em] text-white/60 uppercase">{t('SpotiTube Recap · {year}', { year: year ?? '' })}</span>
       <div className="flex-1" />
       <button
         type="button"
         onClick={toggleSound}
         aria-pressed={soundOn}
-        title={soundOn ? 'Your songs play as you go through your year' : 'Play your songs as you go through your year'}
+        title={soundOn ? t('Your songs play as you go through your year') : t('Play your songs as you go through your year')}
         className="flex items-center gap-2 rounded-full px-3 py-1.5 text-[12px] font-semibold text-white/70 transition hover:bg-white/10 hover:text-white"
       >
         {soundOn ? <Volume2 size={14} /> : <VolumeX size={14} />}
-        {soundOn ? 'Soundtrack on' : 'Soundtrack off'}
+        {soundOn ? t('Soundtrack on') : t('Soundtrack off')}
       </button>
       {chapter && !chapter.final && (
         <button
@@ -43,12 +44,12 @@ export function RecapHeader({
           className="flex items-center gap-2 rounded-full px-3 py-1.5 text-[12px] font-semibold text-white/70 transition hover:bg-white/10 hover:text-white"
         >
           {lifted ? <Play size={14} /> : <Pause size={14} />}
-          {lifted ? 'Play' : 'Pause'}
+          {lifted ? t('Play') : t('Pause')}
         </button>
       )}
       <button
         type="button"
-        aria-label="Close Recap (Esc)"
+        aria-label={t('Close Recap (Esc)')}
         onClick={close}
         className="rounded-full p-1.5 text-white/70 transition hover:bg-white/10 hover:text-white"
       >

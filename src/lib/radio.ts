@@ -1,5 +1,6 @@
 import type { RadioStation } from '@core/ipc'
 import { artistLine, type UnifiedTrack } from '@core/types'
+import { t } from '@/i18n'
 
 /** Radio tracks carry the station's place as their "artist", under this id prefix (never a link). */
 export const RADIO_ARTIST_PREFIX = 'radio:'
@@ -12,7 +13,7 @@ export function isRadio(track: Pick<UnifiedTrack, 'source'> | null | undefined):
 export function stationPlace(station: RadioStation): string {
   const parts = [station.state, station.country].filter((p): p is string => !!p)
   // Stations often repeat the country as their state.
-  return [...new Set(parts)].join(', ') || 'Internet radio'
+  return [...new Set(parts)].join(', ') || t('Internet radio')
 }
 
 /** A station as a track, so the player, queue, media keys and mini player handle it like any song. */

@@ -31,11 +31,12 @@ import { useAudioEngineStore } from '@/store/useAudioEngineStore'
 import { useSettingsStore } from '@/store/useSettingsStore'
 import { useRadioStore } from '@/store/useRadioStore'
 import { isRadio } from '@/lib/radio'
+import { t } from '@/i18n'
 
 export function PlayerBar() {
   return (
     <footer
-      aria-label="Player"
+      aria-label={t('Player')}
       className="glass relative z-10 grid h-[88px] shrink-0 grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,1fr)] items-center gap-6 border-t border-white/6 px-4"
     >
       <NowPlaying />
@@ -55,20 +56,20 @@ function NowPlaying() {
   const liveTitle = useRadioStore((s) => (current ? s.liveTitles[current.id] : undefined))
 
   if (!current) {
-    return <div className="text-[13px] text-zinc-600">Pick a track to start listening.</div>
+    return <div className="text-[13px] text-zinc-600">{t('Pick a track to start listening.')}</div>
   }
 
   const radio = isRadio(current)
   const showSource = !radio && (source?.mode === 'embed' || (current.source !== 'ytmusic' && source?.mode === 'stream'))
-  const sourceLabel = source?.mode === 'embed' ? 'YouTube player' : 'via YT Music'
+  const sourceLabel = source?.mode === 'embed' ? t('YouTube player') : t('via YT Music')
 
   return (
     // Keyed by track, so a new song eases in instead of snapping.
     <div key={current.id} className="st-track-in flex min-w-0 items-center gap-3">
       <button
         type="button"
-        aria-label="Open Now playing"
-        title="Now playing & lyrics"
+        aria-label={t('Open Now playing')}
+        title={t('Now playing & lyrics')}
         onClick={() => toggleNowPlaying()}
         className="group relative shrink-0"
       >
@@ -87,20 +88,20 @@ function NowPlaying() {
         <div className="mt-1 flex min-w-0 items-center gap-1.5">
           {status === 'error' ? (
             <span className="truncate text-[11px] text-red-400" title={error ?? undefined}>
-              Playback failed
+              {t('Playback failed')}
             </span>
           ) : radio ? (
             <span className="flex min-w-0 items-center gap-1.5 text-[11px]" title={liveTitle || undefined}>
               <LiveDot />
-              <span className="truncate text-zinc-400">{liveTitle || 'Live radio'}</span>
+              <span className="truncate text-zinc-400">{liveTitle || t('Live radio')}</span>
             </span>
           ) : source?.mode === 'synthetic' ? (
-            <span className="truncate text-[11px] text-amber-300/90">Synth preview</span>
+            <span className="truncate text-[11px] text-amber-300/90">{t('Synth preview')}</span>
           ) : showSource ? (
             <button
               type="button"
               onClick={() => openQueue(true)}
-              title={`Audio from: ${source?.candidate?.title} — click to choose another version`}
+              title={t('Audio from: {title} — click to choose another version', { title: source?.candidate?.title ?? '' })}
               className="flex min-w-0 items-center gap-1 truncate text-[11px] text-zinc-500 hover:text-zinc-300"
             >
               {source?.isOverride && <Pin size={10} className="shrink-0 text-amber-300" />}
@@ -132,15 +133,15 @@ export function Transport() {
   return (
     <div className="flex min-w-0 flex-col items-center gap-1.5">
       <div className="flex items-center gap-2">
-        <IconButton label={shuffle ? 'Shuffle on' : 'Shuffle off'} active={shuffle} size="sm" onClick={toggleShuffle} disabled={disabled}>
+        <IconButton label={shuffle ? t('Shuffle on') : t('Shuffle off')} active={shuffle} size="sm" onClick={toggleShuffle} disabled={disabled}>
           <Shuffle size={16} />
         </IconButton>
-        <IconButton label="Previous" onClick={() => void previous()} disabled={disabled}>
+        <IconButton label={t('Previous')} onClick={() => void previous()} disabled={disabled}>
           <SkipBack size={18} fill="currentColor" />
         </IconButton>
         <button
           type="button"
-          aria-label={isPlaying ? 'Pause' : 'Play'}
+          aria-label={isPlaying ? t('Pause') : t('Play')}
           disabled={disabled}
           onClick={() => void togglePlay()}
           className="flex size-10 items-center justify-center rounded-full bg-zinc-100 text-zinc-950 shadow-lg shadow-black/40 transition hover:scale-105 hover:bg-white disabled:opacity-40 disabled:hover:scale-100"
@@ -153,11 +154,11 @@ export function Transport() {
             <Play size={18} fill="currentColor" className="translate-x-px" />
           )}
         </button>
-        <IconButton label="Next" onClick={() => void next()} disabled={disabled}>
+        <IconButton label={t('Next')} onClick={() => void next()} disabled={disabled}>
           <SkipForward size={18} fill="currentColor" />
         </IconButton>
         <IconButton
-          label={repeat === 'off' ? 'Repeat off' : repeat === 'all' ? 'Repeat all' : 'Repeat one'}
+          label={repeat === 'off' ? t('Repeat off') : repeat === 'all' ? t('Repeat all') : t('Repeat one')}
           active={repeat !== 'off'}
           size="sm"
           onClick={cycleRepeat}
@@ -184,7 +185,7 @@ function RightControls() {
   return (
     <div className="flex items-center justify-end gap-2">
       <IconButton
-        label={nowPlayingOpen ? 'Close lyrics' : 'Lyrics & Now playing'}
+        label={nowPlayingOpen ? t('Close lyrics') : t('Lyrics & Now playing')}
         active={nowPlayingOpen}
         disabled={!hasTrack}
         onClick={() => toggleNowPlaying()}
@@ -194,7 +195,7 @@ function RightControls() {
       <SleepTimerButton />
 
       <div className="relative">
-        <IconButton label="Queue" active={queueOpen} onClick={() => toggleQueue()}>
+        <IconButton label={t('Queue')} active={queueOpen} onClick={() => toggleQueue()}>
           <ListMusic size={17} />
         </IconButton>
         {upcoming > 0 && !queueOpen && (
@@ -204,10 +205,10 @@ function RightControls() {
         )}
       </div>
 
-      <IconButton label="Cozy mode (Ctrl+Shift+C)" onClick={() => void setCozyMode(true)}>
+      <IconButton label={t('Cozy mode ({shortcut})', { shortcut: 'Ctrl+Shift+C' })} onClick={() => void setCozyMode(true)}>
         <Sofa size={17} />
       </IconButton>
-      <IconButton label="Mini player (Ctrl+Shift+M)" onClick={() => void setMiniMode(true)}>
+      <IconButton label={t('Mini player ({shortcut})', { shortcut: 'Ctrl+Shift+M' })} onClick={() => void setMiniMode(true)}>
         <PictureInPicture2 size={17} />
       </IconButton>
 
@@ -252,12 +253,12 @@ export function VolumeControl({ sliderClassName = 'w-24' }: { sliderClassName?: 
           {level}%
         </span>
       )}
-      <IconButton label={muted ? 'Unmute' : 'Mute'} onClick={toggleMute} disabled={!hydrated}>
+      <IconButton label={muted ? t('Unmute') : t('Mute')} onClick={toggleMute} disabled={!hydrated}>
         <VolumeIcon size={17} />
       </IconButton>
       <div className={sliderClassName}>
         <Slider
-          label="Volume"
+          label={t('Volume')}
           min={0}
           max={1}
           step={0.01}

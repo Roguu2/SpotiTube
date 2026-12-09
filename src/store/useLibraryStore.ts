@@ -3,6 +3,7 @@ import type { AlbumRef, ArtistRef, ProviderStatus, SearchResults } from '@core/i
 import type { UnifiedPlaylist, UnifiedTrack } from '@core/types'
 import { toast } from './useToastStore'
 import { errorText, readStoredJson, writeStoredJson } from '@/lib/util'
+import { t, tn } from '@/i18n'
 
 export type LibraryFilter = 'all' | 'spotify' | 'ytmusic' | 'split'
 
@@ -52,6 +53,19 @@ interface LibraryState {
   deleteHybrid(playlistId: string): Promise<void>
   addToHybrid(playlistId: string, tracks: UnifiedTrack[]): Promise<void>
   removeFromHybrid(playlistId: string, trackIds: string[]): Promise<void>
+}
+
+/** Built-in likes playlists are stored under English names (they sync between computers); show them in the app's language. */
+const BUILT_IN_NAMES: Record<string, string> = {
+  'hybrid:liked': 'Liked songs',
+  'spotify:liked': 'Liked Songs',
+  'ytmusic:LM': 'Liked Music'
+}
+
+function localizeBuiltIn(playlist: UnifiedPlaylist): UnifiedPlaylist {
+  // A renamed one keeps its own name.
+  const english = BUILT_IN_NAMES[playlist.id]
+  return english && playlist.name === english ? { ...playlist, name: t(english) } : playlist
 }
 
 const SEARCH_DEBOUNCE_MS = 350
@@ -110,7 +124,7 @@ export const useLibraryStore = create<LibraryState>((set, get) => {
     } catch (error) {
       if (token !== searchToken) return
       set((s) => ({ search: { ...s.search, loading: false, results: null } }))
-      toast.error(`Search failed: ${errorText(error)}`)
+      toast.error(t('Search failed: {error}', { error: errorText(error) }))
     }
   }
 
@@ -156,7 +170,7 @@ export const useLibraryStore = create<LibraryState>((set, get) => {
           })
         )
         set({
-          playlists: snapshot.playlists,
+          playlists: snapshot.playlists.map(localizeBuiltIn),
           providers: snapshot.providers,
           tracks,
           loading: false,
@@ -225,7 +239,7 @@ export const useLibraryStore = create<LibraryState>((set, get) => {
         let playlist = await window.electronAPI.hybrid.create(name)
         if (tracks?.length) playlist = await window.electronAPI.hybrid.addTracks(playlist.id, tracks)
         invalidateHybrid(playlist.id, tracks ?? [])
-        toast.success(`Created “${playlist.name}”`)
+        toast.success(t('Created “{name}”', { name: playlist.name }))
         return playlist
       } catch (error) {
         toast.error(errorText(error))
@@ -246,7 +260,7 @@ export const useLibraryStore = create<LibraryState>((set, get) => {
         await window.electronAPI.hybrid.delete(playlistId)
         invalidateHybrid(playlistId)
         if (get().view.kind === 'playlist') set({ view: { kind: 'library' } })
-        toast.info('Playlist deleted')
+        toast.info(t('Playlist deleted'))
       } catch (error) {
         toast.error(errorText(error))
       }
@@ -259,9 +273,11 @@ export const useLibraryStore = create<LibraryState>((set, get) => {
         invalidateHybrid(playlistId)
         const added = playlist.trackCount - before
         toast.success(
-          added > 0
-            ? `Added ${added === 1 ? `“${tracks[0].title}”` : `${added} tracks`} to ${playlist.name}`
-            : `Already in ${playlist.name}`
+          added === 1
+            ? t('Added “{title}” to {name}', { title: tracks[0].title, name: playlist.name })
+            : added > 1
+              ? tn(added, 'Added {n} track to {name}', 'Added {n} tracks to {name}', { name: playlist.name })
+              : t('Already in {name}', { name: playlist.name })
         )
       } catch (error) {
         toast.error(errorText(error))
@@ -281,9 +297,11 @@ export const useLibraryStore = create<LibraryState>((set, get) => {
           cached.tracks.filter((t) => !remove.has(t.id))
         )
         if (!removed.length) return
-        const name = get().playlists.find((p) => p.id === playlistId)?.name ?? 'the playlist'
+        const name = get().playlists.find((p) => p.id === playlistId)?.name ?? t('the playlist')
         toast.undoable(
-          removed.length === 1 ? `Removed “${removed[0].track.title}” from ${name}` : `Removed ${removed.length} tracks from ${name}`,
+          removed.length === 1
+            ? t('Removed “{title}” from {name}', { title: removed[0].track.title, name })
+            : tn(removed.length, 'Removed {n} track from {name}', 'Removed {n} tracks from {name}', { name }),
           () =>
             void (async () => {
               try {

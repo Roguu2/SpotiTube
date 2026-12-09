@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import { EASE } from './parts'
+import { locale } from '@/i18n'
 
 /* ── Colours from a cover ─────────────────────────────────────────────── */
 
@@ -270,7 +271,7 @@ export function CoverTunnel({ covers, final, durationMs }: { covers: string[]; f
 
 /** A number that rolls into place digit by digit, like the counter on a tape deck. */
 export function Odometer({ value, delay = 0.2 }: { value: number; delay?: number }) {
-  const text = value.toLocaleString()
+  const text = value.toLocaleString(locale)
   const digits = [...text]
   let digitIndex = 0
   const digitCount = digits.filter((c) => /\d/.test(c)).length

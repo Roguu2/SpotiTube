@@ -4,6 +4,7 @@ import { useLikesStore } from '@/store/useLikesStore'
 import { stationOf, useRadioStore } from '@/store/useRadioStore'
 import { isRadio } from '@/lib/radio'
 import { cx } from '@/lib/format'
+import { t } from '@/i18n'
 
 /** The heart: adds the track to Liked songs (and the service's likes when connected), or a station to your stations. */
 export function LikeButton({ track, size = 16, className }: { track: UnifiedTrack; size?: number; className?: string }) {
@@ -15,11 +16,11 @@ export function LikeButton({ track, size = 16, className }: { track: UnifiedTrac
   const liked = radio ? likedStation : likedSong
   const label = radio
     ? liked
-      ? 'Remove from your stations'
-      : 'Save to your stations'
+      ? t('Remove from your stations')
+      : t('Save to your stations')
     : liked
-      ? 'Remove from Liked songs'
-      : 'Save to Liked songs'
+      ? t('Remove from Liked songs')
+      : t('Save to Liked songs')
 
   const toggle = (): void => {
     if (!radio) {

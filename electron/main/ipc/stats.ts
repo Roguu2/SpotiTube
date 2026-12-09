@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { IpcChannels, type CaptureRect } from '@core/ipc'
 import { getRecap, getRecapYears, recordListening } from '../services/yearStats'
 import { handle, requireString } from './handle'
+import { t } from '../i18n'
 
 function requireRect(value: unknown): CaptureRect {
   const rect = value as CaptureRect | null
@@ -21,9 +22,9 @@ async function saveImage(rect: CaptureRect, fileName: string): Promise<string | 
   const image = await window.webContents.capturePage(rect)
   const safeName = `${fileName.replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 80) || 'SpotiTube Recap'}.png`
   const result = await dialog.showSaveDialog(window, {
-    title: 'Save your Recap',
+    title: t('Save your Recap'),
     defaultPath: join(app.getPath('pictures'), safeName),
-    filters: [{ name: 'PNG image', extensions: ['png'] }]
+    filters: [{ name: t('PNG image'), extensions: ['png'] }]
   })
   if (result.canceled || !result.filePath) return null
   await writeFile(result.filePath, image.toPNG())

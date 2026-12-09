@@ -13,6 +13,7 @@ import { ChapterNav, RecapHeader } from './controls'
 import { RecordChapter, SpinDownIntro, StageChapter, StatusScreen } from './stages'
 import { useRecapStore } from '@/store/useRecapStore'
 import { usePlayerStore } from '@/store/usePlayerStore'
+import { t } from '@/i18n'
 
 /**
  * The end-of-year Recap as a record: your year pressed into the grooves of a
@@ -104,7 +105,7 @@ export function RecapView() {
     then: topPlayed ? mix : mix.filter((t) => t.id !== mix[0]?.id),
     lifted: lifted || !dropped,
     enabled: soundOn && !!recap,
-    label: `Your ${year ?? ''} Recap`
+    label: t('Your {year} Recap', { year: year ?? '' })
   })
 
   useEffect(() => {
@@ -168,7 +169,7 @@ export function RecapView() {
 
   return (
     <motion.section
-      aria-label={`Your ${year ?? ''} Recap`}
+      aria-label={t('Your {year} Recap', { year: year ?? '' })}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}

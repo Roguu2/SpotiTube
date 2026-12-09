@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { app } from 'electron'
 import type { Innertube, UniversalCache } from 'youtubei.js'
 import { getSecret, setSecret } from './store'
+import { t } from '../i18n'
 
 type Youtubei = typeof import('youtubei.js')
 
@@ -141,7 +142,7 @@ export class YouTubeClient {
     const module = await loadYoutubei()
     const session = await module.Innertube.create({ cookie, cache: this.cacheOf(module), retrieve_player: false })
     if (!session.session.logged_in) {
-      throw new Error('YouTube did not accept the cookie — copy it again from a signed-in music.youtube.com tab')
+      throw new Error(t('YouTube did not accept the cookie — copy it again from a signed-in music.youtube.com tab'))
     }
     return session
   }
@@ -154,7 +155,7 @@ function normalizeCookie(input: string): string {
     .replace(/^cookie:\s*/i, '')
     .replace(/\s*\n\s*/g, ' ')
   if (!/(?:^|;\s*)(?:__Secure-3PAPISID|SAPISID)=/.test(value)) {
-    throw new Error('Cookie must contain SAPISID / __Secure-3PAPISID from a signed-in music.youtube.com session')
+    throw new Error(t('Cookie must contain SAPISID / __Secure-3PAPISID from a signed-in music.youtube.com session'))
   }
   return value
 }

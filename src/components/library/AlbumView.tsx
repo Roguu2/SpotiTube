@@ -11,6 +11,7 @@ import { useLibraryStore } from '@/store/useLibraryStore'
 import { usePlayerStore } from '@/store/usePlayerStore'
 import { formatTotalDuration } from '@/lib/format'
 import { shuffle } from '@/lib/util'
+import { t } from '@/i18n'
 
 /** An album from YouTube Music: its cover, artists and every track, ready to play or keep. */
 export function AlbumView({ albumRef }: { albumRef: AlbumRef }) {
@@ -27,7 +28,7 @@ export function AlbumView({ albumRef }: { albumRef: AlbumRef }) {
 
   const album = entry?.status === 'ready' ? entry.page : null
   const tracks = album?.tracks ?? []
-  const context = { label: album ? `Album · ${album.title}` : albumRef.name }
+  const context = { label: album ? t('Album · {title}', { title: album.title }) : albumRef.name }
   const totalMs = tracks.reduce((sum, t) => sum + t.durationMs, 0)
 
   const play = (shuffled: boolean): void => {
@@ -38,7 +39,7 @@ export function AlbumView({ albumRef }: { albumRef: AlbumRef }) {
   return (
     <div className="pb-10">
       <header className="relative bg-gradient-to-b from-white/[0.07] to-transparent px-8 pt-5 pb-6">
-        <IconButton label="Back" size="sm" onClick={back} className="mb-4 bg-black/30">
+        <IconButton label={t('Back')} size="sm" onClick={back} className="mb-4 bg-black/30">
           <ArrowLeft size={16} />
         </IconButton>
         <div className="flex items-end gap-6">
@@ -50,7 +51,7 @@ export function AlbumView({ albumRef }: { albumRef: AlbumRef }) {
           />
           <div className="min-w-0 pb-1">
             <div className="text-[12px] font-semibold tracking-wider text-zinc-300 uppercase">
-              {album?.subtitle ?? 'Album'}
+              {album?.subtitle ?? t('Album')}
             </div>
             <h1 className="mt-2 line-clamp-2 text-5xl font-extrabold tracking-tight text-zinc-50">
               {album?.title ?? albumRef.name}
@@ -70,26 +71,26 @@ export function AlbumView({ albumRef }: { albumRef: AlbumRef }) {
       </header>
 
       <div className="flex flex-wrap items-center gap-3 px-8 py-4">
-        <PlayButton label="Play" disabled={!tracks.length} onClick={() => play(false)} />
+        <PlayButton label={t('Play')} disabled={!tracks.length} onClick={() => play(false)} />
         <Button variant="secondary" disabled={!tracks.length} onClick={() => play(true)}>
-          <Shuffle size={15} /> Shuffle
+          <Shuffle size={15} /> {t('Shuffle')}
         </Button>
         <Button variant="ghost" disabled={!tracks.length} onClick={() => void addToQueue(tracks)}>
-          <ListEnd size={15} /> Add to queue
+          <ListEnd size={15} /> {t('Add to queue')}
         </Button>
         <Button variant="ghost" disabled={!album} onClick={() => album && void createHybrid(album.title, tracks)}>
-          <ListPlus size={15} /> Save as playlist
+          <ListPlus size={15} /> {t('Save as playlist')}
         </Button>
       </div>
 
       <div className="px-5">
         {!entry || entry.status === 'loading' ? (
-          <TrackListSkeleton label="Loading album" />
+          <TrackListSkeleton label={t('Loading album')} />
         ) : entry.status === 'error' ? (
           <div className="flex flex-col items-center gap-3 py-16 text-center text-[14px] text-zinc-400">
-            Couldn&apos;t open this album: {entry.message}
+            {t('Couldn’t open this album: {message}', { message: entry.message })}
             <Button size="sm" variant="secondary" onClick={() => loadAlbum(albumRef, true)}>
-              Try again
+              {t('Try again')}
             </Button>
           </div>
         ) : (

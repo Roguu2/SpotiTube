@@ -13,6 +13,7 @@ import { usePlayerStore } from '@/store/usePlayerStore'
 import { toast } from '@/store/useToastStore'
 import { cx } from '@/lib/format'
 import { errorText } from '@/lib/util'
+import { t } from '@/i18n'
 
 /**
  * An artist or channel from YouTube Music: top songs, albums, singles, videos,
@@ -33,7 +34,7 @@ export function ArtistView({ artistRef }: { artistRef: ArtistRef }) {
   // A plain channel (DJ mixes, covers) has no "Top songs": play its videos instead.
   const hasTop = (artist?.topSongs.length ?? 0) > 0
   const top = (hasTop ? artist?.topSongs : artist?.videos) ?? []
-  const context = { label: artist ? `${artist.name} · ${hasTop ? 'Top songs' : 'Videos'}` : artistRef.name }
+  const context = { label: artist ? (hasTop ? t('{name} · Top songs', { name: artist.name }) : t('{name} · Videos', { name: artist.name })) : artistRef.name }
 
   return (
     <div className="pb-10">
@@ -48,10 +49,10 @@ export function ArtistView({ artistRef }: { artistRef: ArtistRef }) {
             <div className="absolute inset-0 -z-10 bg-gradient-to-b from-black/30 via-black/40 to-base" />
           </>
         )}
-        <IconButton label="Back" size="sm" onClick={back} className="mb-16 bg-black/40">
+        <IconButton label={t('Back')} size="sm" onClick={back} className="mb-16 bg-black/40">
           <ArrowLeft size={16} />
         </IconButton>
-        <div className="text-[12px] font-semibold tracking-wider text-zinc-300 uppercase">Artist</div>
+        <div className="text-[12px] font-semibold tracking-wider text-zinc-300 uppercase">{t('Artist')}</div>
         <h1 className="mt-1 line-clamp-2 text-6xl font-extrabold tracking-tight text-white drop-shadow-lg">
           {artist?.name ?? artistRef.name}
         </h1>
@@ -62,25 +63,25 @@ export function ArtistView({ artistRef }: { artistRef: ArtistRef }) {
 
       <div className="flex flex-wrap items-center gap-3 px-8 py-4">
         <PlayButton
-          label={`Play ${artist?.name ?? artistRef.name}`}
-          title={hasTop ? 'Top songs, then similar music' : 'Videos, then similar music'}
+          label={t('Play {name}', { name: artist?.name ?? artistRef.name })}
+          title={hasTop ? t('Top songs, then similar music') : t('Videos, then similar music')}
           disabled={!top.length}
           onClick={() => void playQueue(top, 0, context)}
         />
         <Button variant="secondary" disabled={!top.length} onClick={() => void startRadio(top[0])}>
-          <Radio size={15} /> Radio
+          <Radio size={15} /> {t('Radio')}
         </Button>
       </div>
 
       {!entry || entry.status === 'loading' ? (
         <div className="flex justify-center py-16 text-zinc-500">
-          <LoaderCircle className="animate-spin" size={22} aria-label="Loading artist" />
+          <LoaderCircle className="animate-spin" size={22} aria-label={t('Loading artist')} />
         </div>
       ) : entry.status === 'error' ? (
         <div className="flex flex-col items-center gap-3 py-16 text-center text-[14px] text-zinc-400">
-          Couldn&apos;t open this artist: {entry.message}
+          {t('Couldn’t open this artist: {message}', { message: entry.message })}
           <Button size="sm" variant="secondary" onClick={() => loadArtist(artistRef, true)}>
-            Try again
+            {t('Try again')}
           </Button>
         </div>
       ) : (
@@ -106,30 +107,30 @@ function ArtistSections({ artist, context }: { artist: ArtistPage; context: { la
     !artist.similar.length
 
   if (empty) {
-    return <p className="px-8 py-12 text-center text-[14px] text-zinc-500">YouTube Music has nothing to play from {artist.name} yet.</p>
+    return <p className="px-8 py-12 text-center text-[14px] text-zinc-500">{t('YouTube Music has nothing to play from {name} yet.', { name: artist.name })}</p>
   }
 
   return (
     <div className="space-y-9">
       {artist.topSongs.length > 0 && (
         <section className="px-5">
-          <h2 className="mb-2 px-3 text-xl font-bold tracking-tight">Top songs</h2>
+          <h2 className="mb-2 px-3 text-xl font-bold tracking-tight">{t('Top songs')}</h2>
           <TrackList tracks={artist.topSongs} context={context} hideHeader />
         </section>
       )}
-      <AlbumShelf title="Albums" albums={artist.albums} artistName={artist.name} />
-      <AlbumShelf title="Singles & EPs" albums={artist.singles} artistName={artist.name} />
+      <AlbumShelf title={t('Albums')} albums={artist.albums} artistName={artist.name} />
+      <AlbumShelf title={t('Singles & EPs')} albums={artist.singles} artistName={artist.name} />
       {videos.length > 0 && (
         <section className="px-5">
           <h2 className="mb-2 px-3 text-xl font-bold tracking-tight">
-            Videos
+            {t('Videos')}
             <span className="ml-2 text-[13px] font-medium text-zinc-500">{artist.videos.length}</span>
           </h2>
-          <TrackList tracks={videos} context={{ label: `${artist.name} · Videos` }} hideHeader />
+          <TrackList tracks={videos} context={{ label: t('{name} · Videos', { name: artist.name }) }} hideHeader />
           {artist.videos.length > VIDEOS_PREVIEW && (
             <div className="px-3 pt-2">
               <Button size="sm" variant="secondary" onClick={() => setAllVideos((v) => !v)}>
-                {allVideos ? 'Show fewer' : `Show all ${artist.videos.length}`}
+                {allVideos ? t('Show fewer') : t('Show all {count}', { count: artist.videos.length })}
               </Button>
             </div>
           )}
@@ -138,7 +139,7 @@ function ArtistSections({ artist, context }: { artist: ArtistPage; context: { la
       <PlaylistShelf playlists={artist.playlists} />
       {artist.similar.length > 0 && (
         <section className="px-8">
-          <h2 className="mb-3 text-xl font-bold tracking-tight">Fans also like</h2>
+          <h2 className="mb-3 text-xl font-bold tracking-tight">{t('Fans also like')}</h2>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(132px,1fr))] gap-4">
             {artist.similar.map((similar) => (
               <button
@@ -175,10 +176,10 @@ function PlaylistShelf({ playlists }: { playlists: UnifiedPlaylist[] }) {
     setStarting(playlist.id)
     try {
       const tracks = await window.electronAPI.library.getPlaylistTracks(playlist.id)
-      if (!tracks.length) toast.error(`“${playlist.name}” is empty right now`)
+      if (!tracks.length) toast.error(t('“{name}” is empty right now', { name: playlist.name }))
       else await playQueue(tracks, 0, { label: playlist.name })
     } catch (error) {
-      toast.error(`Couldn't play “${playlist.name}”: ${errorText(error)}`)
+      toast.error(t('Couldn’t play “{name}”: {error}', { name: playlist.name, error: errorText(error) }))
     } finally {
       setStarting(null)
     }
@@ -186,14 +187,14 @@ function PlaylistShelf({ playlists }: { playlists: UnifiedPlaylist[] }) {
 
   return (
     <section className="px-8">
-      <h2 className="mb-3 text-xl font-bold tracking-tight">Playlists</h2>
+      <h2 className="mb-3 text-xl font-bold tracking-tight">{t('Playlists')}</h2>
       <div className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-4">
         {playlists.map((playlist) => (
           <div
             key={playlist.id}
             className="group relative rounded-xl p-2.5 transition duration-200 ease-out hover:-translate-y-1 hover:bg-white/[0.06] hover:shadow-xl hover:shadow-black/40"
           >
-            <button type="button" onClick={() => void play(playlist)} aria-label={`Play ${playlist.name}`} className="block w-full text-left">
+            <button type="button" onClick={() => void play(playlist)} aria-label={t('Play {name}', { name: playlist.name })} className="block w-full text-left">
               <div className="relative overflow-hidden rounded-lg shadow-lg shadow-black/40">
                 <Artwork
                   src={playlist.artworkUrl}
@@ -219,8 +220,8 @@ function PlaylistShelf({ playlists }: { playlists: UnifiedPlaylist[] }) {
             </button>
             <button
               type="button"
-              aria-label={`Save ${playlist.name} to your library`}
-              title="Save to your library"
+              aria-label={t('Save {name} to your library', { name: playlist.name })}
+              title={t('Save to your library')}
               onClick={() => void save(playlist)}
               className="absolute top-4 right-4 flex size-7 items-center justify-center rounded-full bg-black/60 text-white opacity-0 backdrop-blur transition group-hover:opacity-100 hover:bg-black/80 focus-visible:opacity-100"
             >

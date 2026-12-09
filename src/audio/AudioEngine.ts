@@ -12,6 +12,7 @@ import {
 } from '@core/dsp'
 import { generateImpulse } from './impulse'
 import { volumeGain } from './volume'
+import { t } from '@/i18n'
 import pitchShifterUrl from './worklets/pitchShifter.worklet.ts?worker&url'
 
 export interface TransportState {
@@ -397,28 +398,28 @@ export class AudioEngine {
   }
 
   private bufferedAhead(): number {
-    const t = this.media.currentTime
+    const now = this.media.currentTime
     const ranges = this.media.buffered
     for (let i = 0; i < ranges.length; i++) {
-      if (ranges.start(i) <= t && t <= ranges.end(i)) return ranges.end(i) - t
+      if (ranges.start(i) <= now && now <= ranges.end(i)) return ranges.end(i) - now
     }
     return 0
   }
 
   private describeMediaError(): string {
     const error = this.media.error
-    if (!error) return 'Playback failed'
+    if (!error) return t('Playback failed')
     switch (error.code) {
       case MediaError.MEDIA_ERR_ABORTED:
-        return 'Playback was aborted'
+        return t('Playback was aborted')
       case MediaError.MEDIA_ERR_NETWORK:
-        return 'Network error while streaming'
+        return t('Network error while streaming')
       case MediaError.MEDIA_ERR_DECODE:
-        return 'The audio stream could not be decoded'
+        return t('The audio stream could not be decoded')
       case MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED:
-        return error.message || 'Stream unavailable or format not supported'
+        return error.message || t('Stream unavailable or format not supported')
       default:
-        return error.message || 'Playback failed'
+        return error.message || t('Playback failed')
     }
   }
 
@@ -453,7 +454,7 @@ export class AudioEngine {
       if (stalledSeconds >= STALL_LIMIT_SECONDS) {
         stalledSeconds = 0
         media.pause()
-        this.update({ isPlaying: false, isBuffering: false, error: 'The stream stopped delivering audio' })
+        this.update({ isPlaying: false, isBuffering: false, error: t('The stream stopped delivering audio') })
       }
     }, 1000)
   }

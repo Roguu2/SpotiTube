@@ -1,44 +1,50 @@
 import { useState, type ReactNode } from 'react'
 import { motion } from 'framer-motion'
 import { cx } from '@/lib/format'
+import { locale, t, tn } from '@/i18n'
 
 export const EASE = [0.16, 1, 0.3, 1] as const
 
-export const number = (n: number): string => n.toLocaleString()
+export const number = (n: number): string => n.toLocaleString(locale)
 
 /** "14 hours", "2.7 hours" or "45 minutes": whichever reads best. */
 export function duration(minutes: number): { value: number; unit: string } {
-  if (minutes < 120) return { value: Math.round(minutes), unit: Math.round(minutes) === 1 ? 'minute' : 'minutes' }
+  if (minutes < 120) {
+    const value = Math.round(minutes)
+    return { value, unit: tn(value, 'minute', 'minutes') }
+  }
   const hours = minutes / 60
-  return { value: hours < 10 ? Math.round(hours * 10) / 10 : Math.round(hours), unit: 'hours' }
+  const value = hours < 10 ? Math.round(hours * 10) / 10 : Math.round(hours)
+  // A fraction ("2.7 hours") takes the same form as 2 in both languages.
+  return { value, unit: tn(Number.isInteger(value) ? value : 2, 'hour', 'hours') }
 }
 
 export function durationText(minutes: number): string {
   const { value, unit } = duration(minutes)
-  return `${value.toLocaleString()} ${unit}`
+  return `${value.toLocaleString(locale)} ${unit}`
 }
 
 /** Something everyone knows the length of, so a total feels real. */
 export function comparison(minutes: number): string | null {
   const hours = minutes / 60
-  if (hours >= 48) return `That's ${(hours / 24).toLocaleString(undefined, { maximumFractionDigits: 1 })} whole days of music, nonstop.`
+  if (hours >= 48) return t("That's {days} whole days of music, nonstop.", { days: (hours / 24).toLocaleString(locale, { maximumFractionDigits: 1 }) })
   if (hours >= 8) {
     const flights = Math.round(hours / 8)
-    return `Enough music for ${flights} flight${flights === 1 ? '' : 's'} across the Atlantic.`
+    return tn(flights, 'Enough music for {n} flight across the Atlantic.', 'Enough music for {n} flights across the Atlantic.')
   }
   if (hours >= 2) {
     const films = Math.round(hours / 2)
-    return `As long as ${films} movie${films === 1 ? '' : 's'}, back to back.`
+    return tn(films, 'As long as {n} movie, back to back.', 'As long as {n} movies, back to back.')
   }
   return null
 }
 
 /** What kind of listener the busiest hour of the day makes you. */
 export function personality(hour: number): { title: string; line: string } {
-  if (hour >= 5 && hour < 11) return { title: 'Early bird', line: 'Music before coffee. Respect.' }
-  if (hour >= 11 && hour < 17) return { title: 'Daytime listener', line: 'Soundtracking the nine-to-five.' }
-  if (hour >= 17 && hour < 22) return { title: 'Evening listener', line: 'Every sunset deserves a soundtrack.' }
-  return { title: 'Night owl', line: 'Sleep? Never heard of it.' }
+  if (hour >= 5 && hour < 11) return { title: t('Early bird'), line: t('Music before coffee. Respect.') }
+  if (hour >= 11 && hour < 17) return { title: t('Daytime listener'), line: t('Soundtracking the nine-to-five.') }
+  if (hour >= 17 && hour < 22) return { title: t('Evening listener'), line: t('Every sunset deserves a soundtrack.') }
+  return { title: t('Night owl'), line: t('Sleep? Never heard of it.') }
 }
 
 /** Fades, lifts and un-blurs its children into place. */

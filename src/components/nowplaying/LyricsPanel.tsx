@@ -6,6 +6,7 @@ import { activeLineIndex, useLyricsStore } from '@/store/useLyricsStore'
 import { useAudioEngineStore } from '@/store/useAudioEngineStore'
 import { usePlayerStore } from '@/store/usePlayerStore'
 import { cx } from '@/lib/format'
+import { t } from '@/i18n'
 
 /** After scrolling the lyrics by hand, follow the song again once the user has left them alone this long. */
 const RESUME_FOLLOW_MS = 6_000
@@ -40,9 +41,9 @@ export function LyricsPanel({ track }: { track: UnifiedTrack }) {
   if (entry.status === 'error') {
     return (
       <LyricsMessage
-        title="Couldn't load lyrics"
-        detail="LRCLIB didn't answer. Check your connection and try again."
-        action={{ label: 'Try again', onClick: () => load(track, true) }}
+        title={t("Couldn't load lyrics")}
+        detail={t("LRCLIB didn't answer. Check your connection and try again.")}
+        action={{ label: t('Try again'), onClick: () => load(track, true) }}
       />
     )
   }
@@ -50,11 +51,13 @@ export function LyricsPanel({ track }: { track: UnifiedTrack }) {
   const lyrics = entry.lyrics
   if (lyrics?.synced) return <SyncedLyrics track={track} lyrics={lyrics} lines={lyrics.synced} />
   if (lyrics?.plain) return <PlainLyrics text={lyrics.plain} />
-  if (lyrics?.instrumental) return <LyricsMessage title="Instrumental" detail="No vocals on this one — just the music." />
+  if (lyrics?.instrumental) return <LyricsMessage title={t('Instrumental')} detail={t('No vocals on this one — just the music.')} />
   return (
     <LyricsMessage
-      title="No lyrics for this track yet"
-      detail="SpotiTube looks lyrics up on LRCLIB, a free community database. Nobody has added this song there so far."
+      title={t('No lyrics for this track yet')}
+      detail={t(
+        'SpotiTube looks lyrics up on LRCLIB, a free community database. Nobody has added this song there so far.'
+      )}
     />
   )
 }
@@ -126,7 +129,7 @@ function SyncedLyrics({ track, lyrics, lines }: { track: UnifiedTrack; lyrics: L
                 seek(Math.max(0, line.time + offset))
                 resumeFollow()
               }}
-              title="Play from this line"
+              title={t('Play from this line')}
               aria-current={i === active ? 'true' : undefined}
               className={cx(
                 'block w-full origin-left rounded-xl px-3 py-1.5 text-left leading-snug font-bold tracking-tight transition-[color,transform] duration-300 ease-out hover:bg-white/[0.04] hover:text-white/90',
@@ -148,7 +151,7 @@ function SyncedLyrics({ track, lyrics, lines }: { track: UnifiedTrack; lyrics: L
           onClick={resumeFollow}
           className="absolute bottom-14 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-white/90 px-3.5 py-1.5 text-[12px] font-semibold text-zinc-900 shadow-lg shadow-black/40 transition hover:bg-white"
         >
-          <LocateFixed size={13} /> Back to current line
+          <LocateFixed size={13} /> {t('Back to current line')}
         </button>
       )}
 
@@ -156,24 +159,25 @@ function SyncedLyrics({ track, lyrics, lines }: { track: UnifiedTrack; lyrics: L
         <Credit />
         {Math.abs(drift) > DRIFT_WARNING_S && (
           <span className="text-amber-200/80">
-            This version is {Math.abs(drift)} s {drift > 0 ? 'longer' : 'shorter'} than the timed lyrics — adjust the
-            sync if they drift.
+            {drift > 0
+              ? t('This version is {n} s longer than the timed lyrics — adjust the sync if they drift.', { n: drift })
+              : t('This version is {n} s shorter than the timed lyrics — adjust the sync if they drift.', { n: -drift })}
           </span>
         )}
-        <div className="ml-auto flex items-center gap-1" role="group" aria-label="Lyrics sync">
-          <span className="mr-1">Sync</span>
-          <SyncButton label="Show lyrics earlier" onClick={() => shiftOffset(track.id, -OFFSET_STEP_S)}>
+        <div className="ml-auto flex items-center gap-1" role="group" aria-label={t('Lyrics sync')}>
+          <span className="mr-1">{t('Sync')}</span>
+          <SyncButton label={t('Show lyrics earlier')} onClick={() => shiftOffset(track.id, -OFFSET_STEP_S)}>
             −0.5 s
           </SyncButton>
           <span className="w-12 text-center text-white/70 tabular-nums" aria-live="polite">
             {offset > 0 ? '+' : ''}
             {offset.toFixed(1)} s
           </span>
-          <SyncButton label="Show lyrics later" onClick={() => shiftOffset(track.id, OFFSET_STEP_S)}>
+          <SyncButton label={t('Show lyrics later')} onClick={() => shiftOffset(track.id, OFFSET_STEP_S)}>
             +0.5 s
           </SyncButton>
           {offset !== 0 && (
-            <SyncButton label="Reset sync" onClick={() => setOffset(track.id, 0)}>
+            <SyncButton label={t('Reset sync')} onClick={() => setOffset(track.id, 0)}>
               <RotateCcw size={11} />
             </SyncButton>
           )}
@@ -193,7 +197,7 @@ function PlainLyrics({ text }: { text: string }) {
       </div>
       <footer className="flex items-center gap-4 pt-3 text-[11.5px] text-white/45">
         <Credit />
-        <span>These lyrics aren&apos;t time-synced.</span>
+        <span>{t("These lyrics aren't time-synced.")}</span>
       </footer>
     </div>
   )
@@ -202,7 +206,7 @@ function PlainLyrics({ text }: { text: string }) {
 function LyricsSkeleton() {
   const widths = ['72%', '58%', '84%', '46%', '66%', '78%']
   return (
-    <div aria-label="Loading lyrics" className="flex h-full flex-col justify-center gap-5 px-3">
+    <div aria-label={t('Loading lyrics')} className="flex h-full flex-col justify-center gap-5 px-3">
       {widths.map((width, i) => (
         <div
           key={width}
@@ -244,7 +248,7 @@ function LyricsMessage({
 function Credit() {
   return (
     <span>
-      Lyrics from{' '}
+      {t('Lyrics from')}{' '}
       <a href="https://lrclib.net" target="_blank" rel="noreferrer" className="underline-offset-2 hover:text-white/70 hover:underline">
         LRCLIB
       </a>

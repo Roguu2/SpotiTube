@@ -4,6 +4,7 @@ import type { UnifiedTrack } from '@core/types'
 import { Menu, MenuItem } from '@/components/ui/Menu'
 import { usePlayerStore } from '@/store/usePlayerStore'
 import { cx } from '@/lib/format'
+import { t } from '@/i18n'
 
 interface TrackQueueMenuProps {
   track: UnifiedTrack
@@ -38,8 +39,8 @@ export function TrackQueueMenu({ track, onPlayNow, open, onOpenChange, className
       <button
         ref={setAnchor}
         type="button"
-        aria-label={`More options for ${track.title}`}
-        title="More options"
+        aria-label={t('More options for {title}', { title: track.title })}
+        title={t('More options')}
         onClick={(e) => {
           e.stopPropagation()
           onOpenChange(!open)
@@ -53,10 +54,10 @@ export function TrackQueueMenu({ track, onPlayNow, open, onOpenChange, className
         <Ellipsis size={16} />
       </button>
       <Menu anchor={anchor} open={open} onClose={() => onOpenChange(false)} className="w-48">
-        {item(<Play size={14} />, 'Play now', onPlayNow)}
-        {item(<ListStart size={14} />, 'Play next', () => void playNext([track]))}
-        {item(<ListEnd size={14} />, 'Add to queue', () => void addToQueue([track]))}
-        {item(<Radio size={14} />, 'Start radio', () => void startRadio(track))}
+        {item(<Play size={14} />, t('Play now'), onPlayNow)}
+        {item(<ListStart size={14} />, t('Play next'), () => void playNext([track]))}
+        {item(<ListEnd size={14} />, t('Add to queue'), () => void addToQueue([track]))}
+        {item(<Radio size={14} />, t('Start radio'), () => void startRadio(track))}
       </Menu>
     </>
   )

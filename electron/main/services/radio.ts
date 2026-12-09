@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { IpcChannels, type RadioCountry, type RadioNowPlaying, type RadioQuery, type RadioSaved, type RadioStation, type RadioTag } from '@core/ipc'
 import { fetchJson } from './http'
 import { broadcast } from '../ipc/handle'
+import { t } from '../i18n'
 
 /**
  * Live radio from Radio Browser (https://www.radio-browser.info): a free,
@@ -172,7 +173,7 @@ async function downloadMap(): Promise<RadioStation[]> {
     90_000
   )
   const stations = toStations(list).filter((s) => s.lat !== undefined)
-  if (!stations.length) throw new Error('Radio Browser returned no stations')
+  if (!stations.length) throw new Error(t('Radio Browser returned no stations'))
   const file: MapFile = { fetchedAt: Date.now(), stations }
   await mkdir(app.getPath('userData'), { recursive: true })
   // Written aside and renamed, so a crash never leaves half a file behind.
@@ -342,7 +343,7 @@ export async function getTags(): Promise<RadioTag[]> {
  * play towards the station's popularity, as Radio Browser asks clients to do.
  */
 export async function resolveStreamUrl(stationId: string): Promise<string> {
-  if (!/^[0-9a-f-]{36}$/i.test(stationId)) throw new Error('Unknown radio station')
+  if (!/^[0-9a-f-]{36}$/i.test(stationId)) throw new Error(t('Unknown radio station'))
   try {
     const result = await api<{ ok: boolean | string; url: string }>(`/json/url/${stationId}`, {}, 8_000)
     if (/^https?:\/\//i.test(result.url ?? '')) {
@@ -356,7 +357,7 @@ export async function resolveStreamUrl(stationId: string): Promise<string> {
   }
   const known = streamUrls.get(stationId)
   if (known) return known
-  throw new Error('This station is no longer in the directory')
+  throw new Error(t('This station is no longer in the directory'))
 }
 
 function isStation(value: unknown): value is RadioStation {

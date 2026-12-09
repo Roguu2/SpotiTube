@@ -5,6 +5,7 @@ import tray24 from '../../../build/tray-24.png?asset'
 import tray32 from '../../../build/tray-32.png?asset'
 import { IpcChannels, type MediaCommand, type NowPlayingInfo } from '@core/ipc'
 import { broadcast, isTrustedSender } from '../ipc/handle'
+import { t } from '../i18n'
 
 const MEDIA_KEYS: [accelerator: string, command: MediaCommand][] = [
   ['MediaPlayPause', 'play-pause'],
@@ -122,20 +123,20 @@ export class AppTray {
     this.tray.setContextMenu(
       Menu.buildFromTemplate([
         {
-          label: playing ? `${playing.title} — ${playing.artist}`.slice(0, 60) : 'Nothing playing',
+          label: playing ? `${playing.title} — ${playing.artist}`.slice(0, 60) : t('Nothing playing'),
           enabled: false
         },
         { type: 'separator' },
         {
-          label: playing?.isPlaying ? 'Pause' : 'Play',
+          label: playing?.isPlaying ? t('Pause') : t('Play'),
           enabled: !!playing,
           click: () => sendMediaCommand('play-pause')
         },
-        { label: 'Next', enabled: !!playing, click: () => sendMediaCommand('next') },
-        { label: 'Previous', enabled: !!playing, click: () => sendMediaCommand('previous') },
+        { label: t('Next'), enabled: !!playing, click: () => sendMediaCommand('next') },
+        { label: t('Previous'), enabled: !!playing, click: () => sendMediaCommand('previous') },
         { type: 'separator' },
-        { label: 'Show SpotiTube', click: () => this.actions.showWindow() },
-        { label: 'Quit', click: () => this.actions.quit() }
+        { label: t('Show SpotiTube'), click: () => this.actions.showWindow() },
+        { label: t('Quit'), click: () => this.actions.quit() }
       ])
     )
   }
@@ -252,19 +253,19 @@ export class TaskbarControls {
         const disabled: Electron.ThumbarButton['flags'] = info ? [] : ['disabled']
         window.setThumbarButtons([
           {
-            tooltip: 'Previous',
+            tooltip: t('Previous'),
             icon: this.icon('previous'),
             flags: disabled,
             click: () => sendMediaCommand('previous')
           },
           {
-            tooltip: info?.isPlaying ? 'Pause' : 'Play',
+            tooltip: info?.isPlaying ? t('Pause') : t('Play'),
             icon: this.icon(info?.isPlaying ? 'pause' : 'play'),
             flags: disabled,
             click: () => sendMediaCommand('play-pause')
           },
           {
-            tooltip: 'Next',
+            tooltip: t('Next'),
             icon: this.icon('next'),
             flags: disabled,
             click: () => sendMediaCommand('next')
@@ -277,11 +278,11 @@ export class TaskbarControls {
     if (process.platform === 'darwin' && app.dock) {
       app.dock.setMenu(
         Menu.buildFromTemplate([
-          { label: info ? `${info.title} — ${info.artist}`.slice(0, 60) : 'Nothing playing', enabled: false },
+          { label: info ? `${info.title} — ${info.artist}`.slice(0, 60) : t('Nothing playing'), enabled: false },
           { type: 'separator' },
-          { label: info?.isPlaying ? 'Pause' : 'Play', enabled: !!info, click: () => sendMediaCommand('play-pause') },
-          { label: 'Next', enabled: !!info, click: () => sendMediaCommand('next') },
-          { label: 'Previous', enabled: !!info, click: () => sendMediaCommand('previous') }
+          { label: info?.isPlaying ? t('Pause') : t('Play'), enabled: !!info, click: () => sendMediaCommand('play-pause') },
+          { label: t('Next'), enabled: !!info, click: () => sendMediaCommand('next') },
+          { label: t('Previous'), enabled: !!info, click: () => sendMediaCommand('previous') }
         ])
       )
     }

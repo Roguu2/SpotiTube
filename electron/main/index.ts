@@ -10,6 +10,7 @@ import { registerUpdateIpc } from './ipc/updates'
 import { registerHistoryIpc } from './ipc/history'
 import { registerLyricsIpc } from './ipc/lyrics'
 import { registerLikesIpc } from './ipc/likes'
+import { ServiceLikes } from './services/likesTarget'
 import { registerStorageIpc } from './ipc/storage'
 import { registerYtSyncIpc } from './ipc/ytsync'
 import { registerCozyIpc } from './ipc/cozy'
@@ -44,6 +45,7 @@ import { SpotifyProvider } from './providers/spotify/SpotifyProvider'
 import { YouTubeMusicProvider } from './providers/ytmusic/YouTubeMusicProvider'
 import { HybridProvider } from './providers/hybrid/HybridProvider'
 import { DemoProvider } from './providers/demo/DemoProvider'
+import { t } from './i18n'
 
 const APP_ID = 'com.spotitube.app'
 
@@ -183,7 +185,7 @@ async function bootstrap(): Promise<void> {
   registerDspIpc()
   registerHistoryIpc()
   registerLyricsIpc()
-  registerLikesIpc({ hybrid, spotify, youtube })
+  registerLikesIpc({ hybrid, spotify, youtube, serviceLikes: new ServiceLikes({ spotify, ytmusic, youtube, matcher }) })
   registerStorageIpc(DISK_CACHE_LIMIT_BYTES)
   serveMedia()
   registerCozyIpc()
@@ -270,7 +272,13 @@ if (!app.requestSingleInstanceLock()) {
     .catch((error: unknown) => {
       // Without this the app would sit in the background with no window and no explanation.
       console.error('SpotiTube failed to start:', error)
-      dialog.showErrorBox('SpotiTube could not start', errorMessage(error))
+      let title = 'SpotiTube could not start'
+      try {
+        title = t(title)
+      } catch {
+        // Settings unreadable: stay in English.
+      }
+      dialog.showErrorBox(title, errorMessage(error))
       isQuitting = true
       app.quit()
     })

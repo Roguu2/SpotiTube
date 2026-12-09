@@ -8,6 +8,7 @@ import { useAudioEngineStore } from '@/store/useAudioEngineStore'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { usePlayerStore } from '@/store/usePlayerStore'
 import { cx, formatTrackCount } from '@/lib/format'
+import { t } from '@/i18n'
 
 const RING: Record<UnifiedPlaylist['source'], string> = {
   spotify: 'hover:ring-spotify/40',
@@ -55,7 +56,7 @@ export function PlaylistCard({ playlist }: { playlist: UnifiedPlaylist }) {
         <SourceBadge source={playlist.source} className="absolute top-2 left-2 shadow-md shadow-black/50 backdrop-blur-md" />
         <button
           type="button"
-          aria-label={`Play ${playlist.name}`}
+          aria-label={t('Play {name}', { name: playlist.name })}
           onClick={(e) => {
             e.stopPropagation()
             void play()

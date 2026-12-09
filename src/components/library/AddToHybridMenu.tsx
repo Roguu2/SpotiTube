@@ -5,6 +5,7 @@ import { Menu, MenuItem, MenuLabel, MenuSeparator } from '@/components/ui/Menu'
 import { SourceIcon } from '@/components/ui/SourceBadge'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { cx } from '@/lib/format'
+import { t, tn } from '@/i18n'
 
 interface AddToHybridMenuProps {
   tracks: UnifiedTrack[]
@@ -49,8 +50,8 @@ export function AddToHybridMenu({ tracks, excludePlaylistId, trigger, className 
         <button
           ref={setAnchor}
           type="button"
-          aria-label="Add to playlist"
-          title="Add to playlist"
+          aria-label={t('Add to playlist')}
+          title={t('Add to playlist')}
           onClick={(e) => {
             e.stopPropagation()
             setOpen((o) => !o)
@@ -66,7 +67,11 @@ export function AddToHybridMenu({ tracks, excludePlaylistId, trigger, className 
       )}
 
       <Menu anchor={anchor} open={open} onClose={close} className="w-64">
-        <MenuLabel>Add {tracks.length === 1 ? 'to' : `${tracks.length} tracks to`} playlist</MenuLabel>
+        <MenuLabel>
+          {tracks.length === 1
+            ? t('Add to playlist')
+            : tn(tracks.length, 'Add {n} track to playlist', 'Add {n} tracks to playlist')}
+        </MenuLabel>
         <div className="max-h-64 overflow-y-auto">
           {hybrids.map((p) => (
             <MenuItem
@@ -80,7 +85,7 @@ export function AddToHybridMenu({ tracks, excludePlaylistId, trigger, className 
               {p.name}
             </MenuItem>
           ))}
-          {hybrids.length === 0 && <p className="px-2.5 py-1.5 text-[12.5px] text-zinc-500">No playlists yet.</p>}
+          {hybrids.length === 0 && <p className="px-2.5 py-1.5 text-[12.5px] text-zinc-500">{t('No playlists yet.')}</p>}
         </div>
         <MenuSeparator />
         {creating ? (
@@ -91,8 +96,8 @@ export function AddToHybridMenu({ tracks, excludePlaylistId, trigger, className 
               value={name}
               maxLength={100}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Playlist name"
-              aria-label="New playlist name"
+              placeholder={t('Playlist name')}
+              aria-label={t('New playlist name')}
               className="h-8 min-w-0 flex-1 rounded-md bg-black/40 px-2 text-[13px] text-zinc-100 ring-1 ring-white/10 outline-none placeholder:text-zinc-600 focus:ring-white/30"
             />
             <button
@@ -100,12 +105,12 @@ export function AddToHybridMenu({ tracks, excludePlaylistId, trigger, className 
               disabled={!name.trim()}
               className="h-8 rounded-md bg-zinc-100 px-2.5 text-xs font-semibold text-zinc-950 disabled:opacity-40"
             >
-              Create
+              {t('Create')}
             </button>
           </form>
         ) : (
           <MenuItem icon={<Plus size={14} />} onSelect={() => setCreating(true)}>
-            New hybrid playlist…
+            {t('New playlist…')}
           </MenuItem>
         )}
       </Menu>

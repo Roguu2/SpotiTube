@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { X } from 'lucide-react'
 import { IconButton } from './IconButton'
 import { cx } from '@/lib/format'
+import { t } from '@/i18n'
 
 interface ModalProps {
   open: boolean
@@ -55,7 +56,7 @@ export function Modal({ open, onClose, title, description, className, children }
                 <h2 className="text-base font-semibold text-zinc-100">{title}</h2>
                 {description && <p className="mt-0.5 text-[13px] text-zinc-500">{description}</p>}
               </div>
-              <IconButton label="Close" size="sm" onClick={onClose}>
+              <IconButton label={t('Close')} size="sm" onClick={onClose}>
                 <X size={16} />
               </IconButton>
             </header>

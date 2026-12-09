@@ -7,6 +7,7 @@ import { Artwork } from '@/components/ui/Artwork'
 import { EqualizerBars } from '@/components/ui/EqualizerBars'
 import { Burst, EASE, Rise, durationText, number } from './parts'
 import { cx } from '@/lib/format'
+import { locale, t, tn } from '@/i18n'
 
 /** One of a few lines, the same one every time for the same answer. */
 function quip(seed: string, lines: string[]): string {
@@ -95,10 +96,16 @@ export function PickOne({
       <div className="mt-8 h-8">
         {picked !== null && answer ? (
           <motion.p initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} className="font-cozy text-[26px] font-semibold italic">
-            {right ? quip(answerId, ['Nailed it.', 'You know yourself.', 'Too easy, right?']) : quip(answerId, [`Nope! It's ${answer.title}.`, `Plot twist: it's ${answer.title}.`, `So close. It's ${answer.title}.`])}
+            {right
+              ? quip(answerId, [t('Nailed it.'), t('You know yourself.'), t('Too easy, right?')])
+              : quip(answerId, [
+                  t("Nope! It's {title}.", { title: answer.title }),
+                  t("Plot twist: it's {title}.", { title: answer.title }),
+                  t("So close. It's {title}.", { title: answer.title })
+                ])}
           </motion.p>
         ) : (
-          <p className="text-[14px] text-white/45">Go with your gut.</p>
+          <p className="text-[14px] text-white/45">{t('Go with your gut.')}</p>
         )}
       </div>
       {right && <Burst />}
@@ -162,7 +169,7 @@ export function CrateDigging({ artists }: { artists: Recap['topArtists'] }) {
       <div className="min-w-0">
         <Rise>
           <h2 className="font-cozy text-[clamp(38px,4.2vw,66px)] leading-none font-semibold tracking-tight italic">
-            Your crew
+            {t('Your crew')}
           </h2>
         </Rise>
         <ol className="mt-7 space-y-1.5">
@@ -185,7 +192,7 @@ export function CrateDigging({ artists }: { artists: Recap['topArtists'] }) {
   )
 }
 
-const MONTH = (year: number, month: number): string => new Date(year, month, 1).toLocaleDateString(undefined, { month: 'short' })
+const MONTH = (year: number, month: number): string => new Date(year, month, 1).toLocaleDateString(locale, { month: 'short' })
 
 /** A colour per month, through the seasons: winter violet, spring green, summer gold, autumn rose. */
 function monthHue(month: number): number {
@@ -201,21 +208,25 @@ export function MonthEqualizer({ months, year }: { months: number[]; year: numbe
   const top = months.indexOf(max)
   const [hovered, setHovered] = useState<number | null>(null)
   const time = (minutes: number): string => durationText(minutes)
+  // The month goes where the sentence puts it ("{month} was loudest").
+  const [beforeMonth, afterMonth = ''] = t('{month} was loudest').split('{month}')
   return (
     <div className="w-full">
       <Rise>
         <h2 className="font-cozy text-[clamp(38px,4.4vw,70px)] leading-none font-semibold tracking-tight italic">
           {months[top] > 0 ? (
             <>
-              <span className="text-amber-300 capitalize">{new Date(year, top, 1).toLocaleDateString(undefined, { month: 'long' })}</span> was loudest
+              {beforeMonth}
+              <span className="text-amber-300 capitalize">{new Date(year, top, 1).toLocaleDateString(locale, { month: 'long' })}</span>
+              {afterMonth}
             </>
           ) : (
-            'Your year, month by month'
+            t('Your year, month by month')
           )}
         </h2>
       </Rise>
       <Rise delay={0.2}>
-        <p className="mt-3 text-[16px] text-white/65">How much music you played each month. Point at a bar for its total.</p>
+        <p className="mt-3 text-[16px] text-white/65">{t('How much music you played each month. Point at a bar for its total.')}</p>
       </Rise>
       <div className="mt-12 flex h-[min(42vh,340px)] max-w-[900px] items-end gap-[1.4%]">
         {months.map((minutes, month) => {
@@ -336,7 +347,7 @@ export function SongPicker({
                     <span className={cx('font-semibold', playing ? 'text-spotify' : 'text-white')}>{track.title}</span>
                     <span className="text-white/50"> — {artistLine(track)}</span>
                   </span>
-                  <span className="shrink-0 font-mono text-[13px] text-white/60 tabular-nums">{number(plays)} {plays === 1 ? 'play' : 'plays'}</span>
+                  <span className="shrink-0 font-mono text-[13px] text-white/60 tabular-nums">{tn(plays, '{n} play', '{n} plays', { n: number(plays) })}</span>
                 </button>
               </li>
             </Rise>
@@ -349,7 +360,7 @@ export function SongPicker({
         transition={{ delay: 0.6 + items.length * 0.35 }}
         className="mt-3 pl-2 text-[13px] text-white/45"
       >
-        Tap a song to hear it.
+        {t('Tap a song to hear it.')}
       </motion.p>
     </div>
   )

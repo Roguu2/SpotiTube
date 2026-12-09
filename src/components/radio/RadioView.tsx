@@ -10,6 +10,7 @@ import { usePlayerStore } from '@/store/usePlayerStore'
 import { useAudioEngineStore } from '@/store/useAudioEngineStore'
 import { stationPlace } from '@/lib/radio'
 import { cx } from '@/lib/format'
+import { locale, t, tn } from '@/i18n'
 
 const SEARCH_DEBOUNCE_MS = 400
 /** Stations within the same half degree (~50 km) share a dot. */
@@ -63,6 +64,10 @@ function homeCountry(): string | undefined {
   } catch {
     return undefined
   }
+}
+
+function popularIn(country: string | undefined): string {
+  return country ? t('Popular in {country}', { country }) : t('Popular in your country')
 }
 
 function centerOf(stations: RadioStation[]): { lat: number; lon: number } | null {
@@ -187,9 +192,9 @@ export function RadioView() {
     <div className="flex h-full min-h-[600px] flex-col px-8 pt-6 pb-6">
       <header className="mb-5 flex items-end gap-4">
         <div className="min-w-0 flex-1">
-          <h1 className="text-3xl font-extrabold tracking-tight">Radio</h1>
+          <h1 className="text-3xl font-extrabold tracking-tight">{t('Radio')}</h1>
           <p className="mt-1 text-[14px] text-zinc-400">
-            Live stations from all over the world. Spin the globe and pick a place, or search for a station.
+            {t('Live stations from all over the world. Spin the globe and pick a place, or search for a station.')}
           </p>
         </div>
         <label className="relative block w-64 shrink-0">
@@ -198,14 +203,14 @@ export function RadioView() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => e.key === 'Escape' && setQuery('')}
-            placeholder="Search stations"
-            aria-label="Search radio stations"
+            placeholder={t('Search stations')}
+            aria-label={t('Search radio stations')}
             className="h-9 w-full rounded-full bg-white/8 pr-8 pl-9 text-[13px] text-zinc-100 ring-1 ring-white/10 outline-none placeholder:text-zinc-500 focus:bg-white/10 focus:ring-white/25"
           />
           {query && (
             <button
               type="button"
-              aria-label="Clear search"
+              aria-label={t('Clear search')}
               onClick={() => setQuery('')}
               className="absolute top-1/2 right-2 -translate-y-1/2 rounded-full p-1 text-zinc-500 hover:text-zinc-200"
             >
@@ -220,7 +225,7 @@ export function RadioView() {
           className="flex h-9 shrink-0 items-center gap-2 rounded-full bg-gradient-to-r from-amber-400 to-orange-500 px-4 text-[13px] font-semibold text-black shadow-lg shadow-orange-500/20 transition hover:brightness-110 active:scale-95 disabled:opacity-50"
         >
           {surprising ? <LoaderCircle size={15} className="animate-spin" /> : <Shuffle size={15} />}
-          Surprise me
+          {t('Surprise me')}
         </button>
       </header>
 
@@ -237,7 +242,7 @@ export function RadioView() {
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/30 text-[13px] text-zinc-300">
               {mapStatus === 'error' ? (
                 <>
-                  Couldn't load the stations for the map.
+                  {t("Couldn't load the stations for the map.")}
                   <button
                     type="button"
                     onClick={() => {
@@ -246,58 +251,61 @@ export function RadioView() {
                     }}
                     className="flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 hover:bg-white/15"
                   >
-                    <RotateCw size={13} /> Try again
+                    <RotateCw size={13} /> {t('Try again')}
                   </button>
                 </>
               ) : (
                 <>
                   <LoaderCircle size={22} className="animate-spin text-spotify" />
-                  Tuning in to stations around the world…
+                  {t('Tuning in to stations around the world…')}
                 </>
               )}
             </div>
           )}
           {mapStatus === 'ready' && (
             <p className="pointer-events-none absolute bottom-3 left-4 text-[11.5px] text-zinc-500">
-              {mapStations.length.toLocaleString()} stations on the map · directory by radio-browser.info
+              {tn(mapStations.length, '{n} station on the map', '{n} stations on the map', {
+                n: mapStations.length.toLocaleString(locale)
+              })}{' '}
+              · {t('directory by {site}', { site: 'radio-browser.info' })}
             </p>
           )}
         </div>
 
         <aside
-          aria-label="Stations"
+          aria-label={t('Stations')}
           className="flex min-h-[320px] w-full shrink-0 flex-col overflow-hidden rounded-2xl bg-white/[0.035] ring-1 ring-white/6 xl:w-[380px]"
         >
           {results !== null || searching ? (
             <StationSection
-              title={`Results for “${query.trim()}”`}
+              title={t('Results for “{query}”', { query: query.trim() })}
               stations={results ?? []}
               loading={searching}
-              empty="No stations by that name."
+              empty={t('No stations by that name.')}
               currentId={currentId}
-              onPlay={(i) => results && playFrom(results, i, `Search · ${query.trim()}`)}
+              onPlay={(i) => results && playFrom(results, i, t('Search · {query}', { query: query.trim() }))}
             />
           ) : (
             <>
-              <div role="tablist" aria-label="Station lists" className="flex gap-1 border-b border-white/6 p-2">
+              <div role="tablist" aria-label={t('Station lists')} className="flex gap-1 border-b border-white/6 p-2">
                 <TabButton active={tab === 'here'} onClick={() => setTab('here')}>
-                  {selected ? 'This place' : 'Near you'}
+                  {selected ? t('This place') : t('Near you')}
                 </TabButton>
                 <TabButton active={tab === 'favorites'} onClick={() => setTab('favorites')}>
-                  Your stations
+                  {t('Your stations')}
                 </TabButton>
                 <TabButton active={tab === 'recent'} onClick={() => setTab('recent')}>
-                  Recent
+                  {t('Recent')}
                 </TabButton>
                 <TabButton active={tab === 'browse'} onClick={() => setTab('browse')}>
-                  Browse
+                  {t('Browse')}
                 </TabButton>
               </div>
               {tab === 'here' &&
                 (selected ? (
                   <StationSection
                     title={selected.name}
-                    subtitle={`${selected.count} ${selected.count === 1 ? 'station' : 'stations'}`}
+                    subtitle={tn(selected.count, '{n} station', '{n} stations')}
                     stations={selected.stations}
                     currentId={currentId}
                     onBack={() => setSelected(null)}
@@ -305,31 +313,31 @@ export function RadioView() {
                   />
                 ) : (
                   <StationSection
-                    title={nearYou.length ? `Popular in ${nearYou[0].country ?? 'your country'}` : 'Pick a place'}
-                    subtitle={nearYou.length ? 'Or click any green dot on the globe' : undefined}
+                    title={nearYou.length ? popularIn(nearYou[0].country) : t('Pick a place')}
+                    subtitle={nearYou.length ? t('Or click any green dot on the globe') : undefined}
                     stations={nearYou}
                     loading={mapStatus === 'loading' || mapStatus === 'idle'}
-                    empty="Click a green dot on the globe to see what's on air there."
+                    empty={t("Click a green dot on the globe to see what's on air there.")}
                     currentId={currentId}
-                    onPlay={(i) => playFrom(nearYou, i, `Popular in ${nearYou[i].country ?? 'your country'}`)}
+                    onPlay={(i) => playFrom(nearYou, i, popularIn(nearYou[i].country))}
                   />
                 ))}
               {tab === 'favorites' && (
                 <StationSection
-                  title="Your stations"
+                  title={t('Your stations')}
                   stations={favorites}
-                  empty="Tap the heart next to a station to keep it here."
+                  empty={t('Tap the heart next to a station to keep it here.')}
                   currentId={currentId}
-                  onPlay={(i) => playFrom(favorites, i, 'Your stations')}
+                  onPlay={(i) => playFrom(favorites, i, t('Your stations'))}
                 />
               )}
               {tab === 'recent' && (
                 <StationSection
-                  title="Recently played"
+                  title={t('Recently played')}
                   stations={recent}
-                  empty="Stations you listen to show up here."
+                  empty={t('Stations you listen to show up here.')}
                   currentId={currentId}
-                  onPlay={(i) => playFrom(recent, i, 'Recent stations')}
+                  onPlay={(i) => playFrom(recent, i, t('Recent stations'))}
                 />
               )}
               {tab === 'browse' && <BrowsePanel currentId={currentId} onPlay={playFrom} onFocusCountry={setFocus} />}
@@ -396,10 +404,10 @@ function BrowsePanel({
     return (
       <StationSection
         title={label}
-        subtitle="Most played first"
+        subtitle={t('Most played first')}
         stations={stations}
         loading={loading}
-        empty="No working stations here right now."
+        empty={t('No working stations here right now.')}
         currentId={currentId}
         onBack={() => setBrowse(null)}
         onPlay={(i) => onPlay(stations, i, label)}
@@ -418,7 +426,7 @@ function BrowsePanel({
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto p-4">
-      <h2 className="mb-2 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">Genres</h2>
+      <h2 className="mb-2 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">{t('Genres')}</h2>
       <div className="flex flex-wrap gap-1.5">
         {tags.slice(0, 40).map((tag) => (
           <button
@@ -433,12 +441,12 @@ function BrowsePanel({
       </div>
 
       <div className="mt-6 mb-2 flex items-center justify-between gap-3">
-        <h2 className="text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">Countries</h2>
+        <h2 className="text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">{t('Countries')}</h2>
         <input
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
-          placeholder="Filter"
-          aria-label="Filter countries"
+          placeholder={t('Filter')}
+          aria-label={t('Filter countries')}
           className="h-7 w-32 rounded-full bg-white/7 px-3 text-[12px] text-zinc-200 outline-none placeholder:text-zinc-600 focus:ring-1 focus:ring-white/20"
         />
       </div>
@@ -451,7 +459,7 @@ function BrowsePanel({
               className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-[13px] text-zinc-300 transition hover:bg-white/6 hover:text-white"
             >
               <span className="truncate">{country.name}</span>
-              <span className="shrink-0 text-[11.5px] text-zinc-600 tabular-nums">{country.stations.toLocaleString()}</span>
+              <span className="shrink-0 text-[11.5px] text-zinc-600 tabular-nums">{country.stations.toLocaleString(locale)}</span>
             </button>
           </li>
         ))}
@@ -483,7 +491,7 @@ function StationSection({
     <section aria-label={title} className="flex min-h-0 flex-1 flex-col">
       <header className="flex items-center gap-2 px-4 pt-4 pb-2">
         {onBack && (
-          <IconButton label="Back" size="sm" onClick={onBack}>
+          <IconButton label={t('Back')} size="sm" onClick={onBack}>
             <ArrowLeft size={16} />
           </IconButton>
         )}
@@ -495,7 +503,7 @@ function StationSection({
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
         {loading ? (
           <div className="flex justify-center py-10 text-zinc-500">
-            <LoaderCircle size={20} className="animate-spin" aria-label="Loading stations" />
+            <LoaderCircle size={20} className="animate-spin" aria-label={t('Loading stations')} />
           </div>
         ) : stations.length ? (
           <ul className="space-y-px">
@@ -526,7 +534,7 @@ function StationRow({ station, current, onPlay }: { station: RadioStation; curre
       <button
         type="button"
         onClick={onPlay}
-        title={`Play ${station.name}`}
+        title={t('Play {title}', { title: station.name })}
         className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-2 text-left active:scale-[0.99]"
       >
         <Artwork src={station.favicon} alt="" className="size-10 shrink-0 bg-white/5 object-contain" />
@@ -541,7 +549,11 @@ function StationRow({ station, current, onPlay }: { station: RadioStation; curre
       </button>
       <button
         type="button"
-        aria-label={favorite ? `Remove ${station.name} from your stations` : `Save ${station.name} to your stations`}
+        aria-label={
+          favorite
+            ? t('Remove {name} from your stations', { name: station.name })
+            : t('Save {name} to your stations', { name: station.name })
+        }
         aria-pressed={favorite}
         onClick={() => void toggleFavorite(station)}
         className={cx(

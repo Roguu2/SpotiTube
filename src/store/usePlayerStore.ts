@@ -8,6 +8,7 @@ import { useSettingsStore } from './useSettingsStore'
 import { useHistoryStore } from './useHistoryStore'
 import { isRecapPlayback } from '@/lib/recapPlayback'
 import { errorText, shuffle as shuffleCopy } from '@/lib/util'
+import { t, tn } from '@/i18n'
 import { updateMediaSession } from './player/mediaSession'
 import { shuffled, songKey, unshuffled } from './player/queueOrder'
 import { mayReconnect } from './player/radioReconnect'
@@ -159,7 +160,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
                 alternatives: queue.filter((c) => c.videoId !== candidate.videoId)
               }
             })
-            if (refused > 0) toast.info(`“${track.title}” wouldn't play in that version — playing another one`)
+            if (refused > 0) toast.info(t("“{title}” wouldn't play in that version — playing another one", { title: track.title }))
           }
           return
         } catch (error) {
@@ -265,7 +266,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
       source: null,
       resumeAt: null,
       // Tracks picked by autoplay are "playing from" the radio, not the original playlist.
-      ...(fromAutoplay && seed && !radioActive ? { context: { label: `Autoplay · similar to ${seed.title}` } } : {})
+      ...(fromAutoplay && seed && !radioActive ? { context: { label: t('Autoplay · similar to {title}', { title: seed.title }) } } : {})
     })
     updateMediaSession(track)
 
@@ -287,7 +288,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
       if (token !== playToken) return
       set({ status: 'ready' })
       consecutiveFailures = 0
-      if (source.mode === 'synthetic') toast.info(`No match found for “${track.title}” — playing a synthesized preview`)
+      if (source.mode === 'synthetic') toast.info(t('No match found for “{title}” — playing a synthesized preview', { title: track.title }))
       if (live) return
       prefetchNext()
       void extendWithSimilar()
@@ -296,7 +297,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
       const message = errorText(error)
       set({ status: 'error', error: message })
       consecutiveFailures++
-      toast.error(`Can't play “${track.title}”: ${message}`)
+      toast.error(t("Can't play “{title}”: {error}", { title: track.title, error: message }))
       if (consecutiveFailures < MAX_CONSECUTIVE_FAILURES && position + 1 < get().order.length) {
         await get().next(true)
       }
@@ -522,11 +523,11 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
       try {
         if (track.source === 'radio') {
           if (!mayReconnect(track.id)) throw new Error(engine.transport.error ?? 'The station keeps dropping')
-          toast.info(`Reconnecting to “${track.title}”…`)
+          toast.info(t('Reconnecting to “{title}”…', { title: track.title }))
           await start(get().position)
         } else if (engine.backend === 'dsp' && source.mode === 'stream' && source.candidate) {
           // The direct stream died mid-song: continue at the same spot in the official player.
-          toast.info('Stream interrupted — continuing with the YouTube player')
+          toast.info(t('Stream interrupted — continuing with the YouTube player'))
           await playEmbedded(track, { ...source, mode: 'embed' }, token, at)
         } else if (engine.backend === 'embed') {
           // The current upload failed after starting: move on to the next one.
@@ -537,7 +538,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
       } catch (error) {
         if (token !== playToken) return
         set({ status: 'error', error: errorText(error) })
-        toast.error(`Can't continue “${track.title}”: ${errorText(error)}`)
+        toast.error(t("Can't continue “{title}”: {error}", { title: track.title, error: errorText(error) }))
         if (get().position + 1 < get().order.length) await get().next(true)
       } finally {
         recovering = false
@@ -547,17 +548,21 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
     async playNext(tracks) {
       if (!tracks.length) return
       if (!get().current) {
-        await get().playQueue(tracks, 0, { label: 'Queue' })
+        await get().playQueue(tracks, 0, { label: t('Queue') })
         return
       }
       insertIntoQueue(tracks, get().position + 1)
-      toast.success(tracks.length === 1 ? `“${tracks[0].title}” plays next` : `${tracks.length} tracks play next`)
+      toast.success(
+        tracks.length === 1
+          ? t('“{title}” plays next', { title: tracks[0].title })
+          : tn(tracks.length, '{n} track plays next', '{n} tracks play next')
+      )
     },
 
     async addToQueue(tracks) {
       if (!tracks.length) return
       if (!get().current) {
-        await get().playQueue(tracks, 0, { label: 'Queue' })
+        await get().playQueue(tracks, 0, { label: t('Queue') })
         return
       }
       // After the last track the user queued, ahead of the rest of the playlist.
@@ -567,7 +572,11 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
         if (manual.includes(order[p])) at = p + 1
       }
       insertIntoQueue(tracks, at)
-      toast.success(tracks.length === 1 ? `Added “${tracks[0].title}” to the queue` : `Added ${tracks.length} tracks to the queue`)
+      toast.success(
+        tracks.length === 1
+          ? t('Added “{title}” to the queue', { title: tracks[0].title })
+          : tn(tracks.length, 'Added {n} track to the queue', 'Added {n} tracks to the queue')
+      )
     },
 
     removeFromQueue(orderPosition) {
@@ -580,7 +589,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
         manual: manual.filter((i) => i !== removed),
         autoplay: autoplay.filter((i) => i !== removed)
       })
-      toast.undoable(`Removed “${queue[removed]?.title ?? 'track'}” from the queue`, restore)
+      toast.undoable(t('Removed “{title}” from the queue', { title: queue[removed]?.title ?? t('track') }), restore)
     },
 
     moveInQueue(from, to) {
@@ -605,7 +614,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
         const rest = order.slice(position + 1).filter((i) => !manual.includes(i))
         set({ order: [...head, ...rest], manual: [] })
       }
-      toast.undoable(scope === 'all' ? 'Cleared the queue' : 'Cleared your queued tracks', restore)
+      toast.undoable(scope === 'all' ? t('Cleared the queue') : t('Cleared your queued tracks'), restore)
     },
 
     async playFromQueue(orderPosition) {
@@ -616,15 +625,15 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
 
     async startRadio(track, options) {
       if (track.source === 'radio') {
-        await get().playQueue([track], 0, { label: `Live radio · ${track.title}` })
+        await get().playQueue([track], 0, { label: t('Live radio · {name}', { name: track.title }) })
         return
       }
-      await get().playQueue([track], 0, { label: `Radio · ${track.title}` })
+      await get().playQueue([track], 0, { label: t('Radio · {title}', { title: track.title }) })
       radioActive = true
       const extended = await extendWithSimilar(true)
       if (options?.quiet) return
-      if (extended) toast.success(`Radio started from “${track.title}”`)
-      else toast.error(`Couldn't find tracks similar to “${track.title}”`)
+      if (extended) toast.success(t('Radio started from “{title}”', { title: track.title }))
+      else toast.error(t("Couldn't find tracks similar to “{title}”", { title: track.title }))
     },
 
     async setAutoplayEnabled(enabled) {
@@ -654,7 +663,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
       const now = get()
       const sameQueue = now.queue.length >= queue.length && now.queue[queue.length - 1] === queue[queue.length - 1]
       if (!sameQueue || now.position !== position || now.order[now.position] !== playing) {
-        toast.info('The queue has moved on since then')
+        toast.info(t('The queue has moved on since then'))
         return
       }
       // Anything queued since the snapshot stays, after the restored entries.

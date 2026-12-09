@@ -1,6 +1,7 @@
 import { artistLine, type StreamCandidate, type UnifiedTrack } from '@core/types'
 import type { YouTubeClient } from './youtube'
 import { collectListItems, listItemToCandidate } from '../providers/ytmusic/mapping'
+import { t } from '../i18n'
 
 /**
  * Words that mark an alternate rendition. A candidate carrying one the source
@@ -170,7 +171,7 @@ export class TrackMatcher {
       }
     }
     this.playable.delete(track.id)
-    throw new Error(`No playable upload for "${track.title}" (${failures.join(' | ')})`)
+    throw new Error(t('No playable upload for “{title}” ({details})', { title: track.title, details: failures.join(' | ') }))
   }
 
   /** Uploads acceptable for auto-play, best first. Rejects when nothing matches. */
@@ -232,7 +233,7 @@ export class TrackMatcher {
       .map((c) => ({ ...c, score: scoreCandidate(track, c) }))
       .sort((a, b) => b.score - a.score)
 
-    if (acceptable.length === 0) throw new Error(`No YouTube Music match for "${track.title}"`)
+    if (acceptable.length === 0) throw new Error(t('No YouTube Music match for “{title}”', { title: track.title }))
     this.remember(this.ranked, track.id, acceptable)
     return acceptable
   }

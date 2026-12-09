@@ -7,12 +7,13 @@ import { useLibraryStore } from '@/store/useLibraryStore'
 import { usePlayerStore } from '@/store/usePlayerStore'
 import { useSettingsStore } from '@/store/useSettingsStore'
 import { cx } from '@/lib/format'
+import { t, tn } from '@/i18n'
 
 const PLACEHOLDERS = {
-  both: 'Songs and artists on Spotify and YouTube Music',
-  spotify: 'Songs and artists on Spotify',
-  ytmusic: 'Songs and artists on YouTube Music'
-} as const
+  both: t('Songs and artists on Spotify and YouTube Music'),
+  spotify: t('Songs and artists on {service}', { service: 'Spotify' }),
+  ytmusic: t('Songs and artists on {service}', { service: 'YouTube Music' })
+}
 
 export function SearchView() {
   const search = useLibraryStore((s) => s.search)
@@ -39,7 +40,7 @@ export function SearchView() {
 
   return (
     <div className="px-8 pt-6 pb-10">
-      <h1 className="text-3xl font-extrabold tracking-tight">Search</h1>
+      <h1 className="text-3xl font-extrabold tracking-tight">{t('Search')}</h1>
       <div className="relative mt-5 max-w-2xl">
         <Search size={17} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-zinc-500" />
         <input
@@ -48,7 +49,7 @@ export function SearchView() {
           value={search.query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder={PLACEHOLDERS[sources]}
-          aria-label="Search"
+          aria-label={t('Search')}
           className="h-12 w-full rounded-full bg-white/[0.07] pr-12 pl-11 text-[15px] text-zinc-100 ring-1 ring-white/10 outline-none transition placeholder:text-zinc-500 focus:bg-white/10 focus:ring-white/25 [&::-webkit-search-cancel-button]:hidden"
         />
         {search.loading ? (
@@ -57,7 +58,7 @@ export function SearchView() {
           search.query && (
             <button
               type="button"
-              aria-label="Clear search"
+              aria-label={t('Clear search')}
               onClick={() => setQuery('')}
               className="absolute top-1/2 right-3 -translate-y-1/2 rounded-full p-1 text-zinc-500 hover:text-zinc-200"
             >
@@ -75,7 +76,9 @@ export function SearchView() {
               source="spotify"
               tracks={results.spotify}
               error={results.errors.spotify}
-              note={spotifyDemo ? 'Showing matches from the sample library — connect Spotify to search its full catalog.' : undefined}
+              note={
+                spotifyDemo ? t('Showing matches from the sample library — connect Spotify to search its full catalog.') : undefined
+              }
               query={search.query}
             />
           )}
@@ -83,8 +86,8 @@ export function SearchView() {
         </div>
       ) : search.loading ? (
         <div className={cx('mt-8 grid gap-6', showSpotify && showYt ? 'grid-cols-2' : 'max-w-4xl grid-cols-1')}>
-          {showSpotify && <TrackListSkeleton compact rows={6} label="Searching Spotify" />}
-          {showYt && <TrackListSkeleton compact rows={6} label="Searching YouTube Music" />}
+          {showSpotify && <TrackListSkeleton compact rows={6} label={t('Searching {service}', { service: 'Spotify' })} />}
+          {showYt && <TrackListSkeleton compact rows={6} label={t('Searching {service}', { service: 'YouTube Music' })} />}
         </div>
       ) : (
         <div className="mt-20 flex flex-col items-center gap-4 text-center text-sm text-zinc-500">
@@ -95,8 +98,8 @@ export function SearchView() {
           </div>
           <p className="max-w-sm leading-relaxed">
             {showSpotify && showYt
-              ? 'Results from both catalogs appear side by side. Add anything to a playlist to mix them.'
-              : `Only ${showSpotify ? 'Spotify' : 'YouTube Music'} results are shown — change that above.`}
+              ? t('Results from both catalogs appear side by side. Add anything to a playlist to mix them.')
+              : t('Only {service} results are shown — change that above.', { service: showSpotify ? 'Spotify' : 'YouTube Music' })}
           </p>
         </div>
       )}
@@ -105,7 +108,7 @@ export function SearchView() {
 }
 
 const SOURCE_CHOICES = [
-  { value: 'both', label: 'Both' },
+  { value: 'both', label: t('Both') },
   { value: 'spotify', label: 'Spotify' },
   { value: 'ytmusic', label: 'YouTube Music' }
 ] as const
@@ -115,7 +118,7 @@ function SourceChoice() {
   const sources = useSettingsStore((s) => s.settings?.searchSources ?? 'both')
   const update = useSettingsStore((s) => s.update)
   return (
-    <div role="radiogroup" aria-label="Search in" className="mt-3 flex items-center gap-1.5 text-[12.5px]">
+    <div role="radiogroup" aria-label={t('Search in')} className="mt-3 flex items-center gap-1.5 text-[12.5px]">
       {SOURCE_CHOICES.map((choice) => (
         <button
           key={choice.value}
@@ -147,10 +150,10 @@ interface ResultColumnProps {
 function ResultColumn({ source, tracks, error, note, query }: ResultColumnProps) {
   const startRadio = usePlayerStore((s) => s.startRadio)
   return (
-    <section aria-label={`${source === 'spotify' ? 'Spotify' : 'YouTube Music'} results`} className="min-w-0">
+    <section aria-label={t('{service} results', { service: source === 'spotify' ? 'Spotify' : 'YouTube Music' })} className="min-w-0">
       <header className="mb-3 flex items-center gap-2.5">
         <SourceBadge source={source} />
-        <span className="text-[13px] text-zinc-500 tabular-nums">{tracks.length} {tracks.length === 1 ? 'result' : 'results'}</span>
+        <span className="text-[13px] text-zinc-500 tabular-nums">{tn(tracks.length, '{n} result', '{n} results')}</span>
       </header>
       {note && <p className="mb-3 rounded-lg bg-white/[0.04] px-3 py-2 text-[12px] text-zinc-400">{note}</p>}
       {error && <p className="mb-3 rounded-lg bg-red-500/10 px-3 py-2 text-[12px] text-red-300">{error}</p>}
@@ -158,12 +161,12 @@ function ResultColumn({ source, tracks, error, note, query }: ResultColumnProps)
         <TrackList
           compact
           tracks={tracks}
-          context={{ label: `“${query}” on ${source === 'spotify' ? 'Spotify' : 'YT Music'}` }}
+          context={{ label: t('“{query}” on {service}', { query, service: source === 'spotify' ? 'Spotify' : 'YT Music' }) }}
           // A search result plays as a radio: the song, then music like it, not the other results.
           onPlayTrack={(track) => void startRadio(track, { quiet: true })}
         />
       ) : (
-        !error && <p className="py-8 text-center text-[13px] text-zinc-500">No matches.</p>
+        !error && <p className="py-8 text-center text-[13px] text-zinc-500">{t('No matches.')}</p>
       )}
     </section>
   )

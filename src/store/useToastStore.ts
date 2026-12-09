@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { t } from '@/i18n'
 
 export type ToastKind = 'info' | 'success' | 'error'
 
@@ -77,5 +78,5 @@ export const toast = {
   success: (message: string) => useToastStore.getState().push('success', message),
   error: (message: string) => useToastStore.getState().push('error', message),
   /** An info toast with an "Undo" button. */
-  undoable: (message: string, undo: () => void) => useToastStore.getState().push('info', message, { label: 'Undo', run: undo })
+  undoable: (message: string, undo: () => void) => useToastStore.getState().push('info', message, { label: t('Undo'), run: undo })
 }

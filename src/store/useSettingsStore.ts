@@ -4,6 +4,7 @@ import { toast } from './useToastStore'
 import { isCompanionId, isCompanionLook, type CompanionId, type CompanionLook } from '@/components/cozy/Companion'
 import { isSceneChoice, type SceneChoice } from '@/components/cozy/scenes'
 import { errorText, readStorage, writeStorage } from '@/lib/util'
+import { t } from '@/i18n'
 
 const QUEUE_KEY = 'spotitube.queueOpen'
 const MINI_SIZE_KEY = 'spotitube.miniSize'
@@ -99,7 +100,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         return
       } catch (error) {
         if (attempt >= 3) {
-          toast.error(`Could not load settings: ${errorText(error)}`)
+          toast.error(t('Could not load settings: {error}', { error: errorText(error) }))
           return
         }
         await new Promise((resolve) => window.setTimeout(resolve, 1000 * attempt))
@@ -113,7 +114,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       set({ settings })
       if (patch.spotifyClientId !== undefined) await get().refreshAuth()
     } catch (error) {
-      toast.error(`Could not save settings: ${errorText(error)}`)
+      toast.error(t('Could not save settings: {error}', { error: errorText(error) }))
     }
   },
 
@@ -130,7 +131,11 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     try {
       const auth = await window.electronAPI.auth.connectSpotify()
       set({ auth })
-      toast.success(`Spotify connected${auth.spotify.displayName ? ` as ${auth.spotify.displayName}` : ''}`)
+      toast.success(
+        auth.spotify.displayName
+          ? t('{service} connected as {name}', { service: 'Spotify', name: auth.spotify.displayName })
+          : t('{service} connected', { service: 'Spotify' })
+      )
     } catch (error) {
       toast.error(errorText(error))
     } finally {
@@ -140,7 +145,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
 
   async disconnectSpotify() {
     set({ auth: await window.electronAPI.auth.disconnectSpotify() })
-    toast.info('Spotify disconnected')
+    toast.info(t('{service} disconnected', { service: 'Spotify' }))
   },
 
   async connectYouTubeMusic(cookie) {
@@ -148,7 +153,11 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     try {
       const auth = await window.electronAPI.auth.connectYouTubeMusic(cookie)
       set({ auth })
-      toast.success(`YouTube Music connected${auth.ytmusic.displayName ? ` as ${auth.ytmusic.displayName}` : ''}`)
+      toast.success(
+        auth.ytmusic.displayName
+          ? t('{service} connected as {name}', { service: 'YouTube Music', name: auth.ytmusic.displayName })
+          : t('{service} connected', { service: 'YouTube Music' })
+      )
       return true
     } catch (error) {
       toast.error(errorText(error))
@@ -160,7 +169,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
 
   async disconnectYouTubeMusic() {
     set({ auth: await window.electronAPI.auth.disconnectYouTubeMusic() })
-    toast.info('YouTube Music disconnected')
+    toast.info(t('{service} disconnected', { service: 'YouTube Music' }))
   },
 
   async setMiniMode(enabled) {
@@ -198,7 +207,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       set({ cozyCompanionImage: url })
       get().setCozyCompanion('custom')
     } catch (error) {
-      toast.error(`Couldn't use that picture: ${errorText(error)}`)
+      toast.error(t("Couldn't use that picture: {error}", { error: errorText(error) }))
     }
   },
 
@@ -208,7 +217,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       set({ cozyCompanionImage: null })
       if (get().cozyCompanion === 'custom') get().setCozyCompanion('girl')
     } catch (error) {
-      toast.error(`Couldn't remove the picture: ${errorText(error)}`)
+      toast.error(t("Couldn't remove the picture: {error}", { error: errorText(error) }))
     }
   },
 

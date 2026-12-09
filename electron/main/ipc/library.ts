@@ -7,6 +7,7 @@ import type { HybridProvider } from '../providers/hybrid/HybridProvider'
 import type { YouTubeClient } from '../services/youtube'
 import { getSettings, setProfileName, updateSettings } from '../services/store'
 import { broadcast, handle, requireString, requireTrack } from './handle'
+import { t } from '../i18n'
 
 interface LibraryIpcDeps {
   registry: ProviderRegistry
@@ -30,7 +31,7 @@ function requireRef(value: unknown): { id?: string; name: string; artist?: strin
 
 function hybridSourceId(playlistId: unknown): string {
   const { providerId, sourcePlaylistId } = parsePlaylistId(requireString(playlistId, 'playlistId'))
-  if (providerId !== 'hybrid') throw new Error('Only SpotiTube Hybrid playlists can be edited here')
+  if (providerId !== 'hybrid') throw new Error(t('Only your own SpotiTube playlists can be edited here'))
   return sourcePlaylistId
 }
 

@@ -3,6 +3,7 @@ import { motion } from 'framer-motion'
 import { artistLine } from '@core/types'
 import { Artwork } from '@/components/ui/Artwork'
 import { EASE } from './parts'
+import { t } from '@/i18n'
 import { usePlayerStore } from '@/store/usePlayerStore'
 import { useAudioEngineStore } from '@/store/useAudioEngineStore'
 import { useEmbedLayoutStore } from '@/store/useEmbedLayoutStore'
@@ -50,7 +51,7 @@ export function NowSpinning({ onSize }: { onSize: (size: { width: number; height
       <div className="flex max-w-[300px] items-center gap-3 px-3 py-2.5">
         {!embed && <Artwork src={current.artworkUrl} alt="" className="size-10 shrink-0" />}
         <div className="min-w-0">
-          <p className="text-[9.5px] font-bold tracking-[0.25em] text-white/45 uppercase">Now playing</p>
+          <p className="text-[9.5px] font-bold tracking-[0.25em] text-white/45 uppercase">{t('Now playing')}</p>
           <p className="truncate text-[13px] font-semibold">{current.title}</p>
           <p className="truncate text-[12px] text-white/55">{artistLine(current)}</p>
         </div>

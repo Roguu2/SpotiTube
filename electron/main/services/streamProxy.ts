@@ -7,6 +7,7 @@ import { lookup as dnsLookup, type LookupAddress } from 'node:dns'
 import { cleanStreamTitle } from './streamTitle'
 import { renderSynthPreview } from './synth'
 import { errorMessage } from './http'
+import { t } from '../i18n'
 
 /** googlevideo throttles large single requests; fetch upstream in bounded slices. */
 const UPSTREAM_CHUNK = 1024 * 1024
@@ -215,9 +216,9 @@ async function openStation(url: string, signal: AbortSignal): Promise<IncomingMe
   const type = response.headers['content-type'] ?? ''
   if (!isPlaylist(type, url)) return response
   const text = await readSmall(response)
-  if (text.includes('#EXT-X-')) throw new Error('This station only streams in HLS, which SpotiTube cannot play')
+  if (text.includes('#EXT-X-')) throw new Error(t('This station only streams in HLS, which SpotiTube cannot play'))
   const inner = /^(?:File\d+=)?\s*(https?:\/\/\S+)/im.exec(text)?.[1]
-  if (!inner) throw new Error("The station's playlist has no stream in it")
+  if (!inner) throw new Error(t("The station's playlist has no stream in it"))
   return openLive(inner, signal)
 }
 

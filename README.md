@@ -94,7 +94,9 @@ It works straight away with sample playlists, and you can connect your own accou
 - **Likes** — the heart in the player bar, Now playing and the mini player saves songs to a **Liked songs** playlist
   (it syncs like any of your playlists) and, when the account is connected, to Spotify's Liked Songs or your YouTube
   Music likes. Spotify accounts connected before 0.4 need to reconnect once to allow it. In *Settings → Playback* you
-  can send hearts to one of your own playlists instead, so no separate Liked songs playlist is made.
+  can send hearts to any playlist instead — one of your own, or one in your Spotify or YouTube Music account — so no
+  separate Liked songs playlist is made (a song that playlist can't hold still goes to Liked songs).
+- **English or Polish** — SpotiTube follows your system's language, or pick one in *Settings → App & window*.
 - **My playlists** — mix tracks from both services into local SpotiTube playlists (hover a song and click **+**, or
   right-click it). A single click on a song plays it.
 - **Side-by-side search** across both catalogs, or just one: the *Both / Spotify / YouTube Music* switch under the

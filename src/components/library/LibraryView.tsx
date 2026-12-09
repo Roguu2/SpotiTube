@@ -7,12 +7,13 @@ import { Button } from '@/components/ui/IconButton'
 import { useLibraryStore, type LibraryFilter } from '@/store/useLibraryStore'
 import { useSettingsStore } from '@/store/useSettingsStore'
 import { cx } from '@/lib/format'
+import { t } from '@/i18n'
 
 const TABS: { id: LibraryFilter; label: string; icon: React.ReactNode }[] = [
-  { id: 'all', label: 'All Playlists', icon: <LayoutGrid size={14} /> },
-  { id: 'spotify', label: 'Spotify Only', icon: <SourceIcon source="spotify" size={14} /> },
-  { id: 'ytmusic', label: 'YT Music Only', icon: <SourceIcon source="ytmusic" size={14} /> },
-  { id: 'split', label: 'Split View', icon: <Columns2 size={14} /> }
+  { id: 'all', label: t('All Playlists'), icon: <LayoutGrid size={14} /> },
+  { id: 'spotify', label: t('Spotify Only'), icon: <SourceIcon source="spotify" size={14} /> },
+  { id: 'ytmusic', label: t('YT Music Only'), icon: <SourceIcon source="ytmusic" size={14} /> },
+  { id: 'split', label: t('Split View'), icon: <Columns2 size={14} /> }
 ]
 
 const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-4'
@@ -40,13 +41,13 @@ export function LibraryView() {
     <div className="px-8 pt-6 pb-10">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-extrabold tracking-tight">Your Library</h1>
-          <p className="mt-1 text-[14px] text-zinc-400">Spotify and YouTube Music, side by side.</p>
+          <h1 className="text-3xl font-extrabold tracking-tight">{t('Your Library')}</h1>
+          <p className="mt-1 text-[14px] text-zinc-400">{t('Spotify and YouTube Music, side by side.')}</p>
         </div>
-        {loading && <LoaderCircle className="animate-spin text-zinc-500" size={18} aria-label="Loading library" />}
+        {loading && <LoaderCircle className="animate-spin text-zinc-500" size={18} aria-label={t('Loading library')} />}
       </header>
 
-      <nav role="tablist" aria-label="Library filter" className="mt-5 flex flex-wrap gap-2">
+      <nav role="tablist" aria-label={t('Library filter')} className="mt-5 flex flex-wrap gap-2">
         {TABS.map((tab) => (
           <button
             key={tab.id}
@@ -76,16 +77,16 @@ export function LibraryView() {
 
       {error && (
         <div className="mt-6 flex items-center justify-between rounded-xl bg-red-500/10 px-4 py-3 text-sm text-red-300 ring-1 ring-red-500/25">
-          <span>Could not load your library: {error}</span>
+          <span>{t('Could not load your library: {error}', { error })}</span>
           <Button size="sm" variant="danger" onClick={() => void loadLibrary()}>
-            Retry
+            {t('Retry')}
           </Button>
         </div>
       )}
 
       <div className="mt-6">
         {!loaded && !playlists.length ? (
-          <div className={GRID} role="status" aria-label="Loading library">
+          <div className={GRID} role="status" aria-label={t('Loading library')}>
             {Array.from({ length: 8 }, (_, i) => (
               <div key={i} className="rounded-xl bg-white/[0.03] p-3" style={{ opacity: 1 - i / 10 }}>
                 <div className="aspect-square animate-pulse rounded-lg bg-white/[0.06]" />
@@ -112,18 +113,18 @@ export function LibraryView() {
           playlists.length > 0 && (
             <div className="flex flex-col items-center gap-3 py-16 text-center text-sm text-zinc-500">
               <SourceIcon source={filter === 'spotify' ? 'spotify' : 'ytmusic'} size={26} />
-              No {filter === 'spotify' ? 'Spotify' : 'YouTube Music'} playlists here yet.
+              {t('No {service} playlists here yet.', { service: filter === 'spotify' ? 'Spotify' : 'YouTube Music' })}
               <Button size="sm" variant="secondary" onClick={() => openSettings(true)}>
-                Accounts in Settings
+                {t('Accounts in Settings')}
               </Button>
             </div>
           )
         )}
         {loaded && playlists.length === 0 && !error && (
           <div className="flex flex-col items-center gap-3 py-16 text-center text-sm text-zinc-500">
-            No playlists yet. Connect an account to bring them in.
+            {t('No playlists yet. Connect an account to bring them in.')}
             <Button size="sm" variant="secondary" onClick={() => openSettings(true)}>
-              Open Settings
+              {t('Open Settings')}
             </Button>
           </div>
         )}
@@ -155,18 +156,21 @@ function HybridSection({ playlists }: { playlists: UnifiedPlaylist[] }) {
 
   const create = async (): Promise<void> => {
     const count = playlists.length + 1
-    const playlist = await createHybrid(`My playlist ${count}`)
+    const playlist = await createHybrid(t('My playlist {count}', { count }))
     if (playlist) navigate({ kind: 'playlist', playlistId: playlist.id })
   }
+  const [hintBefore, hintAfter] = t(
+    'Your own playlists can mix songs from Spotify and YouTube Music. Hover a song and click {plus} (or right-click it) to add it to one.'
+  ).split('{plus}')
 
   return (
-    <section aria-label="My playlists">
+    <section aria-label={t('My playlists')}>
       <div className="mb-3 flex items-center justify-between">
         <h2 className="flex items-center gap-2.5 text-xl font-bold tracking-tight">
-          My playlists
+          {t('My playlists')}
         </h2>
         <Button size="sm" variant="ghost" onClick={() => void create()}>
-          <Plus size={14} /> New playlist
+          <Plus size={14} /> {t('New playlist')}
         </Button>
       </div>
       {playlists.length ? (
@@ -177,8 +181,9 @@ function HybridSection({ playlists }: { playlists: UnifiedPlaylist[] }) {
         </div>
       ) : (
         <p className="rounded-xl border border-dashed border-white/10 px-4 py-5 text-[13px] text-zinc-500">
-          Your own playlists can mix songs from Spotify and YouTube Music. Hover a song and click{' '}
-          <span className="font-medium text-zinc-300">+</span> (or right-click it) to add it to one.
+          {hintBefore}
+          <span className="font-medium text-zinc-300">+</span>
+          {hintAfter}
         </p>
       )}
     </section>
@@ -206,7 +211,7 @@ function SplitView({ spotify, ytmusic, hybrid }: { spotify: UnifiedPlaylist[]; y
           </h2>
           {status && !status.authenticated && (
             <button type="button" onClick={() => openSettings(true)} className="text-[12px] text-zinc-400 underline-offset-2 hover:text-zinc-200 hover:underline">
-              Connect {label}
+              {t('Connect {service}', { service: label })}
             </button>
           )}
         </header>

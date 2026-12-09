@@ -12,9 +12,10 @@ import { seasonYear, useRecapStore } from '@/store/useRecapStore'
 import { useAudioEngineStore } from '@/store/useAudioEngineStore'
 import { EqualizerBars } from '@/components/ui/EqualizerBars'
 import { cx, formatTrackCount } from '@/lib/format'
+import { t } from '@/i18n'
 
 const FILTERS: { id: Exclude<LibraryFilter, 'split'>; label: string }[] = [
-  { id: 'all', label: 'All' },
+  { id: 'all', label: t('All') },
   { id: 'spotify', label: 'Spotify' },
   { id: 'ytmusic', label: 'YT Music' }
 ]
@@ -49,32 +50,32 @@ export function Sidebar() {
   }
 
   return (
-    <aside ref={asideRef} aria-label="Sidebar" className="flex w-64 shrink-0 flex-col border-r border-white/5 bg-black/20">
+    <aside ref={asideRef} aria-label={t('Sidebar')} className="flex w-64 shrink-0 flex-col border-r border-white/5 bg-black/20">
       <nav className="space-y-0.5 p-3">
         <NavButton icon={<Library size={18} />} active={view.kind === 'library'} onClick={() => navigate({ kind: 'library' })}>
-          Library
+          {t('Library')}
         </NavButton>
         <NavButton icon={<Search size={18} />} active={view.kind === 'search'} onClick={() => navigate({ kind: 'search' })}>
-          Search
+          {t('Search')}
         </NavButton>
         <NavButton icon={<Compass size={18} />} active={view.kind === 'discover'} onClick={() => navigate({ kind: 'discover' })}>
-          Discover
+          {t('Discover')}
         </NavButton>
         <NavButton icon={<RadioTower size={18} />} active={view.kind === 'radio'} onClick={() => navigate({ kind: 'radio' })}>
-          Radio
+          {t('Radio')}
         </NavButton>
         <NavButton icon={<History size={18} />} active={view.kind === 'history'} onClick={() => navigate({ kind: 'history' })}>
-          Recently played
+          {t('Recently played')}
         </NavButton>
         <RecapButton />
       </nav>
 
       <div className="flex items-center justify-between px-5 pt-2 pb-2">
-        <span className="text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">Playlists</span>
+        <span className="text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">{t('Playlists')}</span>
         <button
           type="button"
-          aria-label="New playlist"
-          title="New playlist"
+          aria-label={t('New playlist')}
+          title={t('New playlist')}
           onClick={() => setCreating(true)}
           className="flex size-7 items-center justify-center rounded-full text-zinc-500 transition hover:bg-white/10 hover:text-zinc-200 active:scale-95"
         >
@@ -82,7 +83,7 @@ export function Sidebar() {
         </button>
       </div>
 
-      <div role="tablist" aria-label="Playlist source" className="flex gap-1 px-4 pb-2">
+      <div role="tablist" aria-label={t('Playlist source')} className="flex gap-1 px-4 pb-2">
         {FILTERS.map((f) => (
           <button
             key={f.id}
@@ -115,8 +116,8 @@ export function Sidebar() {
             onChange={(e) => setName(e.target.value)}
             onBlur={() => !name.trim() && setCreating(false)}
             onKeyDown={(e) => e.key === 'Escape' && setCreating(false)}
-            placeholder="New playlist"
-            aria-label="New playlist name"
+            placeholder={t('New playlist')}
+            aria-label={t('New playlist name')}
             className="h-8 w-full rounded-md bg-black/40 px-2.5 text-[13px] ring-1 ring-white/15 outline-none placeholder:text-zinc-600 focus:ring-white/30"
           />
         </form>
@@ -142,14 +143,16 @@ export function Sidebar() {
           onClick={() => openSettings(true)}
           className="flex flex-1 items-center gap-2.5 rounded-lg px-2 py-1.5 text-[13px] font-medium text-zinc-400 transition hover:bg-white/6 hover:text-zinc-100"
         >
-          <Settings size={17} /> Settings
+          <Settings size={17} /> {t('Settings')}
         </button>
         {providers
           .filter((p) => p.providerId !== 'hybrid')
           .map((p) => (
             <span
               key={p.providerId}
-              title={`${p.providerId === 'spotify' ? 'Spotify' : 'YouTube Music'}: ${p.authenticated ? 'connected' : 'sample library'}`}
+              title={t(p.authenticated ? '{service}: connected' : '{service}: sample library', {
+                service: p.providerId === 'spotify' ? 'Spotify' : 'YouTube Music'
+              })}
               className={cx('rounded-full', !p.authenticated && 'opacity-40 grayscale')}
             >
               <SourceBadge source={p.providerId} variant="dot" />
@@ -179,7 +182,7 @@ function RecapButton() {
       className="group mt-2 flex w-full items-center gap-3 rounded-lg bg-gradient-to-r from-fuchsia-600/80 via-purple-600/80 to-indigo-600/80 px-3 py-2 text-[14px] font-bold text-white shadow-lg shadow-purple-900/30 transition hover:brightness-115 active:scale-[0.98]"
     >
       <Sparkles size={18} className="transition-transform duration-200 group-hover:rotate-12" />
-      Your {year} Recap
+      {t('Your {year} Recap', { year })}
     </button>
   )
 }

@@ -14,6 +14,7 @@ import { useSettingsStore } from '@/store/useSettingsStore'
 import { useRadioStore } from '@/store/useRadioStore'
 import { cx, formatDurationMs } from '@/lib/format'
 import { isRadio } from '@/lib/radio'
+import { t } from '@/i18n'
 
 export const QUEUE_PANEL_WIDTH = 360
 
@@ -23,7 +24,7 @@ export function QueuePanel() {
 
   return (
     <motion.aside
-      aria-label="Queue"
+      aria-label={t('Queue')}
       initial={{ width: 0, opacity: 0 }}
       animate={{ width: QUEUE_PANEL_WIDTH, opacity: 1 }}
       exit={{ width: 0, opacity: 0 }}
@@ -32,8 +33,8 @@ export function QueuePanel() {
     >
       <div className="flex h-full flex-col" style={{ width: QUEUE_PANEL_WIDTH }}>
         <header className="flex items-center justify-between px-5 pt-4 pb-3">
-          <h2 className="text-[15px] font-semibold">Queue</h2>
-          <IconButton label="Close queue" size="sm" onClick={() => close(false)}>
+          <h2 className="text-[15px] font-semibold">{t('Queue')}</h2>
+          <IconButton label={t('Close queue')} size="sm" onClick={() => close(false)}>
             <X size={16} />
           </IconButton>
         </header>
@@ -67,15 +68,15 @@ function NowPlayingSection() {
     return (
       <div className="flex flex-col items-center px-6 py-16 text-center text-zinc-500">
         <ListMusic size={28} strokeWidth={1.5} />
-        <p className="mt-3 text-[13px]">Nothing playing yet.</p>
-        <p className="mt-1 text-[12px] text-zinc-600">Start a playlist, or use “Add to queue” on any track.</p>
+        <p className="mt-3 text-[13px]">{t('Nothing playing yet.')}</p>
+        <p className="mt-1 text-[12px] text-zinc-600">{t('Start a playlist, or use “Add to queue” on any track.')}</p>
       </div>
     )
   }
 
   return (
-    <section aria-label="Now playing">
-      <SectionTitle>Now playing</SectionTitle>
+    <section aria-label={t('Now playing')}>
+      <SectionTitle>{t('Now playing')}</SectionTitle>
       <div className="rounded-xl bg-white/[0.04] p-2.5 ring-1 ring-white/6">
         <div className="flex items-center gap-3">
           <Artwork src={current.artworkUrl} alt="" className="size-12" />
@@ -97,7 +98,7 @@ function NowPlayingSection() {
           onClick={() => setVersionsOpen((o) => !o)}
           className="mt-2.5 flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-[12px] text-zinc-400 transition hover:bg-white/6 hover:text-zinc-200"
         >
-          Change version (live, remix, slowed…)
+          {t('Change version (live, remix, slowed…)')}
           {versionsOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
         </button>}
         {versionsOpen && !isRadio(current) && (
@@ -106,7 +107,7 @@ function NowPlayingSection() {
           </div>
         )}
       </div>
-      {context && <p className="mt-2 truncate px-2 text-[11.5px] text-zinc-500">Playing from {context.label}</p>}
+      {context && <p className="mt-2 truncate px-2 text-[11.5px] text-zinc-500">{t('Playing from {name}', { name: context.label })}</p>}
     </section>
   )
 }
@@ -143,6 +144,8 @@ function UpNextSection() {
 
   if (!current) return null
 
+  const [emptyBefore, emptyAfter = ''] = t('Nothing up next. Use {action} on any track.').split('{action}')
+
   const onDragOver = (event: DragEvent<HTMLLIElement>, orderPosition: number): void => {
     if (dragFrom === null) return
     event.preventDefault()
@@ -161,29 +164,31 @@ function UpNextSection() {
   }
 
   return (
-    <section aria-label="Up next" className="mt-4">
+    <section aria-label={t('Up next')} className="mt-4">
       <SectionTitle
         aside={
           upcoming.length > 0 && (
             <div className="flex gap-1">
               {hasQueued && (
                 <button type="button" onClick={() => clearQueue('queued')} className="rounded px-1.5 py-0.5 text-[11px] text-zinc-500 hover:bg-white/6 hover:text-zinc-200">
-                  Clear queued
+                  {t('Clear queued')}
                 </button>
               )}
               <button type="button" onClick={() => clearQueue('all')} className="rounded px-1.5 py-0.5 text-[11px] text-zinc-500 hover:bg-white/6 hover:text-zinc-200">
-                Clear all
+                {t('Clear all')}
               </button>
             </div>
           )
         }
       >
-        Next up {upcoming.length > 0 && <span className="ml-1 text-zinc-600 tabular-nums">{upcoming.length}</span>}
+        {t('Next up')} {upcoming.length > 0 && <span className="ml-1 text-zinc-600 tabular-nums">{upcoming.length}</span>}
       </SectionTitle>
 
       {upcoming.length === 0 ? (
         <p className="px-2 py-6 text-center text-[12.5px] text-zinc-500">
-          Nothing up next. Use <span className="text-zinc-300">Add to queue</span> on any track.
+          {emptyBefore}
+          <span className="text-zinc-300">{t('Add to queue')}</span>
+          {emptyAfter}
         </p>
       ) : (
         <ol onDragLeave={(e) => e.currentTarget === e.target && setDropAt(null)}>
@@ -197,7 +202,7 @@ function UpNextSection() {
                 >
                   <InfinityIcon size={13} className="shrink-0" />
                   <span className="truncate">
-                    Autoplay{autoplaySeed ? ` · similar to ${autoplaySeed.title}` : ''}
+                    {autoplaySeed ? t('Autoplay · similar to {title}', { title: autoplaySeed.title }) : t('Autoplay')}
                   </span>
                 </li>
               )}
@@ -305,7 +310,7 @@ const QueueRow = memo(function QueueRow({
         <Artwork src={track.artworkUrl} alt="" className="size-9 transition duration-200 ease-out group-hover:scale-[1.06] group-hover:shadow-lg group-hover:shadow-black/50" />
         <button
           type="button"
-          aria-label={`Play ${track.title}`}
+          aria-label={t('Play {title}', { title: track.title })}
           onClick={onPlay}
           className="absolute inset-0 hidden items-center justify-center rounded-md bg-black/55 text-white group-hover:flex"
         >
@@ -316,10 +321,10 @@ const QueueRow = memo(function QueueRow({
         <div className="truncate text-[13px] font-medium text-zinc-100">{track.title}</div>
         <div className="flex min-w-0 items-center gap-1.5">
           {queued && (
-            <span className="shrink-0 rounded-full bg-white/10 px-1.5 py-px text-[9.5px] font-semibold text-zinc-300">Queued</span>
+            <span className="shrink-0 rounded-full bg-white/10 px-1.5 py-px text-[9.5px] font-semibold text-zinc-300">{t('Queued')}</span>
           )}
           {suggested && (
-            <span className="shrink-0 rounded-full bg-sky-400/15 px-1.5 py-px text-[9.5px] font-semibold text-sky-300">Autoplay</span>
+            <span className="shrink-0 rounded-full bg-sky-400/15 px-1.5 py-px text-[9.5px] font-semibold text-sky-300">{t('Autoplay')}</span>
           )}
           <span className="truncate text-[11.5px] text-zinc-500">{artistLine(track)}</span>
         </div>
@@ -327,8 +332,8 @@ const QueueRow = memo(function QueueRow({
       <span className="shrink-0 text-[11.5px] text-zinc-500 tabular-nums group-focus-within:hidden group-hover:hidden">{formatDurationMs(track.durationMs)}</span>
       <button
         type="button"
-        aria-label={`Remove ${track.title} from queue`}
-        title="Remove from queue"
+        aria-label={t('Remove {title} from queue', { title: track.title })}
+        title={t('Remove from queue')}
         onClick={onRemove}
         className="hidden size-7 shrink-0 items-center justify-center rounded-full text-zinc-400 hover:bg-white/10 hover:text-zinc-100 group-hover:flex group-focus-within:flex"
       >
@@ -346,23 +351,23 @@ function AutoplaySwitch() {
   const setAutoplayEnabled = usePlayerStore((s) => s.setAutoplayEnabled)
 
   const hint = !enabled
-    ? 'Playback stops when the queue runs out.'
+    ? t('Playback stops when the queue runs out.')
     : repeat !== 'off'
-      ? 'Paused while repeat is on.'
-      : 'When the queue runs out, similar tracks keep playing.'
+      ? t('Paused while repeat is on.')
+      : t('When the queue runs out, similar tracks keep playing.')
 
   return (
     <div className="mt-4 flex items-center gap-3 rounded-xl bg-white/[0.03] px-3 py-2.5 ring-1 ring-white/6">
       {loading ? (
-        <LoaderCircle size={16} className="shrink-0 animate-spin text-zinc-400" aria-label="Finding similar tracks" />
+        <LoaderCircle size={16} className="shrink-0 animate-spin text-zinc-400" aria-label={t('Finding similar tracks')} />
       ) : (
         <InfinityIcon size={16} className="shrink-0 text-zinc-400" />
       )}
       <div className="min-w-0 flex-1">
-        <div className="text-[12.5px] font-medium text-zinc-200">Autoplay</div>
+        <div className="text-[12.5px] font-medium text-zinc-200">{t('Autoplay')}</div>
         <div className="text-[11px] text-zinc-500">{hint}</div>
       </div>
-      <Switch checked={enabled} onChange={(on) => void setAutoplayEnabled(on)} label="Autoplay similar tracks" />
+      <Switch checked={enabled} onChange={(on) => void setAutoplayEnabled(on)} label={t('Autoplay similar tracks')} />
     </div>
   )
 }

@@ -6,8 +6,10 @@ import {
   type UnifiedPlaylist,
   type UnifiedTrack
 } from '@core/types'
-import { getHybridPlaylists, getSettings, saveHybridPlaylists, type HybridPlaylistRecord } from '../../services/store'
+import { getHybridPlaylists, saveHybridPlaylists, type HybridPlaylistRecord } from '../../services/store'
 import { gradientArtwork } from '../demo/artwork'
+import { likesTarget } from '../../services/likesTarget'
+import { t } from '../../i18n'
 
 const MAX_NAME_LENGTH = 100
 /** The playlist hearts go into. Fixed, so every synced computer agrees on it. */
@@ -15,7 +17,7 @@ export const LIKED_PLAYLIST_ID = 'liked'
 
 function cleanName(name: string): string {
   const trimmed = name.trim().slice(0, MAX_NAME_LENGTH)
-  if (!trimmed) throw new Error('Playlist name cannot be empty')
+  if (!trimmed) throw new Error(t('Playlist name cannot be empty'))
   return trimmed
 }
 
@@ -98,12 +100,12 @@ export class HybridProvider implements IMusicProvider {
   }
 
   /**
-   * The playlist hearts go into: the one picked in Settings while it still exists,
-   * otherwise the built-in Liked songs.
+   * The SpotiTube playlist hearts go into: your own one picked in Settings while it still exists,
+   * otherwise the built-in Liked songs (also where hearts land that a Spotify or YouTube target can't hold).
    */
   likesPlaylistId(): string {
-    const chosen = getSettings().likesPlaylistId
-    return chosen && getHybridPlaylists().some((p) => p.id === chosen) ? chosen : LIKED_PLAYLIST_ID
+    const target = likesTarget()
+    return target?.kind === 'own' && getHybridPlaylists().some((p) => p.id === target.id) ? target.id : LIKED_PLAYLIST_ID
   }
 
   /** Ids of the tracks in the hearts playlist. */
@@ -141,7 +143,7 @@ export class HybridProvider implements IMusicProvider {
 
   private find(sourcePlaylistId: string): HybridPlaylistRecord {
     const record = getHybridPlaylists().find((p) => p.id === sourcePlaylistId)
-    if (!record) throw new Error('Hybrid playlist not found')
+    if (!record) throw new Error(t('Playlist not found'))
     return record
   }
 
@@ -155,7 +157,7 @@ export class HybridProvider implements IMusicProvider {
       updated = { ...update(p), updatedAt: Date.now() }
       return updated
     })
-    if (!updated) throw new Error('Hybrid playlist not found')
+    if (!updated) throw new Error(t('Playlist not found'))
     saveHybridPlaylists(playlists)
     return toUnified(updated)
   }

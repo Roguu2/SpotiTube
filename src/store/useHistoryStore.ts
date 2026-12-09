@@ -3,6 +3,7 @@ import type { PlayContext, PlayRecord } from '@core/ipc'
 import type { UnifiedTrack } from '@core/types'
 import { toast } from './useToastStore'
 import { errorText } from '@/lib/util'
+import { t } from '@/i18n'
 
 /** Kept in sync with the main-process cap so the in-memory list matches the file. */
 const MAX_PLAYS = 500
@@ -26,7 +27,7 @@ export const useHistoryStore = create<HistoryState>((set, get) => ({
       set({ plays: await window.electronAPI.history.get(), loaded: true })
     } catch (error) {
       set({ loaded: true })
-      toast.error(`Could not load listening history: ${errorText(error)}`)
+      toast.error(t('Could not load listening history: {error}', { error: errorText(error) }))
     }
   },
 
@@ -42,9 +43,9 @@ export const useHistoryStore = create<HistoryState>((set, get) => ({
     try {
       await window.electronAPI.history.clear()
       set({ plays: [] })
-      toast.info('Listening history cleared')
+      toast.info(t('Listening history cleared'))
     } catch (error) {
-      toast.error(`Could not clear history: ${errorText(error)}`)
+      toast.error(t('Could not clear history: {error}', { error: errorText(error) }))
     }
   }
 }))

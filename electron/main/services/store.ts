@@ -50,7 +50,8 @@ const DEFAULT_SETTINGS: PersistedSettings = {
   trackNotifications: false,
   ytmusicSync: false,
   likesPlaylistId: '',
-  searchSources: 'both'
+  searchSources: 'both',
+  language: 'auto'
 }
 
 /** Settings that are plain switches; a patch may only set them to true or false. */
@@ -123,6 +124,7 @@ export function updateSettings(patch: AppSettingsPatch): AppSettings {
   if (patch.searchSources === 'both' || patch.searchSources === 'spotify' || patch.searchSources === 'ytmusic') {
     next.searchSources = patch.searchSources
   }
+  if (patch.language === 'auto' || patch.language === 'en' || patch.language === 'pl') next.language = patch.language
   store.set('settings', next)
   return getSettings()
 }

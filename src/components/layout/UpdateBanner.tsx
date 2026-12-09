@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { ArrowDownToLine, RotateCw } from 'lucide-react'
 import { useUpdateStore } from '@/store/useUpdateStore'
+import { t } from '@/i18n'
 
 /** Sidebar card that appears while an update is available, downloading or ready to install. */
 export function UpdateBanner() {
@@ -21,7 +22,7 @@ export function UpdateBanner() {
           role="status"
         >
           <p className="text-[12.5px] font-semibold text-zinc-100">
-            {update.status === 'downloaded' ? 'Update ready' : 'Update available'}
+            {update.status === 'downloaded' ? t('Update ready') : t('Update available')}
             <span className="ml-1.5 font-normal text-zinc-400">v{update.version}</span>
           </p>
 
@@ -34,7 +35,7 @@ export function UpdateBanner() {
                 />
               </div>
               <p className="mt-1 text-[11px] text-zinc-500 tabular-nums">
-                Downloading… {Math.round(update.progress?.percent ?? 0)}%
+                {t('Downloading… {percent}%', { percent: Math.round(update.progress?.percent ?? 0) })}
               </p>
             </div>
           )}
@@ -45,7 +46,7 @@ export function UpdateBanner() {
               onClick={() => void download()}
               className="mt-2 inline-flex h-7 items-center gap-1.5 rounded-md bg-white/10 px-2.5 text-[12px] font-medium text-zinc-100 hover:bg-white/15"
             >
-              <ArrowDownToLine size={13} /> Download
+              <ArrowDownToLine size={13} /> {t('Download')}
             </button>
           )}
 
@@ -55,7 +56,7 @@ export function UpdateBanner() {
               onClick={() => void install()}
               className="mt-2 inline-flex h-7 items-center gap-1.5 rounded-md bg-spotify px-2.5 text-[12px] font-semibold text-black hover:bg-spotify-bright"
             >
-              <RotateCw size={13} /> Restart to update
+              <RotateCw size={13} /> {t('Restart to update')}
             </button>
           )}
         </motion.div>

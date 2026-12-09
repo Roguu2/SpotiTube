@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { registerEndOfTrackGuard, usePlayerStore } from './usePlayerStore'
 import { toast } from './useToastStore'
+import { t, tn } from '@/i18n'
 
 export type SleepTimer = { kind: 'minutes'; endsAt: number } | { kind: 'end-of-track' }
 
@@ -31,25 +32,25 @@ export const useSleepTimerStore = create<SleepTimerState>((set, get) => ({
     }
     if (choice === 'end-of-track') {
       set({ timer: { kind: 'end-of-track' } })
-      toast.info('Playback will stop after this track')
+      toast.info(t('Playback will stop after this track'))
       return
     }
     set({ timer: { kind: 'minutes', endsAt: Date.now() + choice * 60_000 } })
-    toast.info(`Playback will stop in ${choice} minutes`)
+    toast.info(tn(choice, 'Playback will stop in {n} minute', 'Playback will stop in {n} minutes'))
     ticker = window.setInterval(() => {
       const timer = get().timer
       if (timer?.kind !== 'minutes' || Date.now() < timer.endsAt) return
       stopTicker()
       set({ timer: null })
       usePlayerStore.getState().pause()
-      toast.info('Sleep timer: playback paused')
+      toast.info(t('Sleep timer: playback paused'))
     }, TICK_MS)
   },
 
   consumeEndOfTrack() {
     if (get().timer?.kind !== 'end-of-track') return false
     set({ timer: null })
-    toast.info('Sleep timer: playback stopped')
+    toast.info(t('Sleep timer: playback stopped'))
     return true
   }
 }))

@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Copy, Minus, Square, X } from 'lucide-react'
 import type { DesktopPlatform } from '@core/ipc'
+import { t } from '@/i18n'
 
 interface TitleBarProps {
   platform: DesktopPlatform
@@ -29,11 +30,11 @@ export function TitleBar({ platform }: TitleBarProps) {
 
       {!isMac && (
         <div className="app-no-drag flex h-full" onDoubleClick={(e) => e.stopPropagation()}>
-          <WindowButton label="Minimize" onClick={() => window.electronAPI.window.minimize()}>
+          <WindowButton label={t('Minimize')} onClick={() => window.electronAPI.window.minimize()}>
             <Minus size={15} strokeWidth={1.75} />
           </WindowButton>
           <WindowButton
-            label={maximized ? 'Restore' : 'Maximize'}
+            label={maximized ? t('Restore') : t('Maximize')}
             onClick={() => window.electronAPI.window.toggleMaximize()}
           >
             {maximized ? (
@@ -42,7 +43,7 @@ export function TitleBar({ platform }: TitleBarProps) {
               <Square size={12} strokeWidth={1.75} />
             )}
           </WindowButton>
-          <WindowButton label="Close" danger onClick={() => window.electronAPI.window.close()}>
+          <WindowButton label={t('Close')} danger onClick={() => window.electronAPI.window.close()}>
             <X size={16} strokeWidth={1.75} />
           </WindowButton>
         </div>

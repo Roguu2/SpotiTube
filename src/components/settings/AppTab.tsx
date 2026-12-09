@@ -1,6 +1,35 @@
 import { useEffect, useState } from 'react'
+import type { LanguageChoice } from '@core/i18n'
 import { useSettingsStore } from '@/store/useSettingsStore'
-import { Card, SettingToggle } from './parts'
+import { languageChoice, setLanguageChoice, t } from '@/i18n'
+import { Card, Row, SettingToggle } from './parts'
+
+/** Language names are written in their own language, so anyone can find theirs. */
+const LANGUAGES: { value: LanguageChoice; label: () => string }[] = [
+  { value: 'auto', label: () => t('Same as system') },
+  { value: 'en', label: () => 'English' },
+  { value: 'pl', label: () => 'Polski' }
+]
+
+function LanguageRow() {
+  const current = languageChoice()
+  return (
+    <Row label={t('Language')} description={t('The language SpotiTube is shown in. The window reloads to switch.')}>
+      <select
+        aria-label={t('Language')}
+        value={current}
+        onChange={(e) => void setLanguageChoice(e.target.value as LanguageChoice)}
+        className="h-9 rounded-lg bg-black/30 px-2.5 text-[13px] text-zinc-100 ring-1 ring-white/10 outline-none focus:ring-white/30"
+      >
+        {LANGUAGES.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label()}
+          </option>
+        ))}
+      </select>
+    </Row>
+  )
+}
 
 /* ── App & window ────────────────────────────────────────────────────── */
 
@@ -16,8 +45,8 @@ function AutostartToggle() {
   if (platform === 'linux' || enabled === null) return null
   return (
     <SettingToggle
-      label={platform === 'darwin' ? 'Open at login' : 'Start with Windows'}
-      description="Open SpotiTube automatically when you sign in to your computer."
+      label={platform === 'darwin' ? t('Open at login') : t('Start with Windows')}
+      description={t('Open SpotiTube automatically when you sign in to your computer.')}
       checked={enabled}
       onChange={(v) => {
         setEnabled(v)
@@ -35,38 +64,41 @@ export function AppTab() {
 
   return (
     <>
-      <Card title="Starting and closing">
+      <Card title={t('Language')}>
+        <LanguageRow />
+      </Card>
+      <Card title={t('Starting and closing')}>
         <AutostartToggle />
         <SettingToggle
-          label="Keep playing when the window is closed"
-          description="Closing the window hides SpotiTube in the system tray and the music goes on. Quit it from the tray icon."
+          label={t('Keep playing when the window is closed')}
+          description={t('Closing the window hides SpotiTube in the system tray and the music goes on. Quit it from the tray icon.')}
           checked={settings.closeToTray}
           onChange={(v) => void update({ closeToTray: v })}
         />
       </Card>
-      <Card title="Letting you know">
+      <Card title={t('Letting you know')}>
         <SettingToggle
-          label="Song notifications"
-          description="A quiet system notification with the cover when a new song starts while SpotiTube is in the background."
+          label={t('Song notifications')}
+          description={t('A quiet system notification with the cover when a new song starts while SpotiTube is in the background.')}
           checked={settings.trackNotifications}
           onChange={(v) => void update({ trackNotifications: v })}
         />
         <SettingToggle
-          label="Show what you're playing on Discord"
+          label={t("Show what you're playing on Discord")}
           description={
             appInfo?.discordAvailable
-              ? 'Your Discord profile shows the song while it plays. Discord has to be running on this computer.'
-              : 'Not available in this build yet.'
+              ? t('Your Discord profile shows the song while it plays. Discord has to be running on this computer.')
+              : t('Not available in this build yet.')
           }
           checked={settings.discordPresence && !!appInfo?.discordAvailable}
           disabled={!appInfo?.discordAvailable}
           onChange={(v) => void update({ discordPresence: v })}
         />
       </Card>
-      <Card title="Library">
+      <Card title={t('Library')}>
         <SettingToggle
-          label="Show sample playlists"
-          description="Until an account is connected, show a few example Spotify and YouTube Music playlists to try things out."
+          label={t('Show sample playlists')}
+          description={t('Until an account is connected, show a few example Spotify and YouTube Music playlists to try things out.')}
           checked={settings.showDemoContent}
           onChange={(v) => void update({ showDemoContent: v })}
         />

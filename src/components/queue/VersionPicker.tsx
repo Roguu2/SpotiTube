@@ -7,8 +7,19 @@ import { usePlayerStore } from '@/store/usePlayerStore'
 import { toast } from '@/store/useToastStore'
 import { cx, formatDurationMs } from '@/lib/format'
 import { errorText } from '@/lib/util'
+import { t } from '@/i18n'
 
+/** Searched in English (that is how uploads are titled); the chip shows the label in the app's language. */
 const QUICK_QUERIES = ['live', 'remix', 'slowed', 'sped up', 'acoustic', 'instrumental']
+const quickLabel = (q: string): string =>
+  ({
+    live: t('live'),
+    remix: t('remix'),
+    slowed: t('slowed'),
+    'sped up': t('sped up'),
+    acoustic: t('acoustic'),
+    instrumental: t('instrumental')
+  })[q] ?? q
 
 /** Lets the user swap the YouTube upload that provides the current track's audio. */
 export function VersionPicker() {
@@ -28,7 +39,7 @@ export function VersionPicker() {
   }, [current?.id])
 
   if (!current) {
-    return <p className="text-[12.5px] text-zinc-500">Play a track to choose where its audio comes from.</p>
+    return <p className="text-[12.5px] text-zinc-500">{t('Play a track to choose where its audio comes from.')}</p>
   }
 
   const find = async (q?: string): Promise<void> => {
@@ -62,7 +73,7 @@ export function VersionPicker() {
     <div className="space-y-3">
       <div className="rounded-lg bg-black/25 p-2.5 ring-1 ring-white/6">
         {source?.mode === 'synthetic' ? (
-          <p className="text-[12px] text-amber-300/90">No stream matched — a synthesized preview is playing. Search below to pick one.</p>
+          <p className="text-[12px] text-amber-300/90">{t('No stream matched — a synthesized preview is playing. Search below to pick one.')}</p>
         ) : source?.candidate ? (
           <div className="flex items-center gap-2.5">
             <Artwork src={source.candidate.artworkUrl} alt="" className="size-9" />
@@ -72,18 +83,18 @@ export function VersionPicker() {
                 <span className="truncate">{source.candidate.title}</span>
               </div>
               <div className="truncate text-[11.5px] text-zinc-500">
-                {source.candidate.artists.join(', ')} · {source.candidate.kind === 'song' ? 'Song' : 'Video'} ·{' '}
-                {source.isOverride ? 'pinned' : 'auto-matched'}
+                {source.candidate.artists.join(', ')} · {source.candidate.kind === 'song' ? t('Song') : t('Video')} ·{' '}
+                {source.isOverride ? t('pinned') : t('auto-matched')}
               </div>
             </div>
             {source.isOverride && (
-              <Button size="sm" variant="ghost" disabled={applying !== null} onClick={() => void apply(null)} title="Return to automatic matching">
-                <RotateCcw size={12} /> Auto
+              <Button size="sm" variant="ghost" disabled={applying !== null} onClick={() => void apply(null)} title={t('Return to automatic matching')}>
+                <RotateCcw size={12} /> {t('Auto')}
               </Button>
             )}
           </div>
         ) : (
-          <p className="text-[12px] text-zinc-500">Resolving source…</p>
+          <p className="text-[12px] text-zinc-500">{t('Resolving source…')}</p>
         )}
       </div>
 
@@ -92,13 +103,13 @@ export function VersionPicker() {
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Find a version (e.g. live, slowed)…"
-          aria-label="Search alternative versions"
+          placeholder={t('Find a version (e.g. live, slowed)…')}
+          aria-label={t('Search alternative versions')}
           className="h-8 w-full rounded-lg bg-black/30 pr-2 pl-8 text-[12.5px] ring-1 ring-white/10 outline-none placeholder:text-zinc-600 focus:ring-white/25"
         />
       </form>
       <div className="flex flex-wrap gap-1.5">
-        <QuickChip onClick={() => void find()}>Best matches</QuickChip>
+        <QuickChip onClick={() => void find()}>{t('Best matches')}</QuickChip>
         {QUICK_QUERIES.map((q) => (
           <QuickChip
             key={q}
@@ -107,7 +118,7 @@ export function VersionPicker() {
               void find(q)
             }}
           >
-            {q}
+            {quickLabel(q)}
           </QuickChip>
         ))}
       </div>
@@ -119,7 +130,7 @@ export function VersionPicker() {
       )}
       {!loading && candidates && (
         <ul className="space-y-1">
-          {candidates.length === 0 && <li className="py-3 text-center text-[12px] text-zinc-500">No versions found.</li>}
+          {candidates.length === 0 && <li className="py-3 text-center text-[12px] text-zinc-500">{t('No versions found.')}</li>}
           {candidates.slice(0, 12).map((c) => (
             <li key={c.videoId}>
               <button
@@ -135,11 +146,11 @@ export function VersionPicker() {
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[12.5px] text-zinc-200">{c.title}</span>
                   <span className="block truncate text-[11px] text-zinc-500">
-                    {c.artists.join(', ')} · {formatDurationMs(c.durationMs)} · {c.kind}
+                    {c.artists.join(', ')} · {formatDurationMs(c.durationMs)} · {c.kind === 'song' ? t('song') : t('video')}
                   </span>
                 </span>
                 <span
-                  title="Match score"
+                  title={t('Match score')}
                   className={cx(
                     'shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold tabular-nums',
                     c.score >= 0.85 ? 'bg-spotify/15 text-spotify' : c.score >= 0.6 ? 'bg-amber-400/15 text-amber-300' : 'bg-white/8 text-zinc-400'

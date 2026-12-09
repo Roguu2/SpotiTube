@@ -5,9 +5,10 @@ import { artistLine, type UnifiedTrack } from '@core/types'
 import { Artwork } from '@/components/ui/Artwork'
 import { EASE, Rise, durationText } from './parts'
 import { cx } from '@/lib/format'
+import { locale, t } from '@/i18n'
 
 export function hourLabel(hour: number): string {
-  return new Date(2000, 0, 1, hour).toLocaleTimeString(undefined, { hour: 'numeric' })
+  return new Date(2000, 0, 1, hour).toLocaleTimeString(locale, { hour: 'numeric' })
 }
 
 /** Big italic serif headline, liner-notes style. Plain text comes in word by word. */
@@ -83,7 +84,7 @@ export function HourBars({ hours, peak }: { hours: number[]; peak: number }) {
   const max = Math.max(1, ...hours)
   const [hovered, setHovered] = useState<number | null>(null)
   return (
-    <div aria-label="Listening by hour of the day">
+    <div aria-label={t('Listening by hour of the day')}>
       <div className="flex h-[min(20vh,150px)] items-end gap-[3px]">
         {hours.map((minutes, hour) => {
           const isPeak = hour === peak
@@ -125,7 +126,7 @@ export function HourBars({ hours, peak }: { hours: number[]; peak: number }) {
                       {hourLabel(hour)} – {hourLabel((hour + 1) % 24)}
                     </span>
                     <span className="block text-[11px] font-semibold opacity-70">
-                      {minutes > 0 ? `${durationText(minutes)} of music` : 'no music'}
+                      {minutes > 0 ? t('{duration} of music', { duration: durationText(minutes) }) : t('no music')}
                     </span>
                   </motion.span>
                 )}
@@ -140,7 +141,7 @@ export function HourBars({ hours, peak }: { hours: number[]; peak: number }) {
         ))}
       </div>
       <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.4 }} className="mt-2 text-[13px] text-white/45">
-        Point at a bar to see that hour.
+        {t('Point at a bar to see that hour.')}
       </motion.p>
     </div>
   )

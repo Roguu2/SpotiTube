@@ -1,6 +1,7 @@
 import type { SourceId } from '@core/types'
 import { SOURCES } from '@/providers/sources'
 import { cx } from '@/lib/format'
+import { t } from '@/i18n'
 
 export function SourceIcon({ source, size = 12, className }: { source: SourceId; size?: number; className?: string }) {
   const common = { width: size, height: size, viewBox: '0 0 24 24', 'aria-hidden': true, className }
@@ -56,10 +57,12 @@ interface SourceBadgeProps {
 /** Colour-coded provenance marker used on every playlist card, sidebar item and track row. */
 export function SourceBadge({ source, variant = 'pill', className }: SourceBadgeProps) {
   const meta = SOURCES[source]
+  // Brand names pass through unchanged; 'Mine', 'Local' and 'Radio' get translated.
+  const label = t(meta.label)
   if (variant === 'dot') {
     return (
       <span
-        title={meta.label}
+        title={label}
         className={cx('inline-flex size-5 shrink-0 items-center justify-center rounded-full', meta.pillClass, className)}
       >
         <SourceIcon source={source} size={11} />
@@ -68,7 +71,7 @@ export function SourceBadge({ source, variant = 'pill', className }: SourceBadge
   }
   return (
     <span
-      title={meta.label}
+      title={label}
       className={cx(
         'inline-flex shrink-0 items-center gap-1 rounded-full font-semibold tracking-wide whitespace-nowrap',
         variant === 'tag' ? 'px-1.5 py-px text-[9.5px]' : 'px-2 py-0.5 text-[10.5px]',
@@ -77,7 +80,7 @@ export function SourceBadge({ source, variant = 'pill', className }: SourceBadge
       )}
     >
       <SourceIcon source={source} size={variant === 'tag' ? 9 : 11} />
-      {variant === 'tag' ? meta.short : meta.label}
+      {variant === 'tag' ? meta.short : label}
     </span>
   )
 }

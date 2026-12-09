@@ -187,6 +187,8 @@ export interface AppSettings {
   likesPlaylistId: string
   /** Which catalogs Search shows. */
   searchSources: SearchSources
+  /** The app's language; 'auto' follows the system. */
+  language: 'auto' | 'en' | 'pl'
 }
 
 export type SearchSources = 'both' | 'spotify' | 'ytmusic'
@@ -377,6 +379,8 @@ export interface LikeResult {
   liked: boolean
   /** The service the like was also saved to, if any. */
   service: 'spotify' | 'ytmusic' | null
+  /** The heart went to Liked songs because the playlist picked for hearts can't hold this song. */
+  fellBack?: boolean
   /** Why saving it to the service failed; the like is kept in SpotiTube either way. */
   serviceError?: string
 }

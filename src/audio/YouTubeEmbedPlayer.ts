@@ -1,6 +1,7 @@
 import { EMPTY_LOOP, sanitizeLoop, type LoopRegion } from '@core/dsp'
 import type { TransportState } from './AudioEngine'
 import { volumeGain } from './volume'
+import { t } from '@/i18n'
 
 const ORIGIN = 'https://www.youtube-nocookie.com'
 const READY_TIMEOUT_MS = 15_000
@@ -30,16 +31,16 @@ export class EmbedPlaybackError extends Error {
   constructor(readonly code: number) {
     super(
       code === NOT_PLAYABLE
-        ? "YouTube won't play this version here (it may be for Premium members only)"
+        ? t("YouTube won't play this version here (it may be for Premium members only)")
         : code === NOT_STARTED
-          ? "This version didn't start"
+          ? t("This version didn't start")
           : code === 101 || code === 150
-        ? 'The uploader does not allow this video to be played in other apps'
+        ? t('The uploader does not allow this video to be played in other apps')
         : code === 100
-          ? 'This video is no longer available'
+          ? t('This video is no longer available')
           : code === 5
-            ? 'The YouTube player could not play this video'
-            : `YouTube player error ${code}`
+            ? t('The YouTube player could not play this video')
+            : t('YouTube player error {code}', { code })
     )
     this.name = 'EmbedPlaybackError'
   }
@@ -160,7 +161,7 @@ export class YouTubeEmbedPlayer {
       return
     }
     const iframe = document.createElement('iframe')
-    iframe.title = 'YouTube player'
+    iframe.title = t('YouTube player')
     iframe.allow = 'autoplay; encrypted-media; picture-in-picture'
     iframe.referrerPolicy = 'strict-origin-when-cross-origin'
     iframe.className = 'h-full w-full border-0'
@@ -326,7 +327,7 @@ export class YouTubeEmbedPlayer {
       const timeout = window.setTimeout(() => {
         this.stopHandshake()
         this.ready = null
-        reject(new Error('The YouTube player did not respond'))
+        reject(new Error(t('The YouTube player did not respond')))
       }, READY_TIMEOUT_MS)
       this.markReady = () => {
         window.clearTimeout(timeout)

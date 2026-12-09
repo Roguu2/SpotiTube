@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process'
 import { statSync } from 'node:fs'
 import { basename, delimiter, isAbsolute, join } from 'node:path'
+import { t } from '../i18n'
 
 const TIMEOUT_MS = 30_000
 /** yt-dlp's release files: yt-dlp, yt-dlp.exe, yt-dlp_x86.exe, yt-dlp_macos, yt-dlp_linux… */
@@ -21,9 +22,9 @@ function isFile(path: string): boolean {
  */
 export function ytDlpPathProblem(path: string): string | null {
   if (!path) return null
-  if (!isAbsolute(path)) return 'Use the full path to yt-dlp, e.g. C:\\Tools\\yt-dlp.exe'
-  if (!YT_DLP_NAME.test(basename(path))) return 'That file is not yt-dlp (its name should start with "yt-dlp")'
-  if (!isFile(path)) return `No file at ${path}`
+  if (!isAbsolute(path)) return t('Use the full path to yt-dlp, e.g. {example}', { example: 'C:\\Tools\\yt-dlp.exe' })
+  if (!YT_DLP_NAME.test(basename(path))) return t('That file is not yt-dlp (its name should start with “yt-dlp”)')
+  if (!isFile(path)) return t('No file at {path}', { path })
   return null
 }
 
@@ -50,9 +51,9 @@ function findOnPath(): string | null {
 export function resolveWithYtDlp(videoId: string, binaryPath: string): Promise<string> {
   // Checked again here too: the settings file could have been edited by hand.
   const problem = ytDlpPathProblem(binaryPath)
-  if (problem) return Promise.reject(new Error(`yt-dlp path in Settings: ${problem}`))
+  if (problem) return Promise.reject(new Error(t('yt-dlp path in Settings: {problem}', { problem })))
   const binary = binaryPath || findOnPath()
-  if (!binary) return Promise.reject(new Error('yt-dlp not found; install it or set its path in Settings'))
+  if (!binary) return Promise.reject(new Error(t('yt-dlp not found; install it or set its path in Settings')))
   const args = [
     '--no-playlist',
     '--no-warnings',

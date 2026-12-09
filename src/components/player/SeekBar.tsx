@@ -3,6 +3,7 @@ import { useAudioEngineStore } from '@/store/useAudioEngineStore'
 import { usePlayerStore } from '@/store/usePlayerStore'
 import { cx, formatTime } from '@/lib/format'
 import { readStorage, writeStorage } from '@/lib/util'
+import { t } from '@/i18n'
 
 const REMAINING_KEY = 'spotitube.showRemaining'
 const remainingListeners = new Set<() => void>()
@@ -67,9 +68,9 @@ export function SeekBar({ disabled = false, showTimes = true }: { disabled?: boo
     setDrag(timeAt(event.clientX))
   }
   const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>): void => {
-    const t = timeAt(event.clientX)
-    setHover(t)
-    if (draggingRef.current) setDrag(t)
+    const at = timeAt(event.clientX)
+    setHover(at)
+    if (draggingRef.current) setDrag(at)
   }
   const onPointerUp = (event: ReactPointerEvent<HTMLDivElement>): void => {
     if (!draggingRef.current) return
@@ -88,7 +89,7 @@ export function SeekBar({ disabled = false, showTimes = true }: { disabled?: boo
         <div className="relative h-1 flex-1 overflow-hidden rounded-full bg-white/12" aria-hidden="true">
           <div className="absolute inset-0 bg-gradient-to-r from-red-500/0 via-red-500/45 to-red-500/0 opacity-70" />
         </div>
-        {showTimes && <span className="w-10 font-semibold tracking-wider text-red-400">LIVE</span>}
+        {showTimes && <span className="w-10 font-semibold tracking-wider text-red-400">{t('LIVE')}</span>}
       </div>
     )
   }
@@ -100,11 +101,11 @@ export function SeekBar({ disabled = false, showTimes = true }: { disabled?: boo
         ref={trackRef}
         role="slider"
         tabIndex={disabled ? -1 : 0}
-        aria-label="Seek"
+        aria-label={t('Seek')}
         aria-valuemin={0}
         aria-valuemax={Math.round(duration)}
         aria-valuenow={Math.round(time)}
-        aria-valuetext={`${formatTime(time)} of ${formatTime(duration)}`}
+        aria-valuetext={t('{time} of {duration}', { time: formatTime(time), duration: formatTime(duration) })}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
@@ -154,7 +155,7 @@ export function SeekBar({ disabled = false, showTimes = true }: { disabled?: boo
         <button
           type="button"
           onClick={toggleRemaining}
-          title={remaining ? 'Show track length' : 'Show time left'}
+          title={remaining ? t('Show track length') : t('Show time left')}
           className="w-10 rounded text-left transition-colors hover:text-zinc-200"
         >
           {remaining && duration > 0 ? `-${formatTime(Math.max(0, duration - time))}` : formatTime(duration)}

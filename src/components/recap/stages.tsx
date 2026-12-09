@@ -10,6 +10,7 @@ import { FloatingCovers, RisingLetters } from './effects'
 import { PrintedLabel } from './liner'
 import { CHAPTER_MS, INTRO_MS, type Chapter } from './buildChapters'
 import { useRecapStore } from '@/store/useRecapStore'
+import { t } from '@/i18n'
 
 type RecapStatus = ReturnType<typeof useRecapStore.getState>['status']
 
@@ -20,13 +21,13 @@ export function StatusScreen({ status, year }: { status: RecapStatus; year: numb
       {status === 'loading' ? (
         <>
           <Disc3 size={34} className="animate-spin text-white/70" />
-          <p className="text-[14px] text-white/60">Making your Recap…</p>
+          <p className="text-[14px] text-white/60">{t('Making your Recap…')}</p>
         </>
       ) : (
         <p className="max-w-[420px] text-[15px] text-white/70">
           {status === 'empty'
-            ? `Not much listening in ${year} yet. Play some music and come back for your Recap.`
-            : "Couldn't load your Recap."}
+            ? t('Not much listening in {year} yet. Play some music and come back for your Recap.', { year: year ?? '' })
+            : t("Couldn't load your Recap.")}
         </p>
       )}
     </div>
@@ -51,7 +52,7 @@ export function SpinDownIntro({ recap, stage }: { recap: Recap; stage: { width: 
         />
       </motion.div>
       <p className="font-cozy text-[clamp(30px,3.4vw,54px)] font-semibold italic">
-        <RisingLetters text={`That was your ${recap.year}.`} delay={0.5} stagger={0.045} />
+        <RisingLetters text={t('That was your {year}.', { year: recap.year })} delay={0.5} stagger={0.045} />
       </p>
     </div>
   )
@@ -199,7 +200,7 @@ export function RecordChapter({
               transition={{ y: { duration: 1.6, repeat: Infinity }, opacity: { delay: 1.6 } }}
               className="pointer-events-none absolute -bottom-9 left-1/2 -translate-x-1/2 rounded-full bg-white/10 px-3.5 py-1.5 text-[12.5px] font-bold whitespace-nowrap text-white/85 backdrop-blur"
             >
-              ↻ Grab the record and spin it
+              ↻ {t('Grab the record and spin it')}
             </motion.p>
           )}
         </AnimatePresence>

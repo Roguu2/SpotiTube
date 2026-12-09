@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import type { UpdateState } from '@core/ipc'
 import { toast } from './useToastStore'
+import { t } from '@/i18n'
 
 interface UpdateStoreState {
   update: UpdateState | null
@@ -22,10 +23,10 @@ export const useUpdateStore = create<UpdateStoreState>((set, get) => ({
       const previous = get().update
       set({ update })
       if (update.status === 'downloaded' && previous?.status !== 'downloaded') {
-        toast.success(`SpotiTube ${update.version} is ready — restart to update`)
+        toast.success(t('SpotiTube {version} is ready — restart to update', { version: update.version ?? '' }))
       }
       if (get().manualCheck && update.status === 'not-available') {
-        toast.info(`You're on the latest version (${update.currentVersion})`)
+        toast.info(t("You're on the latest version ({version})", { version: update.currentVersion }))
         set({ manualCheck: false })
       }
       if (get().manualCheck && update.status === 'error') set({ manualCheck: false })

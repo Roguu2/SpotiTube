@@ -5,6 +5,7 @@ import { feature, mesh } from 'topojson-client'
 import type { GeometryCollection, Topology } from 'topojson-specification'
 import world110 from 'world-atlas/countries-110m.json'
 import { IconButton } from '@/components/ui/IconButton'
+import { t, tn } from '@/i18n'
 
 /** A spot on the globe with one or more stations. */
 export interface GlobePlace {
@@ -71,7 +72,7 @@ function loadDetailedLand(): Promise<Land> {
   return detailedLand
 }
 
-const easeInOut = (t: number): number => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
+const easeInOut = (x: number): number => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2)
 
 /**
  * A spinning globe of radio stations, Radio Garden style: drag to turn, scroll
@@ -238,7 +239,7 @@ export function RadioGlobe({ places, selectedId, playingId, focus, onSelect }: R
     if (!el) return
     el.style.display = hit ? 'block' : 'none'
     if (!hit) return
-    el.textContent = `${hit.place.name} · ${hit.place.count} ${hit.place.count === 1 ? 'station' : 'stations'}`
+    el.textContent = `${hit.place.name} · ${tn(hit.place.count, '{n} station', '{n} stations')}`
     el.style.transform = `translate(${hit.x}px, ${hit.y - 14}px) translate(-50%, -100%)`
   }
 
@@ -327,14 +328,14 @@ export function RadioGlobe({ places, selectedId, playingId, focus, onSelect }: R
     const toZoom = focus.zoom ?? fromZoom
     const started = performance.now()
     const step = (now: number): void => {
-      const t = Math.min(1, (now - started) / FLIGHT_MS)
-      const e = easeInOut(t)
+      const progress = Math.min(1, (now - started) / FLIGHT_MS)
+      const e = easeInOut(progress)
       const [lon, lat] = route(e)
       view.current.lambda = -lon
       view.current.phi = Math.min(85, Math.max(-85, -lat))
       setZoom(fromZoom + (toZoom - fromZoom) * e)
       draw()
-      flight.current = t < 1 ? requestAnimationFrame(step) : null
+      flight.current = progress < 1 ? requestAnimationFrame(step) : null
     }
     flight.current = requestAnimationFrame(step)
     return stopFlight
@@ -356,7 +357,7 @@ export function RadioGlobe({ places, selectedId, playingId, focus, onSelect }: R
       <canvas
         ref={canvasRef}
         role="img"
-        aria-label="Globe of radio stations. Drag to turn, scroll to zoom, click a green dot to list its stations."
+        aria-label={t('Globe of radio stations. Drag to turn, scroll to zoom, click a green dot to list its stations.')}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
@@ -375,10 +376,10 @@ export function RadioGlobe({ places, selectedId, playingId, focus, onSelect }: R
         className="pointer-events-none absolute top-0 left-0 hidden rounded-md bg-zinc-900/95 px-2 py-1 text-[12px] whitespace-nowrap text-zinc-100 shadow-lg ring-1 ring-white/10"
       />
       <div className="absolute right-3 bottom-3 flex flex-col gap-1 rounded-lg bg-black/40 p-1 ring-1 ring-white/10 backdrop-blur">
-        <IconButton label="Zoom in" size="sm" onClick={() => setZoom(view.current.zoom * 1.6)}>
+        <IconButton label={t('Zoom in')} size="sm" onClick={() => setZoom(view.current.zoom * 1.6)}>
           <Plus size={16} />
         </IconButton>
-        <IconButton label="Zoom out" size="sm" onClick={() => setZoom(view.current.zoom / 1.6)}>
+        <IconButton label={t('Zoom out')} size="sm" onClick={() => setZoom(view.current.zoom / 1.6)}>
           <Minus size={16} />
         </IconButton>
       </div>

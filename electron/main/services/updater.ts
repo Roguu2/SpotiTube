@@ -6,6 +6,7 @@ import { IpcChannels, type UpdateState } from '@core/ipc'
 import { getSettings } from './store'
 import { errorMessage } from './http'
 import { broadcast } from '../ipc/handle'
+import { t } from '../i18n'
 
 const STARTUP_DELAY_MS = 15_000
 const CHECK_INTERVAL_MS = 4 * 60 * 60_000
@@ -246,16 +247,16 @@ export class UpdateService {
 function describeError(error: unknown): string {
   const message = errorMessage(error)
   if (/\b(401|403|404)\b/.test(message) || /Unable to find latest version/i.test(message)) {
-    return 'The update server could not be reached (releases may be private or not published yet)'
+    return t('The update server could not be reached (releases may be private or not published yet)')
   }
   if (/code signature|not signed|ShipIt/i.test(message)) {
-    return 'This build is not code-signed, so macOS cannot install updates automatically — download the new version manually'
+    return t('This build is not code-signed, so macOS cannot install updates automatically — download the new version manually')
   }
   if (isServerError(error)) {
-    return "GitHub isn't responding right now — SpotiTube will try again in a few minutes"
+    return t("GitHub isn't responding right now — SpotiTube will try again in a few minutes")
   }
   if (/ENOTFOUND|ECONNREFUSED|ETIMEDOUT|net::ERR/i.test(message)) {
-    return 'No connection to the update server'
+    return t('No connection to the update server')
   }
   return message.split('\n')[0]
 }

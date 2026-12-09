@@ -12,6 +12,7 @@ import { useLibraryStore } from '@/store/useLibraryStore'
 import { usePlayerStore } from '@/store/usePlayerStore'
 import { cx, formatTotalDuration, formatTrackCount } from '@/lib/format'
 import { filterAndSortTracks, readPlaylistSort, TRACK_SORT_LABELS, writePlaylistSort, type TrackSort } from '@/lib/trackFilter'
+import { t } from '@/i18n'
 
 export function PlaylistView({ playlistId }: { playlistId: string }) {
   const playlist = useLibraryStore((s) => s.playlists.find((p) => p.id === playlistId))
@@ -80,15 +81,15 @@ export function PlaylistView({ playlistId }: { playlistId: string }) {
   return (
     <div className="pb-10">
       <header className={`relative bg-gradient-to-b ${accent} to-transparent px-8 pt-5 pb-6`}>
-        <IconButton label="Back" size="sm" onClick={back} className="mb-4 bg-black/30">
+        <IconButton label={t('Back')} size="sm" onClick={back} className="mb-4 bg-black/30">
           <ArrowLeft size={16} />
         </IconButton>
         <div className="flex items-end gap-6">
           <Artwork src={playlist.artworkUrl} alt={playlist.name} rounded="xl" className="size-48 shrink-0 shadow-2xl shadow-black/60" />
           <div className="min-w-0 pb-1">
             <div className="flex items-center gap-2 text-[12px] font-semibold tracking-wider text-zinc-300 uppercase">
-              Playlist <SourceBadge source={playlist.source} />
-              {playlist.isDemo && <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] text-zinc-300 normal-case">Sample</span>}
+              {t('Playlist')} <SourceBadge source={playlist.source} />
+              {playlist.isDemo && <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] text-zinc-300 normal-case">{t('Sample')}</span>}
             </div>
             {renaming ? (
               <form onSubmit={submitRename} className="mt-2">
@@ -99,7 +100,7 @@ export function PlaylistView({ playlistId }: { playlistId: string }) {
                   onChange={(e) => setName(e.target.value)}
                   onBlur={submitRename}
                   onKeyDown={(e) => e.key === 'Escape' && setRenaming(false)}
-                  aria-label="Playlist name"
+                  aria-label={t('Playlist name')}
                   className="w-full max-w-xl rounded-lg bg-black/40 px-3 py-1 text-5xl font-extrabold tracking-tight text-zinc-50 ring-1 ring-white/20 outline-none"
                 />
               </form>
@@ -118,19 +119,19 @@ export function PlaylistView({ playlistId }: { playlistId: string }) {
       </header>
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-3 px-8 py-4">
-        <PlayButton label="Play" disabled={!tracks.length} onClick={() => play(false)} />
+        <PlayButton label={t('Play')} disabled={!tracks.length} onClick={() => play(false)} />
         <Button variant="secondary" disabled={!tracks.length} onClick={() => play(true)}>
-          <Shuffle size={15} /> Shuffle
+          <Shuffle size={15} /> {t('Shuffle')}
         </Button>
         <Button variant="ghost" disabled={!tracks.length} onClick={() => void addToQueue(tracks)}>
-          <ListEnd size={15} /> Add to queue
+          <ListEnd size={15} /> {t('Add to queue')}
         </Button>
         {!isHybrid && tracks.length > 0 && (
           <AddToHybridMenu
             tracks={tracks}
             trigger={({ ref, onClick }) => (
               <Button variant="ghost" ref={ref} onClick={onClick}>
-                <ListPlus size={15} /> Add all to hybrid
+                <ListPlus size={15} /> {t('Add all to a playlist')}
               </Button>
             )}
           />
@@ -138,7 +139,7 @@ export function PlaylistView({ playlistId }: { playlistId: string }) {
         {isHybrid && (
           <>
             <IconButton
-              label="More options"
+              label={t('More options')}
               ref={setMenuAnchor}
               onClick={() => setMenuOpen((o) => !o)}
             >
@@ -153,7 +154,7 @@ export function PlaylistView({ playlistId }: { playlistId: string }) {
                   setRenaming(true)
                 }}
               >
-                Rename
+                {t('Rename')}
               </MenuItem>
               <MenuItem
                 danger
@@ -163,25 +164,27 @@ export function PlaylistView({ playlistId }: { playlistId: string }) {
                   setConfirmDelete(true)
                 }}
               >
-                Delete playlist
+                {t('Delete playlist')}
               </MenuItem>
             </Menu>
             <ConfirmDialog
               open={confirmDelete}
-              title="Delete playlist?"
-              confirmLabel="Delete"
+              title={t('Delete playlist?')}
+              confirmLabel={t('Delete')}
               onConfirm={() => deleteHybrid(playlistId)}
               onClose={() => setConfirmDelete(false)}
             >
-              “{playlist.name}” and its {formatTrackCount(playlist.trackCount)} will be removed from SpotiTube. The tracks themselves
-              stay on Spotify and YouTube Music.
+              {t('“{name}” and its {count} will be removed from SpotiTube. The tracks themselves stay on Spotify and YouTube Music.', {
+                name: playlist.name,
+                count: formatTrackCount(playlist.trackCount)
+              })}
             </ConfirmDialog>
           </>
         )}
         {allTracks.length > 1 && (
           <div className="ml-auto flex items-center gap-2">
             {playingHere && tracks.length > 12 && (
-              <IconButton label="Jump to the playing track" size="sm" onClick={jumpToPlaying}>
+              <IconButton label={t('Jump to the playing track')} size="sm" onClick={jumpToPlaying}>
                 <LocateFixed size={15} />
               </IconButton>
             )}
@@ -192,8 +195,8 @@ export function PlaylistView({ playlistId }: { playlistId: string }) {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={(e) => e.key === 'Escape' && setQuery('')}
-                placeholder="Find in playlist"
-                aria-label="Find in playlist"
+                placeholder={t('Find in playlist')}
+                aria-label={t('Find in playlist')}
                 data-playlist-filter
                 className="h-8 w-52 rounded-full bg-white/[0.06] pr-3 pl-8 text-[12.5px] text-zinc-100 ring-1 ring-white/10 outline-none placeholder:text-zinc-500 focus:bg-white/10 focus:ring-white/25 [&::-webkit-search-cancel-button]:hidden"
               />
@@ -208,23 +211,25 @@ export function PlaylistView({ playlistId }: { playlistId: string }) {
           <TrackListSkeleton />
         ) : state?.error ? (
           <div className="mx-3 rounded-xl bg-red-500/10 px-4 py-3 text-sm text-red-300 ring-1 ring-red-500/25">
-            Could not load tracks: {state.error}
+            {t('Could not load tracks: {error}', { error: state.error })}
             <Button size="sm" variant="danger" className="ml-3" onClick={() => void loadTracks(playlistId, true)}>
-              Retry
+              {t('Retry')}
             </Button>
           </div>
         ) : tracks.length ? (
           <TrackList tracks={tracks} context={context} hybridPlaylistId={isHybrid ? playlistId : undefined} />
         ) : allTracks.length ? (
           <p className="px-3 py-12 text-center text-sm text-zinc-500">
-            No tracks match “{query}”.{' '}
+            {t('No tracks match “{query}”.', { query })}{' '}
             <button type="button" onClick={() => setQuery('')} className="text-zinc-300 underline underline-offset-2">
-              Clear search
+              {t('Clear search')}
             </button>
           </p>
         ) : (
           <p className="px-3 py-12 text-center text-sm text-zinc-500">
-            {isHybrid ? 'This playlist is empty. Find songs in Search or any playlist, then click + next to a song to add it here.' : 'This playlist is empty.'}
+            {isHybrid
+              ? t('This playlist is empty. Find songs in Search or any playlist, then click + next to a song to add it here.')
+              : t('This playlist is empty.')}
           </p>
         )}
       </div>
@@ -242,7 +247,7 @@ function SortMenu({ sort, onChange }: { sort: TrackSort; onChange: (sort: TrackS
       <button
         ref={setAnchor}
         type="button"
-        aria-label="Sort tracks"
+        aria-label={t('Sort tracks')}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
@@ -254,11 +259,11 @@ function SortMenu({ sort, onChange }: { sort: TrackSort; onChange: (sort: TrackS
         )}
       >
         <ArrowDownUp size={13} className={sort === 'custom' ? 'text-zinc-500' : 'text-spotify'} />
-        {TRACK_SORT_LABELS[sort]}
+        {t(TRACK_SORT_LABELS[sort])}
         <ChevronDown size={13} className={cx('text-zinc-500 transition-transform', open && 'rotate-180')} />
       </button>
       <Menu anchor={anchor} open={open} onClose={() => setOpen(false)} className="w-48">
-        <MenuLabel>Sort by</MenuLabel>
+        <MenuLabel>{t('Sort by')}</MenuLabel>
         {(Object.keys(TRACK_SORT_LABELS) as TrackSort[]).map((key) => (
           <MenuItem
             key={key}
@@ -268,7 +273,7 @@ function SortMenu({ sort, onChange }: { sort: TrackSort; onChange: (sort: TrackS
               onChange(key)
             }}
           >
-            {TRACK_SORT_LABELS[key]}
+            {t(TRACK_SORT_LABELS[key])}
           </MenuItem>
         ))}
       </Menu>

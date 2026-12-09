@@ -10,6 +10,7 @@ import { usePlayerStore, type QueueContext } from '@/store/usePlayerStore'
 import { useAudioEngineStore } from '@/store/useAudioEngineStore'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { cx, formatDurationMs } from '@/lib/format'
+import { t } from '@/i18n'
 
 interface TrackListProps {
   tracks: UnifiedTrack[]
@@ -72,10 +73,10 @@ export function TrackList({
           className="grid grid-cols-[2.5rem_minmax(0,1fr)_minmax(0,0.7fr)_4.5rem_6.5rem] items-center gap-3 border-b border-white/6 px-3 pb-2 text-[11px] font-medium tracking-wider text-zinc-500 uppercase"
         >
           <span className="text-right">#</span>
-          <span>Title</span>
-          <span>Album</span>
+          <span>{t('Title')}</span>
+          <span>{t('Album')}</span>
           <span className="flex justify-end">
-            <Clock3 size={13} aria-label="Duration" />
+            <Clock3 size={13} aria-label={t('Duration')} />
           </span>
           <span />
         </div>
@@ -161,7 +162,7 @@ const TrackRow = memo(function TrackRow({
           </span>
           <button
             type="button"
-            aria-label={`Play ${track.title}`}
+            aria-label={t('Play {name}', { name: track.title })}
             onClick={onPlay}
             className="hidden text-zinc-100 group-focus-within:inline-flex group-hover:inline-flex"
           >
@@ -176,7 +177,7 @@ const TrackRow = memo(function TrackRow({
           {compact && (
             <button
               type="button"
-              aria-label={`Play ${track.title}`}
+              aria-label={t('Play {name}', { name: track.title })}
               onClick={onPlay}
               className="absolute inset-0 hidden items-center justify-center rounded-md bg-black/55 text-white group-hover:flex"
             >
@@ -223,8 +224,8 @@ const TrackRow = memo(function TrackRow({
         {onRemove && (
           <button
             type="button"
-            aria-label="Remove from playlist"
-            title="Remove from playlist"
+            aria-label={t('Remove from playlist')}
+            title={t('Remove from playlist')}
             onClick={onRemove}
             className="inline-flex size-7 items-center justify-center rounded-full text-zinc-400 transition hover:bg-red-500/15 hover:text-red-300"
           >
@@ -237,7 +238,7 @@ const TrackRow = memo(function TrackRow({
 })
 
 /** Placeholder rows shown while a list loads, shaped like the real ones so nothing jumps. */
-export function TrackListSkeleton({ rows = 8, compact = false, label = 'Loading tracks' }: { rows?: number; compact?: boolean; label?: string }) {
+export function TrackListSkeleton({ rows = 8, compact = false, label = t('Loading tracks') }: { rows?: number; compact?: boolean; label?: string }) {
   return (
     <div role="status" aria-label={label} className="space-y-px">
       {Array.from({ length: rows }, (_, i) => (

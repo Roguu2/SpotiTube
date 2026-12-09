@@ -13,6 +13,7 @@ import { SourceIcon } from '@/components/ui/SourceBadge'
 import { useSettingsStore } from '@/store/useSettingsStore'
 import { useEmbedLayoutStore, type EmbedCorner, type EmbedSize } from '@/store/useEmbedLayoutStore'
 import { cx } from '@/lib/format'
+import { t } from '@/i18n'
 import { QUEUE_PANEL_WIDTH } from '@/components/queue/QueuePanel'
 import { EMBED_DOCKED_VIDEO_HEIGHT, EMBED_HEADER_HEIGHT, useEmbedActive } from './EmbedSlots'
 
@@ -178,7 +179,7 @@ export function EmbedMiniPlayer() {
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
-          title="Drag to move — drop on the sidebar or the queue to dock"
+          title={t('Drag to move — drop on the sidebar or the queue to dock')}
           style={{ height: EMBED_HEADER_HEIGHT }}
           className={cx(
             'flex min-w-0 touch-none items-center gap-1.5 border-b border-white/8 bg-surface-raised px-2 text-[11px] text-zinc-400 select-none',
@@ -187,26 +188,28 @@ export function EmbedMiniPlayer() {
         >
           <GripHorizontal size={13} className="shrink-0 text-zinc-600" />
           <SourceIcon source="ytmusic" size={12} className="shrink-0 text-ytmusic-text" />
-          <span className="truncate font-medium text-zinc-300">YouTube player</span>
+          <span className="truncate font-medium text-zinc-300">{t('YouTube player')}</span>
           <span
             className="flex shrink-0 cursor-help items-center"
-            title="YouTube currently doesn't let apps stream full tracks directly, so this track plays through YouTube's official player. YouTube requires the player to stay visible; it sits under the queue or in the sidebar, or drag it out to float."
+            title={t(
+              "YouTube currently doesn't let apps stream full tracks directly, so this track plays through YouTube's official player. YouTube requires the player to stay visible; it sits under the queue or in the sidebar, or drag it out to float."
+            )}
           >
             <Info size={12} />
           </span>
           <div className="ml-auto flex shrink-0 items-center">
             {isWaiting && (
-              <HeaderButton label="Move into the queue" onClick={() => toggleQueue(true)}>
+              <HeaderButton label={t('Move into the queue')} onClick={() => toggleQueue(true)}>
                 <ListMusic size={13} />
               </HeaderButton>
             )}
             {floating && (
-              <HeaderButton label={size === 'large' ? 'Compact player' : 'Larger player'} onClick={cycleSize}>
+              <HeaderButton label={size === 'large' ? t('Compact player') : t('Larger player')} onClick={cycleSize}>
                 {size === 'large' ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
               </HeaderButton>
             )}
             <HeaderButton
-              label={floating ? 'Dock beside the music' : 'Float over the window'}
+              label={floating ? t('Dock beside the music') : t('Float over the window')}
               onClick={() => setLayout({ floating: !floating })}
             >
               {floating ? <PanelRightOpen size={13} /> : <PictureInPicture2 size={13} />}

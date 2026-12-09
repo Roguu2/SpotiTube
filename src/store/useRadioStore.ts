@@ -5,6 +5,7 @@ import { isRecapPlayback } from '@/lib/recapPlayback'
 import { usePlayerStore } from './usePlayerStore'
 import { toast } from './useToastStore'
 import { errorText } from '@/lib/util'
+import { t } from '@/i18n'
 
 type LoadStatus = 'idle' | 'loading' | 'ready' | 'error'
 
@@ -65,7 +66,7 @@ export const useRadioStore = create<RadioState>((set, get) => ({
       set({ mapStations: remember(await window.electronAPI.radio.getMapStations()), mapStatus: 'ready' })
     } catch (error) {
       set({ mapStatus: 'error' })
-      toast.error(`Couldn't load the radio map: ${errorText(error)}`)
+      toast.error(t("Couldn't load the radio map: {error}", { error: errorText(error) }))
     }
   },
 
@@ -91,16 +92,20 @@ export const useRadioStore = create<RadioState>((set, get) => ({
     set((s) => ({ favorites: favorite ? [station, ...s.favorites] : s.favorites.filter((f) => f.id !== station.id) }))
     try {
       set({ favorites: await window.electronAPI.radio.setFavorite(station, favorite) })
-      toast.success(favorite ? `Added “${station.name}” to your stations` : `Removed “${station.name}” from your stations`)
+      toast.success(
+        favorite
+          ? t('Added “{name}” to your stations', { name: station.name })
+          : t('Removed “{name}” from your stations', { name: station.name })
+      )
     } catch (error) {
-      toast.error(`Couldn't save the station: ${errorText(error)}`)
+      toast.error(t("Couldn't save the station: {error}", { error: errorText(error) }))
       await get().loadDirectory()
     }
   },
 
   async play(stations, index, label) {
     remember(stations)
-    await usePlayerStore.getState().playQueue(stations.map(stationTrack), index, { label: `Live radio · ${label}` })
+    await usePlayerStore.getState().playQueue(stations.map(stationTrack), index, { label: t('Live radio · {name}', { name: label }) })
   },
 
   async playRandom() {
@@ -111,7 +116,7 @@ export const useRadioStore = create<RadioState>((set, get) => ({
     const pool = stations.slice(0, Math.max(50, Math.floor(stations.length / 2)))
     const picks = Array.from({ length: 20 }, () => pool[Math.floor(Math.random() * pool.length)])
     const unique = [...new Map(picks.map((s) => [s.id, s])).values()]
-    await get().play(unique, 0, `Surprise · ${stationPlace(unique[0])}`)
+    await get().play(unique, 0, t('Surprise · {place}', { place: stationPlace(unique[0]) }))
   }
 }))
 

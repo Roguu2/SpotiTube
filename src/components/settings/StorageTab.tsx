@@ -4,6 +4,7 @@ import type { StorageUsage } from '@core/ipc'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { Button } from '@/components/ui/IconButton'
 import { useHistoryStore } from '@/store/useHistoryStore'
+import { locale, t, tn } from '@/i18n'
 import { Card, Note, Row } from './parts'
 
 /* ── Storage & privacy ───────────────────────────────────────────────── */
@@ -26,36 +27,46 @@ export function StorageTab() {
 
   return (
     <>
-      <Card title="On this computer">
+      <Card title={t('On this computer')}>
         <Row
-          label="Listening history"
+          label={t('Listening history')}
           description={
             <>
-              {playCount ? `${playCount.toLocaleString()} plays saved.` : 'Nothing saved yet.'}
+              {playCount
+                ? tn(playCount, '{n} play saved.', '{n} plays saved.', { n: playCount.toLocaleString(locale) })
+                : t('Nothing saved yet.')}
               {storage &&
-                ` SpotiTube keeps the last ${storage.maxPlays.toLocaleString()} plays from up to ${Math.round(storage.maxPlayAgeDays / 30)} months; older ones are removed on their own.`}
+                ` ${t('SpotiTube keeps the last {plays} plays from up to {months} months; older ones are removed on their own.', {
+                  plays: storage.maxPlays.toLocaleString(locale),
+                  months: Math.round(storage.maxPlayAgeDays / 30)
+                })}`}
             </>
           }
         >
           <Button size="sm" variant="secondary" disabled={!playCount} onClick={() => setConfirmClear(true)}>
-            Clear
+            {t('Clear')}
           </Button>
           <ConfirmDialog
             open={confirmClear}
-            title="Clear listening history?"
-            confirmLabel="Clear history"
+            title={t('Clear listening history?')}
+            confirmLabel={t('Clear history')}
             onConfirm={clearHistory}
             onClose={() => setConfirmClear(false)}
           >
-            All {playCount.toLocaleString()} saved plays will be deleted. This can't be undone.
+            {tn(playCount, "Your {n} saved play will be deleted. This can't be undone.", "All {n} saved plays will be deleted. This can't be undone.", {
+              n: playCount.toLocaleString(locale)
+            })}
           </ConfirmDialog>
         </Row>
         <Row
-          label="Cache"
+          label={t('Cache')}
           description={
             storage
-              ? `Player files and covers: ${formatBytes(storage.cacheBytes)} of at most ${formatBytes(storage.cacheLimitBytes)}. Clearing it is safe; it fills up again as you listen.`
-              : 'Checking…'
+              ? t('Player files and covers: {used} of at most {limit}. Clearing it is safe; it fills up again as you listen.', {
+                  used: formatBytes(storage.cacheBytes),
+                  limit: formatBytes(storage.cacheLimitBytes)
+                })
+              : t('Checking…')
           }
         >
           <Button
@@ -70,13 +81,14 @@ export function StorageTab() {
                 .finally(() => setClearingCache(false))
             }}
           >
-            {clearingCache ? <LoaderCircle size={13} className="animate-spin" /> : 'Clear'}
+            {clearingCache ? <LoaderCircle size={13} className="animate-spin" /> : t('Clear')}
           </Button>
         </Row>
       </Card>
       <Note>
-        SpotiTube has no account or server of its own. Your history, playlists and settings stay on this computer; sign-ins and cookies are
-        encrypted with your computer's keychain and only sent to Spotify and YouTube.
+        {t(
+          "SpotiTube has no account or server of its own. Your history, playlists and settings stay on this computer; sign-ins and cookies are encrypted with your computer's keychain and only sent to Spotify and YouTube."
+        )}
       </Note>
     </>
   )

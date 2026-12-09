@@ -5,6 +5,7 @@ import type { UnifiedPlaylist } from '@core/types'
 import { Artwork } from '@/components/ui/Artwork'
 import { useDiscoverStore } from '@/store/useDiscoverStore'
 import { cx } from '@/lib/format'
+import { t } from '@/i18n'
 
 /** A steady colour per category, so a tile looks the same every visit. */
 function hue(seed: string): number {
@@ -44,8 +45,10 @@ export function DiscoverView() {
   return (
     <div className="px-8 pt-6 pb-12">
       <header className="mb-6">
-        <h1 className="text-3xl font-extrabold tracking-tight">Discover</h1>
-        <p className="mt-1 text-[14px] text-zinc-400">Not sure what to play? Pick a mood or a genre — or let SpotiTube choose.</p>
+        <h1 className="text-3xl font-extrabold tracking-tight">{t('Discover')}</h1>
+        <p className="mt-1 text-[14px] text-zinc-400">
+          {t('Not sure what to play? Pick a mood or a genre — or let SpotiTube choose.')}
+        </p>
       </header>
 
       <button
@@ -58,11 +61,14 @@ export function DiscoverView() {
           {surprising ? <LoaderCircle size={26} className="animate-spin" /> : <Sparkles size={26} />}
         </span>
         <span className="min-w-0">
-          <span className="block text-[22px] font-extrabold tracking-tight text-white">Surprise me</span>
+          <span className="block text-[22px] font-extrabold tracking-tight text-white">{t('Surprise me')}</span>
           <span className="block truncate text-[13.5px] text-white/85">
             {lastPick
-              ? `Playing ${lastPick.playlist.name} · ${lastPick.category.title} — press again for something else`
-              : 'A random playlist from any mood or genre, shuffled'}
+              ? t('Playing {playlist} · {category} — press again for something else', {
+                  playlist: lastPick.playlist.name,
+                  category: lastPick.category.title
+                })
+              : t('A random playlist from any mood or genre, shuffled')}
           </span>
         </span>
         <Shuffle size={22} className="ml-auto shrink-0 text-white/80 transition group-hover:rotate-12" />
@@ -72,7 +78,7 @@ export function DiscoverView() {
         <TileSkeleton />
       ) : status === 'error' ? (
         <div className="mt-10 flex flex-col items-start gap-3 text-[14px] text-zinc-400">
-          Couldn't reach YouTube Music for moods and genres.
+          {t('Couldn’t reach YouTube Music for moods and genres.')}
           <button
             type="button"
             onClick={() => {
@@ -81,13 +87,13 @@ export function DiscoverView() {
             }}
             className="flex items-center gap-1.5 rounded-full bg-white/10 px-4 py-1.5 text-[13px] font-semibold text-white hover:bg-white/15"
           >
-            <RotateCw size={13} /> Try again
+            <RotateCw size={13} /> {t('Try again')}
           </button>
         </div>
       ) : (
         <>
-          <TileSection title="Moods & moments" categories={moods} selected={selected} onSelect={select} />
-          <TileSection title="Genres" categories={genres} selected={selected} onSelect={select} />
+          <TileSection title={t('Moods & moments')} categories={moods} selected={selected} onSelect={select} />
+          <TileSection title={t('Genres')} categories={genres} selected={selected} onSelect={select} />
         </>
       )}
 
@@ -161,7 +167,7 @@ function CategoryPanel({ category }: { category: DiscoverCategory }) {
           className="ml-auto flex items-center gap-2 rounded-full bg-spotify px-4 py-2 text-[13px] font-bold text-black transition hover:scale-[1.03] hover:bg-spotify-bright disabled:opacity-50 disabled:hover:scale-100"
         >
           {starting === `surprise:${category.id}` ? <LoaderCircle size={15} className="animate-spin" /> : <Shuffle size={15} />}
-          Play something {category.group === 'mood' ? 'for this mood' : 'from this genre'}
+          {category.group === 'mood' ? t('Play something for this mood') : t('Play something from this genre')}
         </button>
       </div>
 
@@ -169,7 +175,7 @@ function CategoryPanel({ category }: { category: DiscoverCategory }) {
         <CardSkeleton />
       ) : entry.status === 'error' ? (
         <div className="flex items-center gap-3 text-[14px] text-zinc-400">
-          Couldn't load playlists for {category.title}.
+          {t('Couldn’t load playlists for {category}.', { category: category.title })}
           <button
             type="button"
             onClick={() => {
@@ -182,11 +188,11 @@ function CategoryPanel({ category }: { category: DiscoverCategory }) {
             }}
             className="rounded-full bg-white/10 px-3 py-1 text-[12.5px] font-semibold text-white hover:bg-white/15"
           >
-            Try again
+            {t('Try again')}
           </button>
         </div>
       ) : entry.playlists.length === 0 ? (
-        <p className="text-[14px] text-zinc-500">YouTube Music has no playlists here right now.</p>
+        <p className="text-[14px] text-zinc-500">{t('YouTube Music has no playlists here right now.')}</p>
       ) : (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-4">
           {entry.playlists.map((playlist) => (
@@ -208,7 +214,7 @@ function DiscoverCard({ category, playlist }: { category: DiscoverCategory; play
       <button
         type="button"
         onClick={() => void play(category, playlist)}
-        aria-label={`Play ${playlist.name}`}
+        aria-label={t('Play {name}', { name: playlist.name })}
         className="block w-full text-left"
       >
         <div className="relative overflow-hidden rounded-lg shadow-lg shadow-black/40">
@@ -232,8 +238,8 @@ function DiscoverCard({ category, playlist }: { category: DiscoverCategory; play
       </button>
       <button
         type="button"
-        aria-label={`Save ${playlist.name} to your library`}
-        title="Save to your library"
+        aria-label={t('Save {name} to your library', { name: playlist.name })}
+        title={t('Save to your library')}
         onClick={() => void save(playlist)}
         className="absolute top-4 right-4 flex size-7 items-center justify-center rounded-full bg-black/60 text-white opacity-0 backdrop-blur transition group-hover:opacity-100 hover:bg-black/80 focus-visible:opacity-100"
       >
@@ -245,7 +251,7 @@ function DiscoverCard({ category, playlist }: { category: DiscoverCategory; play
 
 function TileSkeleton() {
   return (
-    <div className="mt-9 grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2.5" aria-label="Loading moods and genres">
+    <div className="mt-9 grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2.5" aria-label={t('Loading moods and genres')}>
       {Array.from({ length: 12 }, (_, i) => (
         <div key={i} className="h-[60px] animate-pulse rounded-xl bg-white/[0.06]" />
       ))}
@@ -255,7 +261,7 @@ function TileSkeleton() {
 
 function CardSkeleton() {
   return (
-    <div className="grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-4" aria-label="Loading playlists">
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-4" aria-label={t('Loading playlists')}>
       {Array.from({ length: 6 }, (_, i) => (
         <div key={i} className="rounded-xl bg-white/[0.03] p-3">
           <div className="aspect-square animate-pulse rounded-lg bg-white/[0.06]" />

@@ -6,6 +6,7 @@ import { useSettingsStore } from '@/store/useSettingsStore'
 import { albumRefOf, artistRefOf } from '@/store/useCatalogStore'
 import { cx } from '@/lib/format'
 import { RADIO_ARTIST_PREFIX } from '@/lib/radio'
+import { t } from '@/i18n'
 
 /** Opening a page from the Now playing view also closes it, so the page is actually seen. */
 function useOpen(): (view: Parameters<ReturnType<typeof useLibraryStore.getState>['navigate']>[0]) => void {
@@ -67,7 +68,7 @@ export function AlbumLink({ track, className }: { track: UnifiedTrack; className
         open({ kind: 'album', ref })
       }}
       onDoubleClick={(e) => e.stopPropagation()}
-      title={`Open ${ref.name}`}
+      title={t('Open {name}', { name: ref.name })}
       className={cx('max-w-full truncate text-left', LINK, className)}
     >
       {ref.name}

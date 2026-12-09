@@ -1,9 +1,10 @@
-import { useState, type ReactNode } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 import { Check, ChevronDown, CircleHelp, Copy, ExternalLink, Lock, TriangleAlert } from 'lucide-react'
 import { Switch } from '@/components/ui/Switch'
 import { Button } from '@/components/ui/IconButton'
 import { SourceBadge } from '@/components/ui/SourceBadge'
 import { cx } from '@/lib/format'
+import { t } from '@/i18n'
 
 /* ── Building blocks ─────────────────────────────────────────────────── */
 
@@ -62,6 +63,17 @@ export function SettingToggle({
   )
 }
 
+/**
+ * A translated sentence with markup inside: each `{key}` in `text` is replaced by `nodes[key]`,
+ * so word order can differ between languages. Pass text that went through `t()`.
+ */
+export function withNodes(text: string, nodes: Record<string, ReactNode>): ReactNode {
+  return text.split(/(\{\w+\})/g).map((piece, index) => {
+    const key = /^\{(\w+)\}$/.exec(piece)?.[1]
+    return <Fragment key={index}>{key !== undefined && key in nodes ? nodes[key] : piece}</Fragment>
+  })
+}
+
 export const inputClass =
   'h-10 w-full rounded-lg bg-black/30 px-3 text-[13.5px] text-zinc-100 ring-1 ring-white/10 outline-none placeholder:text-zinc-600 focus:ring-white/30'
 
@@ -98,8 +110,8 @@ export function CopyField({ value, label }: { value: string; label: string }) {
   return (
     <div className="flex gap-2">
       <input readOnly value={value} aria-label={label} onFocus={(e) => e.target.select()} className={cx(inputClass, 'font-mono text-zinc-300')} />
-      <Button variant="secondary" onClick={() => void copy()} aria-label={`Copy ${label}`}>
-        {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? 'Copied' : 'Copy'}
+      <Button variant="secondary" onClick={() => void copy()} aria-label={t('Copy {label}', { label })}>
+        {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? t('Copied') : t('Copy')}
       </Button>
     </div>
   )
@@ -153,7 +165,7 @@ export function Troubleshooting({ items }: { items: { q: ReactNode; a: ReactNode
   return (
     <details className="group border-t border-white/6 px-4 py-3">
       <summary className="flex cursor-pointer list-none items-center gap-2 text-[13px] font-medium text-zinc-300 hover:text-white">
-        <CircleHelp size={15} className="text-zinc-500" /> Something not working?
+        <CircleHelp size={15} className="text-zinc-500" /> {t('Something not working?')}
         <ChevronDown size={14} className="ml-auto text-zinc-500 transition-transform duration-150 group-open:rotate-180" />
       </summary>
       <dl className="mt-3 space-y-3">
@@ -177,7 +189,7 @@ function StatusPill({ connected, name }: { connected: boolean; name?: string }) 
       )}
     >
       <span className={cx('size-1.5 rounded-full', connected ? 'bg-spotify' : 'bg-zinc-500')} />
-      {connected ? `Connected${name ? ` · ${name}` : ''}` : 'Not connected'}
+      {connected ? (name ? t('Connected · {name}', { name }) : t('Connected')) : t('Not connected')}
     </span>
   )
 }

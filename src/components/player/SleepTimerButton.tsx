@@ -4,6 +4,7 @@ import { IconButton } from '@/components/ui/IconButton'
 import { Menu, MenuItem, MenuLabel, MenuSeparator } from '@/components/ui/Menu'
 import { useSleepTimerStore } from '@/store/useSleepTimerStore'
 import { usePlayerStore } from '@/store/usePlayerStore'
+import { locale, t, tn } from '@/i18n'
 
 const MINUTES = [15, 30, 45, 60, 90]
 
@@ -23,17 +24,17 @@ export function SleepTimerButton() {
   // Re-render every 15 s so the remaining time stays current.
   useEffect(() => {
     if (timer?.kind !== 'minutes') return
-    const id = window.setInterval(() => setTick((t) => t + 1), 15_000)
+    const id = window.setInterval(() => setTick((n) => n + 1), 15_000)
     return () => window.clearInterval(id)
   }, [timer])
 
   const badge = timer?.kind === 'minutes' ? `${minutesLeft(timer.endsAt)}m` : timer?.kind === 'end-of-track' ? '1♪' : null
   const status =
     timer?.kind === 'minutes'
-      ? `Stops in ${minutesLeft(timer.endsAt)} min`
+      ? t('Stops in {n} min', { n: minutesLeft(timer.endsAt) })
       : timer?.kind === 'end-of-track'
-        ? 'Stops after this track'
-        : 'Sleep timer'
+        ? t('Stops after this track')
+        : t('Sleep timer')
 
   const choose = (choice: number | 'end-of-track' | null): void => {
     setOpen(false)
@@ -54,17 +55,21 @@ export function SleepTimerButton() {
         <MenuLabel>{status}</MenuLabel>
         {MINUTES.map((minutes) => (
           <MenuItem key={minutes} onSelect={() => choose(minutes)}>
-            {minutes < 60 ? `${minutes} minutes` : minutes === 60 ? '1 hour' : `${minutes / 60} hours`}
+            {minutes < 60
+              ? tn(minutes, '{n} minute', '{n} minutes')
+              : minutes === 60
+                ? t('1 hour')
+                : t('{n} hours', { n: (minutes / 60).toLocaleString(locale) })}
           </MenuItem>
         ))}
         <MenuItem onSelect={() => choose('end-of-track')} disabled={!hasTrack}>
-          End of this track
+          {t('End of this track')}
         </MenuItem>
         {timer && (
           <>
             <MenuSeparator />
             <MenuItem danger onSelect={() => choose(null)}>
-              Turn off
+              {t('Turn off')}
             </MenuItem>
           </>
         )}

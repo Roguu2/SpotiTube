@@ -11,8 +11,9 @@ import { useHistoryStore } from '@/store/useHistoryStore'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { usePlayerStore } from '@/store/usePlayerStore'
 import { seasonYear, useRecapStore } from '@/store/useRecapStore'
+import { locale, t, tn } from '@/i18n'
 
-const CONTEXT = { label: 'Recently played' }
+const CONTEXT = { label: t('Recently played') }
 const MAX_JUMP_BACK = 6
 const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-4'
 
@@ -27,10 +28,10 @@ function dayLabel(timestamp: number, today: Date): string {
   const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime()
   const startOfDay = new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime()
   const daysAgo = Math.round((startOfToday - startOfDay) / 86_400_000)
-  if (daysAgo === 0) return 'Today'
-  if (daysAgo === 1) return 'Yesterday'
-  if (daysAgo < 7) return day.toLocaleDateString(undefined, { weekday: 'long' })
-  return day.toLocaleDateString(undefined, {
+  if (daysAgo === 0) return t('Today')
+  if (daysAgo === 1) return t('Yesterday')
+  if (daysAgo < 7) return day.toLocaleDateString(locale, { weekday: 'long' })
+  return day.toLocaleDateString(locale, {
     day: 'numeric',
     month: 'long',
     year: day.getFullYear() === today.getFullYear() ? undefined : 'numeric'
@@ -88,44 +89,49 @@ export function HistoryView() {
 
   return (
     <div className="px-8 pt-6 pb-10">
-      <h1 className="text-3xl font-extrabold tracking-tight">Recently played</h1>
-      <p className="mt-1 text-[14px] text-zinc-400">Everything you listened to, from both services.</p>
+      <h1 className="text-3xl font-extrabold tracking-tight">{t('Recently played')}</h1>
+      <p className="mt-1 text-[14px] text-zinc-400">{t('Everything you listened to, from both services.')}</p>
 
       {!loaded ? (
         <div className="mt-8">
-          <TrackListSkeleton label="Loading history" />
+          <TrackListSkeleton label={t('Loading history')} />
         </div>
       ) : !plays.length ? (
         <div className="mt-16 flex flex-col items-center gap-3 text-center text-sm text-zinc-500">
           <History size={28} className="text-zinc-600" />
-          Tracks you listen to for more than 30 seconds show up here.
+          {t('Tracks you listen to for more than 30 seconds show up here.')}
         </div>
       ) : (
         <>
           <div className="mt-5 flex items-center gap-3">
-            <PlayButton label="Play recently played" onClick={() => void playQueue(allTracks, 0, CONTEXT)} />
+            <PlayButton label={t('Play recently played')} onClick={() => void playQueue(allTracks, 0, CONTEXT)} />
             {recapYear !== null && (
               <Button variant="secondary" onClick={() => void openRecap(recapYear)}>
-                <Sparkles size={15} /> Your {recapYear} Recap
+                <Sparkles size={15} /> {t('Your {year} Recap', { year: recapYear })}
               </Button>
             )}
             <Button variant="ghost" onClick={() => setConfirmClear(true)}>
-              <Trash size={15} /> Clear history
+              <Trash size={15} /> {t('Clear history')}
             </Button>
             <ConfirmDialog
               open={confirmClear}
-              title="Clear listening history?"
-              confirmLabel="Clear history"
+              title={t('Clear listening history?')}
+              confirmLabel={t('Clear history')}
               onConfirm={clear}
               onClose={() => setConfirmClear(false)}
             >
-              All {plays.length.toLocaleString()} saved plays will be deleted. This can't be undone.
+              {tn(
+                plays.length,
+                'Your {n} saved play will be deleted. This can’t be undone.',
+                'All {n} saved plays will be deleted. This can’t be undone.',
+                { n: plays.length.toLocaleString(locale) }
+              )}
             </ConfirmDialog>
           </div>
 
           {jumpBack.length > 0 && (
             <section className="mt-8">
-              <h2 className="mb-4 text-xl font-bold tracking-tight">Jump back in</h2>
+              <h2 className="mb-4 text-xl font-bold tracking-tight">{t('Jump back in')}</h2>
               <div className={GRID}>
                 {jumpBack.map((p) => (
                   <PlaylistCard key={p.id} playlist={p} />

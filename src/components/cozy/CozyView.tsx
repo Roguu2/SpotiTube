@@ -13,10 +13,11 @@ import { useSettingsStore } from '@/store/useSettingsStore'
 import { useEmbedLayoutStore } from '@/store/useEmbedLayoutStore'
 import { activeLineIndex, useLyricsStore } from '@/store/useLyricsStore'
 import { cx } from '@/lib/format'
+import { locale, t } from '@/i18n'
 import { Atmosphere } from './Atmosphere'
 import { COMPANIONS, Companion } from './Companion'
 import { SCENE_LIST, SCENES, guessScene, type Scene, type SceneGuess } from './scenes'
-import { SCREEN_BUTTON_LABEL, ScreenPicker } from './ScreenPicker'
+import { screenButtonLabel, ScreenPicker } from './ScreenPicker'
 import { useCozyScreenStore } from '@/hooks/useCozyScreenBridge'
 
 /** Controls and the cursor fade out after this long without the mouse moving. */
@@ -155,13 +156,13 @@ export function CozyView({ screen = false }: { screen?: boolean }) {
         >
           {screen ? (
             // The TV only shows; scene, companion and the rest are picked on the app's window.
-            <CozyButton label="Close this screen (Esc)" onClick={() => window.electronAPI.window.close()}>
+            <CozyButton label={t('Close this screen (Esc)')} onClick={() => window.electronAPI.window.close()}>
               <X size={20} />
             </CozyButton>
           ) : (
             <>
               <CozyButton
-                label={SCREEN_BUTTON_LABEL}
+                label={screenButtonLabel()}
                 onClick={() => {
                   setPickerOpen(false)
                   setScreenPickerOpen((open) => !open)
@@ -171,7 +172,7 @@ export function CozyView({ screen = false }: { screen?: boolean }) {
                 <Cast size={18} />
               </CozyButton>
               <CozyButton
-                label="Scene & companion"
+                label={t('Scene & companion')}
                 onClick={() => {
                   setScreenPickerOpen(false)
                   setPickerOpen((open) => !open)
@@ -180,10 +181,10 @@ export function CozyView({ screen = false }: { screen?: boolean }) {
               >
                 <Palette size={18} />
               </CozyButton>
-              <CozyButton label={fullscreen ? 'Leave fullscreen' : 'Fullscreen'} onClick={toggleFullscreen}>
+              <CozyButton label={fullscreen ? t('Leave fullscreen') : t('Fullscreen')} onClick={toggleFullscreen}>
                 {fullscreen ? <Shrink size={18} /> : <Expand size={18} />}
               </CozyButton>
-              <CozyButton label="Leave cozy mode (Esc)" onClick={() => void setCozyMode(false)}>
+              <CozyButton label={t('Leave cozy mode (Esc)')} onClick={() => void setCozyMode(false)}>
                 <X size={20} />
               </CozyButton>
             </>
@@ -240,7 +241,7 @@ export function CozyView({ screen = false }: { screen?: boolean }) {
             </div>
           </>
         ) : (
-          <p className="st-soft font-cozy text-[clamp(20px,2.4vw,36px)] text-white/60 italic">Nothing playing — pick something cozy.</p>
+          <p className="st-soft font-cozy text-[clamp(20px,2.4vw,36px)] text-white/60 italic">{t('Nothing playing — pick something cozy.')}</p>
         )}
       </main>
 
@@ -337,7 +338,7 @@ function ScenePicker({ scene, guess, onClose }: { scene: Scene; guess: SceneGues
   useEffect(() => {
     const onDown = (event: MouseEvent): void => {
       const target = event.target as HTMLElement
-      if (!panel.current?.contains(target) && !target.closest('[aria-label="Scene & companion"]')) onClose()
+      if (!panel.current?.contains(target) && !target.closest(`[aria-label="${t('Scene & companion')}"]`)) onClose()
     }
     window.addEventListener('mousedown', onDown)
     return () => window.removeEventListener('mousedown', onDown)
@@ -345,15 +346,17 @@ function ScenePicker({ scene, guess, onClose }: { scene: Scene; guess: SceneGues
 
   const autoHint =
     choice === 'auto' && guess
-      ? `By genre — now ${SCENES[guess.scene].label}${guess.because ? ` · ${guess.because}` : ''}`
-      : 'Follows the genre of what plays'
+      ? guess.because
+        ? t('By genre — now {scene} · {genre}', { scene: t(SCENES[guess.scene].label), genre: guess.because })
+        : t('By genre — now {scene}', { scene: t(SCENES[guess.scene].label) })
+      : t('Follows the genre of what plays')
 
   return (
     <motion.div
       ref={panel}
       data-cozy-picker
       role="dialog"
-      aria-label="Scene and companion"
+      aria-label={t('Scene and companion')}
       initial={{ opacity: 0, y: -6, scale: 0.98 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: -6, scale: 0.98 }}
@@ -361,8 +364,8 @@ function ScenePicker({ scene, guess, onClose }: { scene: Scene; guess: SceneGues
       className="absolute top-12 right-0 z-50 max-h-[calc(100vh-120px)] w-[320px] origin-top-right overflow-y-auto rounded-2xl border border-white/10 bg-black/55 p-4 text-left shadow-2xl shadow-black/60 backdrop-blur-xl"
     >
       <div className="mb-2.5 flex items-center justify-between gap-3">
-        <h2 className="text-[11px] font-semibold tracking-[0.2em] text-white/50 uppercase">Companion</h2>
-        <div role="radiogroup" aria-label="Companion style" className="flex rounded-full bg-white/[0.07] p-0.5 text-[11px]">
+        <h2 className="text-[11px] font-semibold tracking-[0.2em] text-white/50 uppercase">{t('Companion')}</h2>
+        <div role="radiogroup" aria-label={t('Companion style')} className="flex rounded-full bg-white/[0.07] p-0.5 text-[11px]">
           {(['stylized', 'pixel'] as const).map((option) => (
             <button
               key={option}
@@ -375,7 +378,7 @@ function ScenePicker({ scene, guess, onClose }: { scene: Scene; guess: SceneGues
                 look === option && 'bg-white/20 text-white shadow-sm'
               )}
             >
-              {option === 'stylized' ? 'Stylized' : 'Pixel'}
+              {option === 'stylized' ? t('Stylized') : t('Pixel')}
             </button>
           ))}
         </div>
@@ -386,7 +389,7 @@ function ScenePicker({ scene, guess, onClose }: { scene: Scene; guess: SceneGues
             key={option.id}
             type="button"
             aria-pressed={companion === option.id}
-            title={option.id === 'custom' && !image ? 'Choose a picture (PNG, GIF, WebP or JPEG)' : undefined}
+            title={option.id === 'custom' && !image ? t('Choose a picture (PNG, GIF, WebP or JPEG)') : undefined}
             // "Yours" asks for a picture the first time.
             onClick={() => (option.id === 'custom' && !image ? void pickImage() : setCompanion(option.id))}
             className={cx(
@@ -403,35 +406,35 @@ function ScenePicker({ scene, guess, onClose }: { scene: Scene; guess: SceneGues
                 <Companion id={option.id} look={look} playing accent={scene.glow} imageUrl={image} className="size-10" />
               )}
             </span>
-            {option.label}
+            {t(option.label)}
           </button>
         ))}
       </div>
       {companion === 'custom' && image && (
         <div className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-white/[0.05] px-3 py-2 text-[11.5px] text-white/60">
-          Your own picture
+          {t('Your own picture')}
           <span className="flex gap-1">
             <button type="button" onClick={() => void pickImage()} className="rounded-full px-2.5 py-1 font-medium text-white/80 hover:bg-white/10 hover:text-white">
-              Change…
+              {t('Change…')}
             </button>
             <button type="button" onClick={() => void clearImage()} className="rounded-full px-2.5 py-1 font-medium text-white/80 hover:bg-white/10 hover:text-white">
-              Remove
+              {t('Remove')}
             </button>
           </span>
         </div>
       )}
 
-      <h2 className="mt-4 mb-2.5 text-[11px] font-semibold tracking-[0.2em] text-white/50 uppercase">Scene</h2>
+      <h2 className="mt-4 mb-2.5 text-[11px] font-semibold tracking-[0.2em] text-white/50 uppercase">{t('Scene')}</h2>
       <div className="space-y-1">
-        <SceneOption selected={choice === 'auto'} onClick={() => setScene('auto')} swatch={scene} label="Auto" hint={autoHint} />
+        <SceneOption selected={choice === 'auto'} onClick={() => setScene('auto')} swatch={scene} label={t('Auto')} hint={autoHint} />
         {SCENE_LIST.map((option) => (
           <SceneOption
             key={option.id}
             selected={choice === option.id}
             onClick={() => setScene(option.id)}
             swatch={option}
-            label={option.label}
-            hint={option.hint}
+            label={t(option.label)}
+            hint={t(option.hint)}
           />
         ))}
       </div>
@@ -493,10 +496,10 @@ function Clock() {
   return (
     <div className="drop-shadow-[0_2px_16px_rgba(0,0,0,0.45)]">
       <div className="st-soft font-cozy text-[clamp(36px,5vw,96px)] leading-[0.95] font-[300] tracking-[-0.02em] text-[#fff6ec]/90 tabular-nums">
-        {now.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
+        {now.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}
       </div>
       <div className="mt-[1vmin] text-[clamp(12px,0.95vw,16px)] font-light tracking-wide text-white/45 first-letter:uppercase">
-        {now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}
+        {now.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' })}
       </div>
     </div>
   )
@@ -553,7 +556,7 @@ function UpNext() {
   if (!next) return <span />
   return (
     <div className="min-w-0 truncate text-[clamp(12px,1vw,16px)] text-white/50">
-      <span className="tracking-[0.2em] uppercase">Up next</span>
+      <span className="tracking-[0.2em] uppercase">{t('Up next')}</span>
       <span className="mx-2">·</span>
       <span className="text-white/75">{next.title}</span>
       <span className="text-white/45"> — {artistLine(next)}</span>
@@ -571,19 +574,19 @@ function Controls({ screen }: { screen: boolean }) {
   return (
     <>
       {current && !screen && <LikeButton track={current} size={20} className="size-10 text-white/70" />}
-      <CozyButton label="Previous" onClick={() => void previous()}>
+      <CozyButton label={t('Previous')} onClick={() => void previous()}>
         <SkipBack size={20} fill="currentColor" />
       </CozyButton>
       <button
         type="button"
-        aria-label={isPlaying ? 'Pause' : 'Play'}
+        aria-label={isPlaying ? t('Pause') : t('Play')}
         disabled={!current}
         onClick={() => void togglePlay()}
         className="flex size-14 items-center justify-center rounded-full bg-white/90 text-zinc-950 shadow-xl shadow-black/40 transition duration-150 ease-out hover:scale-105 hover:bg-white active:scale-95 disabled:opacity-40"
       >
         {isPlaying ? <Pause size={22} fill="currentColor" /> : <Play size={22} fill="currentColor" className="translate-x-px" />}
       </button>
-      <CozyButton label="Next" onClick={() => void next()}>
+      <CozyButton label={t('Next')} onClick={() => void next()}>
         <SkipForward size={20} fill="currentColor" />
       </CozyButton>
       <span aria-hidden="true" className="mx-1 h-6 w-px bg-white/15" />
@@ -608,12 +611,12 @@ function CozyVolume() {
 
   return (
     <div className="flex items-center gap-1.5">
-      <CozyButton label={muted ? 'Unmute (M)' : 'Mute (M)'} onClick={toggleMute}>
+      <CozyButton label={muted ? t('Unmute (M)') : t('Mute (M)')} onClick={toggleMute}>
         {volumeIcon(volume, muted, 19)}
       </CozyButton>
       <div className="w-[clamp(84px,7vw,130px)]">
         <Slider
-          label="Volume"
+          label={t('Volume')}
           min={0}
           max={1}
           step={0.01}

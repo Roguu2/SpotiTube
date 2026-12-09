@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useSettingsStore } from '@/store/useSettingsStore'
 import { cx } from '@/lib/format'
+import { t } from '@/i18n'
 import { Card, RowText, inputClass } from './parts'
 
 /* ── Advanced ────────────────────────────────────────────────────────── */
@@ -18,11 +19,13 @@ export function AdvancedTab() {
   }
 
   return (
-    <Card title="Playback fallback">
+    <Card title={t('Playback fallback')}>
       <div className="space-y-2.5 px-4 py-3.5">
         <RowText
-          label="yt-dlp (optional)"
-          description="If YouTube refuses every other way to stream a song, SpotiTube can ask the yt-dlp tool instead. Leave this empty to use yt-dlp from your PATH, or give the full path to the program."
+          label={t('yt-dlp (optional)')}
+          description={t(
+            'If YouTube refuses every other way to stream a song, SpotiTube can ask the yt-dlp tool instead. Leave this empty to use yt-dlp from your PATH, or give the full path to the program.'
+          )}
         />
         <input
           value={ytDlpPath}
@@ -30,7 +33,7 @@ export function AdvancedTab() {
           onBlur={save}
           onKeyDown={(e) => e.key === 'Enter' && save()}
           spellCheck={false}
-          aria-label="yt-dlp path"
+          aria-label={t('yt-dlp path')}
           placeholder="C:\Tools\yt-dlp.exe"
           className={cx(inputClass, 'font-mono')}
         />

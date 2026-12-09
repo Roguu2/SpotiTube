@@ -4,9 +4,10 @@ import { Monitor, MonitorOff, Tv } from 'lucide-react'
 import type { CozyDisplay } from '@core/ipc'
 import { useCozyScreenStore } from '@/hooks/useCozyScreenBridge'
 import { cx } from '@/lib/format'
+import { t } from '@/i18n'
 
 /** The header button that opens this picker; clicks on it toggle the picker instead of closing it twice. */
-export const SCREEN_BUTTON_LABEL = 'Show on another screen'
+export const screenButtonLabel = (): string => t('Show on another screen')
 
 /**
  * Picks the screen cozy mode should also show on: a TV on HDMI, or one cast to
@@ -32,7 +33,7 @@ export function ScreenPicker({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     const onDown = (event: MouseEvent): void => {
       const target = event.target as HTMLElement
-      if (!panel.current?.contains(target) && !target.closest(`[aria-label="${SCREEN_BUTTON_LABEL}"]`)) onClose()
+      if (!panel.current?.contains(target) && !target.closest(`[aria-label="${screenButtonLabel()}"]`)) onClose()
     }
     window.addEventListener('mousedown', onDown)
     return () => window.removeEventListener('mousedown', onDown)
@@ -51,18 +52,18 @@ export function ScreenPicker({ onClose }: { onClose: () => void }) {
       ref={panel}
       data-cozy-picker
       role="dialog"
-      aria-label="Show cozy mode on another screen"
+      aria-label={t('Show cozy mode on another screen')}
       initial={{ opacity: 0, y: -6, scale: 0.98 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: -6, scale: 0.98 }}
       transition={{ duration: 0.18, ease: 'easeOut' }}
       className="absolute top-12 right-0 z-50 w-[320px] origin-top-right rounded-2xl border border-white/10 bg-black/55 p-4 text-left shadow-2xl shadow-black/60 backdrop-blur-xl"
     >
-      <h2 className="mb-1 text-[11px] font-semibold tracking-[0.2em] text-white/50 uppercase">Show on a TV</h2>
-      <p className="mb-3 text-[12px] leading-snug text-white/55">The music keeps playing here; the other screen shows cozy mode, fullscreen.</p>
+      <h2 className="mb-1 text-[11px] font-semibold tracking-[0.2em] text-white/50 uppercase">{t('Show on a TV')}</h2>
+      <p className="mb-3 text-[12px] leading-snug text-white/55">{t('The music keeps playing here; the other screen shows cozy mode, fullscreen.')}</p>
 
       <div className="space-y-1">
-        {displays === null && <p className="px-3 py-2 text-[12px] text-white/45">Looking for screens…</p>}
+        {displays === null && <p className="px-3 py-2 text-[12px] text-white/45">{t('Looking for screens…')}</p>}
         {displays?.map((display) => (
           <button
             key={display.id}
@@ -78,7 +79,7 @@ export function ScreenPicker({ onClose }: { onClose: () => void }) {
               <span className="block truncate text-[13px] font-medium">{display.label}</span>
               <span className="block text-[11px] text-white/45">
                 {display.width} × {display.height}
-                {display.current ? ' · this screen' : display.primary ? ' · main screen' : ''}
+                {display.current ? ` · ${t('this screen')}` : display.primary ? ` · ${t('main screen')}` : ''}
               </span>
             </span>
           </button>
@@ -87,11 +88,12 @@ export function ScreenPicker({ onClose }: { onClose: () => void }) {
 
       {displays !== null && others.length === 0 && (
         <p className="mt-2 rounded-xl bg-white/[0.05] px-3 py-2.5 text-[11.5px] leading-snug text-white/60">
-          No other screen yet. Plug in a TV with HDMI, or press <b className="text-white/80">Win+K</b> to cast to one, then
-          <b className="text-white/80"> Win+P → Extend</b> so it becomes a screen of its own.
+          {t('No other screen yet. Plug in a TV with HDMI, or press')} <b className="text-white/80">Win+K</b>{' '}
+          {t('to cast to one, then')} <b className="text-white/80">Win+P → {t('Extend')}</b>{' '}
+          {t('so it becomes a screen of its own.')}
         </p>
       )}
-      {failed && <p className="mt-2 px-3 text-[11.5px] text-rose-300/90">That screen is gone. Try again.</p>}
+      {failed && <p className="mt-2 px-3 text-[11.5px] text-rose-300/90">{t('That screen is gone. Try again.')}</p>}
 
       {open && (
         <button
@@ -99,7 +101,7 @@ export function ScreenPicker({ onClose }: { onClose: () => void }) {
           onClick={() => void window.electronAPI.cozyScreen.close().then(onClose)}
           className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-white/10 px-3 py-2 text-[12.5px] font-medium text-white/85 transition hover:bg-white/15 hover:text-white"
         >
-          <MonitorOff size={15} /> Stop showing on the other screen
+          <MonitorOff size={15} /> {t('Stop showing on the other screen')}
         </button>
       )}
     </motion.div>

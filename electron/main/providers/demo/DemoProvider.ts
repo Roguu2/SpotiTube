@@ -2,6 +2,7 @@ import { artistLine, type IMusicProvider, type SourceId, type UnifiedPlaylist, t
 import type { TrackMatcher } from '../../services/trackMatcher'
 import type { StreamResolver } from '../../services/streamResolver'
 import { DEMO_PLAYLISTS } from './demoData'
+import { t } from '../../i18n'
 
 /**
  * Sample Spotify and YouTube Music playlists shown before accounts are
@@ -27,7 +28,7 @@ export class DemoProvider implements IMusicProvider {
 
   async getPlaylistTracks(playlistId: string): Promise<UnifiedTrack[]> {
     const demo = DEMO_PLAYLISTS.find((d) => d.playlist.sourcePlaylistId === playlistId)
-    if (!demo) throw new Error('Demo playlist not found')
+    if (!demo) throw new Error(t('Playlist not found'))
     return demo.tracks
   }
 

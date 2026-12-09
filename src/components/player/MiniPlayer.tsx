@@ -12,6 +12,7 @@ import { useSettingsStore } from '@/store/useSettingsStore'
 import { useEmbedLayoutStore } from '@/store/useEmbedLayoutStore'
 import { useAudioEngineStore } from '@/store/useAudioEngineStore'
 import { cx } from '@/lib/format'
+import { t } from '@/i18n'
 
 /**
  * The whole window as a small always-on-top player. YouTube's player stands in
@@ -35,20 +36,20 @@ export function MiniPlayer() {
       <header
         className={cx('app-drag flex shrink-0 items-center gap-2 pr-1', compact ? 'h-8 pl-3' : 'h-9 pl-3.5')}
         onDoubleClick={() => void setMiniMode(false)}
-        title="Drag to move · double-click for the full window"
+        title={t('Drag to move · double-click for the full window')}
       >
         <span className="truncate text-[11px] font-semibold tracking-wide text-white/55">SpotiTube</span>
         <div className="app-no-drag ml-auto flex items-center" onDoubleClick={(e) => e.stopPropagation()}>
           <MiniWindowButton
-            label={compact ? 'Larger mini player' : 'Smaller mini player'}
+            label={compact ? t('Larger mini player') : t('Smaller mini player')}
             onClick={() => void setMiniSize(compact ? 'large' : 'compact')}
           >
             {compact ? <Maximize2 size={12} /> : <Minimize2 size={12} />}
           </MiniWindowButton>
-          <MiniWindowButton label="Back to full window (Ctrl+Shift+M)" onClick={() => void setMiniMode(false)}>
+          <MiniWindowButton label={t('Back to full window ({shortcut})', { shortcut: 'Ctrl+Shift+M' })} onClick={() => void setMiniMode(false)}>
             <AppWindow size={13} />
           </MiniWindowButton>
-          <MiniWindowButton label="Close" danger onClick={() => window.electronAPI.window.close()}>
+          <MiniWindowButton label={t('Close')} danger onClick={() => window.electronAPI.window.close()}>
             <X size={15} />
           </MiniWindowButton>
         </div>
@@ -71,12 +72,12 @@ export function MiniPlayer() {
       <div className={cx('min-w-0 text-center', compact ? 'mt-2 px-3' : 'mt-3 px-5')}>
         <div className="flex min-w-0 items-center justify-center gap-1">
           <div className={cx('truncate font-semibold text-white', compact ? 'text-[13px]' : 'text-[15px]')}>
-            {current?.title ?? 'Nothing playing'}
+            {current?.title ?? t('Nothing playing')}
           </div>
           {current && <LikeButton track={current} size={compact ? 13 : 15} className={compact ? 'size-5' : 'size-6'} />}
         </div>
         <div className={cx('truncate text-white/60', compact ? 'text-[11.5px]' : 'text-[12.5px]')}>
-          {current ? artistLine(current) : 'Pick a track in the full window.'}
+          {current ? artistLine(current) : t('Pick a track in the full window.')}
         </div>
       </div>
 
@@ -115,7 +116,7 @@ function CompactControls() {
     <div className="mt-1 flex items-center justify-center gap-5">
       <button
         type="button"
-        aria-label="Previous"
+        aria-label={t('Previous')}
         disabled={disabled}
         onClick={() => void previous()}
         className="text-white/70 transition duration-150 ease-out hover:scale-115 hover:text-white active:scale-90 disabled:opacity-40"
@@ -124,7 +125,7 @@ function CompactControls() {
       </button>
       <button
         type="button"
-        aria-label={isPlaying ? 'Pause' : 'Play'}
+        aria-label={isPlaying ? t('Pause') : t('Play')}
         disabled={disabled}
         onClick={() => void togglePlay()}
         className="flex size-9 items-center justify-center rounded-full bg-white text-zinc-950 shadow-lg shadow-black/40 transition hover:scale-105 disabled:opacity-40"
@@ -139,7 +140,7 @@ function CompactControls() {
       </button>
       <button
         type="button"
-        aria-label="Next"
+        aria-label={t('Next')}
         disabled={disabled}
         onClick={() => void next()}
         className="text-white/70 transition duration-150 ease-out hover:scale-115 hover:text-white active:scale-90 disabled:opacity-40"

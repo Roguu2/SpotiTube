@@ -3,6 +3,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { shell } from 'electron'
 import { fetchJson } from '../../services/http'
 import { SPOTIFY_REDIRECT_PORT, SPOTIFY_REDIRECT_URI, getSecret, setSecret } from '../../services/store'
+import { t } from '../../i18n'
 
 const AUTHORIZE_URL = 'https://accounts.spotify.com/authorize'
 const TOKEN_URL = 'https://accounts.spotify.com/api/token'
@@ -12,6 +13,9 @@ const SCOPES = [
   'user-library-read',
   // Hearts save to the user's Liked Songs.
   'user-library-modify',
+  // Hearts can go into one of your own playlists instead (picked in Settings).
+  'playlist-modify-private',
+  'playlist-modify-public',
   'user-read-private'
 ]
 const LOGIN_TIMEOUT_MS = 5 * 60_000
@@ -66,14 +70,14 @@ export class SpotifyAuth {
   }
 
   async getAccessToken(): Promise<string> {
-    if (!this.tokens || !this.isConnected()) throw new Error('Spotify is not connected')
+    if (!this.tokens || !this.isConnected()) throw new Error(t('Spotify is not connected'))
     if (Date.now() < this.tokens.expiresAt - EXPIRY_SKEW_MS) return this.tokens.accessToken
     return (await this.refresh()).accessToken
   }
 
   /** Forces a token refresh, e.g. after the API rejected the current token. */
   async refresh(): Promise<StoredTokens> {
-    if (!this.tokens) throw new Error('Spotify is not connected')
+    if (!this.tokens) throw new Error(t('Spotify is not connected'))
     this.refreshing ??= this.requestRefresh(this.tokens).finally(() => {
       this.refreshing = null
     })
@@ -109,7 +113,7 @@ export class SpotifyAuth {
 
   private persist(response: TokenResponse, clientId: string, previousRefreshToken?: string): StoredTokens {
     const refreshToken = response.refresh_token ?? previousRefreshToken
-    if (!refreshToken) throw new Error('Spotify did not return a refresh token')
+    if (!refreshToken) throw new Error(t('Spotify did not return a refresh token'))
     this.tokens = {
       accessToken: response.access_token,
       refreshToken,
@@ -122,7 +126,7 @@ export class SpotifyAuth {
 
   private async runLogin(): Promise<void> {
     const clientId = this.getClientId()
-    if (!clientId) throw new Error('Add your Spotify Client ID in Settings before connecting')
+    if (!clientId) throw new Error(t('Add your Spotify Client ID in Settings before connecting'))
 
     const verifier = base64Url(randomBytes(64))
     const challenge = base64Url(createHash('sha256').update(verifier).digest())
@@ -170,7 +174,7 @@ export class SpotifyAuth {
         else resolve(code as string)
       }
 
-      const timer = setTimeout(() => finish(new Error('Spotify login timed out')), LOGIN_TIMEOUT_MS)
+      const timer = setTimeout(() => finish(new Error(t('Spotify login timed out'))), LOGIN_TIMEOUT_MS)
 
       server = createServer((req, res) => {
         const url = new URL(req.url ?? '/', SPOTIFY_REDIRECT_URI)
@@ -184,18 +188,18 @@ export class SpotifyAuth {
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
 
         if (error || !code || state !== expectedState) {
-          res.end(callbackPage('Connection failed', 'You can close this tab and try again from SpotiTube.'))
-          finish(new Error(error ? `Spotify denied access: ${error}` : 'Invalid Spotify callback'))
+          res.end(callbackPage(t('Connection failed'), t('You can close this tab and try again from SpotiTube.')))
+          finish(new Error(error ? t('Spotify denied access: {error}', { error }) : t('Invalid Spotify callback')))
           return
         }
-        res.end(callbackPage('Spotify connected', 'You can close this tab and return to SpotiTube.'))
+        res.end(callbackPage(t('Spotify connected'), t('You can close this tab and return to SpotiTube.')))
         finish(null, code)
       })
 
       server.on('error', (err: NodeJS.ErrnoException) => {
         finish(
           err.code === 'EADDRINUSE'
-            ? new Error(`Port ${SPOTIFY_REDIRECT_PORT} is in use; close the app using it and retry`)
+            ? new Error(t('Port {port} is in use; close the app using it and retry', { port: SPOTIFY_REDIRECT_PORT }))
             : err
         )
       })

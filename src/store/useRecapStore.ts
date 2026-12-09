@@ -5,6 +5,7 @@ import { reportListening } from '@/lib/listeningStats'
 import { useSettingsStore } from './useSettingsStore'
 import { toast } from './useToastStore'
 import { errorText, readStorage, writeStorage } from '@/lib/util'
+import { t } from '@/i18n'
 
 /** Top artists asked about for genres (MusicBrainz answers about one a second). */
 const GENRE_ARTISTS = 8
@@ -121,7 +122,7 @@ export const useRecapStore = create<RecapState>((set, get) => ({
         .catch(() => undefined)
     } catch (error) {
       set({ status: 'error' })
-      toast.error(`Couldn't load your Recap: ${errorText(error)}`)
+      toast.error(t("Couldn't load your Recap: {error}", { error: errorText(error) }))
     }
   },
 

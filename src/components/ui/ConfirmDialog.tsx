@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Button } from './IconButton'
 import { Modal } from './Modal'
+import { t } from '@/i18n'
 
 interface ConfirmDialogProps {
   open: boolean
@@ -38,7 +39,7 @@ export function ConfirmDialog({ open, title, children, confirmLabel, onConfirm, 
       <div className="px-6 py-4 text-[13.5px] leading-relaxed text-zinc-400">{children}</div>
       <footer className="flex justify-end gap-2 px-6 pb-5">
         <Button ref={cancelRef} variant="ghost" onClick={onClose}>
-          Cancel
+          {t('Cancel')}
         </Button>
         <Button
           variant="danger"

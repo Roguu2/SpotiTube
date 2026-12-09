@@ -3,6 +3,7 @@ import type { AlbumPage, AlbumRef, AlbumSummary, ArtistPage, ArtistRef, ArtistSu
 import { makePlaylistId, makeTrackId, type UnifiedArtist, type UnifiedPlaylist, type UnifiedTrack } from '@core/types'
 import { bestThumbnail, ytNodes } from '../../services/youtube'
 import { collectListItems, listItemToTrack } from './mapping'
+import { t } from '../../i18n'
 
 /**
  * Album and artist pages from YouTube Music. Every track plays through
@@ -56,7 +57,7 @@ async function albumId(yt: Innertube, ref: AlbumRef): Promise<string> {
     item.id?.startsWith('MPREb')
   )
   const best = bestByName(items, ref.name, (item) => item.title ?? '')
-  if (!best?.id) throw new Error(`“${ref.name}” isn't on YouTube Music`)
+  if (!best?.id) throw new Error(t("“{name}” isn't on YouTube Music", { name: ref.name }))
   return best.id
 }
 
@@ -91,7 +92,7 @@ async function artistId(yt: Innertube, ref: ArtistRef): Promise<string> {
     const creator = track.artists.find((artist) => artist.id.startsWith('UC') && sameCreator(artist.name, ref.name))
     if (creator) return creator.id
   }
-  throw new Error(`${ref.name} isn't on YouTube Music`)
+  throw new Error(t("{name} isn't on YouTube Music", { name: ref.name }))
 }
 
 /** A video or song tile from a carousel ("Videos", "Live performances"…). */
