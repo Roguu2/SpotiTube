@@ -1,4 +1,12 @@
-import { memo, useCallback, useRef, useState } from 'react'
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type Ref
+} from 'react'
 import { Clock3, Play, X } from 'lucide-react'
 import type { UnifiedTrack } from '@core/types'
 import { Artwork } from '@/components/ui/Artwork'
@@ -11,6 +19,33 @@ import { useAudioEngineStore } from '@/store/useAudioEngineStore'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { cx, formatDurationMs } from '@/lib/format'
 import { t } from '@/i18n'
+
+/** Lists longer than this mount only the rows near the viewport. */
+const VIRTUALIZE_THRESHOLD = 80
+const OVERSCAN = 12
+const ROW_HEIGHT_NORMAL = 56
+const ROW_HEIGHT_COMPACT = 52
+
+export interface TrackListHandle {
+  /** Scrolls the track at `index` into view and focuses its row once mounted. */
+  scrollToIndex(index: number): void
+}
+
+/** Pure helper: [start, end) slice of rows visible in a scrolled container. */
+export function computeVisibleRange(
+  total: number,
+  rowHeight: number,
+  scrollOffset: number,
+  viewportHeight: number,
+  overscan = OVERSCAN
+): { start: number; end: number } {
+  if (total <= 0 || rowHeight <= 0) return { start: 0, end: 0 }
+  const first = Math.floor(Math.max(0, scrollOffset) / rowHeight)
+  const visibleCount = Math.ceil(Math.max(viewportHeight, rowHeight) / rowHeight)
+  const start = Math.max(0, first - overscan)
+  const end = Math.min(total, first + visibleCount + overscan)
+  return { start, end }
+}
 
 interface TrackListProps {
   tracks: UnifiedTrack[]
@@ -28,6 +63,8 @@ interface TrackListProps {
   hideHeader?: boolean
   /** Replaces "play this list from here", e.g. search results start a radio from the chosen track. */
   onPlayTrack?: (track: UnifiedTrack) => void
+  /** Imperative handle for scrolling to an off-screen row in long virtualized playlists. */
+  listRef?: Ref<TrackListHandle>
 }
 
 export function TrackList({
@@ -38,12 +75,86 @@ export function TrackList({
   queueTracks,
   indexOffset = 0,
   hideHeader = false,
-  onPlayTrack
+  onPlayTrack,
+  listRef
 }: TrackListProps) {
   const currentId = usePlayerStore((s) => s.current?.id)
   const isPlaying = useAudioEngineStore((s) => s.transport.isPlaying)
   const playQueue = usePlayerStore((s) => s.playQueue)
   const removeFromHybrid = useLibraryStore((s) => s.removeFromHybrid)
+
+  const rowHeight = compact ? ROW_HEIGHT_COMPACT : ROW_HEIGHT_NORMAL
+  const virtualized = tracks.length > VIRTUALIZE_THRESHOLD
+  const bodyRef = useRef<HTMLDivElement>(null)
+  const [range, setRange] = useState(() => ({ start: 0, end: Math.min(tracks.length, 40) }))
+
+  const findScrollParent = (): HTMLElement | null => {
+    let el = bodyRef.current?.parentElement ?? null
+    while (el) {
+      const overflowY = getComputedStyle(el).overflowY
+      if (overflowY === 'auto' || overflowY === 'scroll') return el
+      el = el.parentElement
+    }
+    return null
+  }
+
+  useEffect(() => {
+    if (!virtualized) return
+    const scroller = findScrollParent()
+    const body = bodyRef.current
+    if (!scroller || !body) return
+
+    let frame = 0
+    const measure = (): void => {
+      frame = 0
+      const listTop = body.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop
+      const next = computeVisibleRange(tracks.length, rowHeight, scroller.scrollTop - listTop, scroller.clientHeight)
+      setRange((prev) => (prev.start === next.start && prev.end === next.end ? prev : next))
+    }
+    const schedule = (): void => {
+      if (!frame) frame = window.requestAnimationFrame(measure)
+    }
+
+    measure()
+    scroller.addEventListener('scroll', schedule, { passive: true })
+    const resize = new ResizeObserver(schedule)
+    resize.observe(scroller)
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame)
+      scroller.removeEventListener('scroll', schedule)
+      resize.disconnect()
+    }
+  }, [virtualized, tracks.length, rowHeight])
+
+  useImperativeHandle(
+    listRef,
+    () => ({
+      scrollToIndex(index: number) {
+        if (index < 0 || index >= tracks.length) return
+        const trackId = tracks[index]?.id
+        const body = bodyRef.current
+        const scroller = findScrollParent()
+        if (virtualized && body && scroller) {
+          const listTop = body.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop
+          const targetTop = listTop + index * rowHeight - scroller.clientHeight / 2 + rowHeight / 2
+          scroller.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' })
+          if (trackId) {
+            window.setTimeout(() => {
+              const row = body.querySelector<HTMLElement>(`[data-track-id="${CSS.escape(trackId)}"]`)
+              row?.focus({ preventScroll: true })
+            }, 180)
+          }
+          return
+        }
+        if (trackId && body) {
+          const row = body.querySelector<HTMLElement>(`[data-track-id="${CSS.escape(trackId)}"]`)
+          row?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+          row?.focus({ preventScroll: true })
+        }
+      }
+    }),
+    [tracks, virtualized, rowHeight]
+  )
 
   // Rows get callbacks that never change, so play/pause or a track change re-renders only the
   // two rows whose state changed instead of the whole list. They read the latest props via a ref.
@@ -65,8 +176,14 @@ export function TrackList({
     [removeFromHybrid]
   )
 
+  const start = virtualized ? Math.min(range.start, tracks.length) : 0
+  const end = virtualized ? Math.min(range.end, tracks.length) : tracks.length
+  const visible = virtualized ? tracks.slice(start, end) : tracks
+  const paddingTop = virtualized ? start * rowHeight : 0
+  const paddingBottom = virtualized ? (tracks.length - end) * rowHeight : 0
+
   return (
-    <div role="table" aria-label={context.label} className="text-[13px]">
+    <div role="table" aria-label={context.label} aria-rowcount={tracks.length} className="text-[13px]">
       {!compact && !hideHeader && (
         <div
           role="row"
@@ -81,21 +198,29 @@ export function TrackList({
           <span />
         </div>
       )}
-      <div role="rowgroup" className={compact || hideHeader ? '' : 'pt-1'}>
-        {tracks.map((track, index) => (
-          <TrackRow
-            key={`${track.id}:${index}`}
-            track={track}
-            localIndex={index}
-            index={indexOffset + index}
-            compact={compact}
-            active={track.id === currentId}
-            playing={track.id === currentId && isPlaying}
-            onPlayAt={playAt}
-            onRemoveId={hybridPlaylistId ? remove : undefined}
-            hybridPlaylistId={hybridPlaylistId}
-          />
-        ))}
+      <div
+        ref={bodyRef}
+        role="rowgroup"
+        className={compact || hideHeader ? '' : 'pt-1'}
+        style={virtualized ? { paddingTop, paddingBottom } : undefined}
+      >
+        {visible.map((track, offset) => {
+          const index = start + offset
+          return (
+            <TrackRow
+              key={`${track.id}:${index}`}
+              track={track}
+              localIndex={index}
+              index={indexOffset + index}
+              compact={compact}
+              active={track.id === currentId}
+              playing={track.id === currentId && isPlaying}
+              onPlayAt={playAt}
+              onRemoveId={hybridPlaylistId ? remove : undefined}
+              hybridPlaylistId={hybridPlaylistId}
+            />
+          )
+        })}
       </div>
     </div>
   )
@@ -132,6 +257,7 @@ const TrackRow = memo(function TrackRow({
   return (
     <div
       role="row"
+      aria-rowindex={index + 1}
       tabIndex={0}
       data-track-id={track.id}
       // One click plays the song; clicks on its buttons and links (and in menus opened from it) do their own thing.
@@ -145,13 +271,11 @@ const TrackRow = memo(function TrackRow({
         e.preventDefault()
         setMenuOpen(true)
       }}
-      // Cheap virtualisation: skip layout/paint for off-screen rows in long playlists.
-      style={{ contentVisibility: 'auto', containIntrinsicSize: compact ? 'auto 52px' : 'auto 56px' }}
       className={cx(
         'group grid cursor-pointer items-center gap-3 rounded-lg px-3 outline-none transition-colors duration-150 hover:bg-white/[0.06] focus-visible:bg-white/8 focus-visible:ring-1 focus-visible:ring-white/20 focus-visible:ring-inset',
         compact
-          ? 'grid-cols-[minmax(0,1fr)_3.5rem_4rem] py-1.5'
-          : 'grid-cols-[2.5rem_minmax(0,1fr)_minmax(0,0.7fr)_4.5rem_6.5rem] py-2',
+          ? 'h-[52px] grid-cols-[minmax(0,1fr)_3.5rem_4rem]'
+          : 'h-14 grid-cols-[2.5rem_minmax(0,1fr)_minmax(0,0.7fr)_4.5rem_6.5rem]',
         active && 'bg-white/[0.07]'
       )}
     >
@@ -248,7 +372,7 @@ export function TrackListSkeleton({ rows = 8, compact = false, label = t('Loadin
           style={{ opacity: 1 - i / (rows + 2) }}
           className={cx(
             'grid items-center gap-3 px-3',
-            compact ? 'grid-cols-[minmax(0,1fr)_3.5rem] py-1.5' : 'grid-cols-[2.5rem_minmax(0,1fr)_minmax(0,0.7fr)_4.5rem] py-2'
+            compact ? 'h-[52px] grid-cols-[minmax(0,1fr)_3.5rem]' : 'h-14 grid-cols-[2.5rem_minmax(0,1fr)_minmax(0,0.7fr)_4.5rem]'
           )}
         >
           {!compact && <span className="ml-auto h-3 w-4 animate-pulse rounded bg-white/[0.06]" />}

@@ -1,6 +1,6 @@
 {
   "extends": "@electron-toolkit/tsconfig/tsconfig.node.json",
-  "include": ["tests/**/*"],
+  "include": ["tests/**/*", "src/env.d.ts"],
   "compilerOptions": {
     "noEmit": true,
     "jsx": "react-jsx",

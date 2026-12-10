@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { ArrowDownUp, ArrowLeft, Check, ChevronDown, Ellipsis, ListEnd, ListPlus, LocateFixed, Pencil, Search, Shuffle, Trash } from 'lucide-react'
 import { Artwork } from '@/components/ui/Artwork'
 import { PlayButton } from '@/components/ui/PlayButton'
@@ -6,7 +6,7 @@ import { SourceBadge } from '@/components/ui/SourceBadge'
 import { Button, IconButton } from '@/components/ui/IconButton'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { Menu, MenuItem, MenuLabel } from '@/components/ui/Menu'
-import { TrackList, TrackListSkeleton } from './TrackList'
+import { TrackList, TrackListSkeleton, type TrackListHandle } from './TrackList'
 import { AddToHybridMenu } from './AddToHybridMenu'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { usePlayerStore } from '@/store/usePlayerStore'
@@ -44,13 +44,13 @@ export function PlaylistView({ playlistId }: { playlistId: string }) {
   // What you see is what plays: the filtered, sorted list drives play, shuffle and queueing.
   const tracks = useMemo(() => filterAndSortTracks(allTracks, query, sort), [allTracks, query, sort])
   const currentId = usePlayerStore((s) => s.current?.id)
-  const playingHere = useMemo(() => !!currentId && tracks.some((t) => t.id === currentId), [currentId, tracks])
+  const playingIndex = useMemo(() => (currentId ? tracks.findIndex((t) => t.id === currentId) : -1), [currentId, tracks])
+  const playingHere = playingIndex >= 0
+  const listRef = useRef<TrackListHandle>(null)
 
   // Brings the playing row into view and focuses it, so Enter replays it and arrows move on from there.
   const jumpToPlaying = (): void => {
-    const row = document.querySelector<HTMLElement>(`[data-track-id="${CSS.escape(currentId ?? '')}"]`)
-    row?.scrollIntoView({ block: 'center', behavior: 'smooth' })
-    row?.focus({ preventScroll: true })
+    if (playingIndex >= 0) listRef.current?.scrollToIndex(playingIndex)
   }
 
   if (!playlist) return null
@@ -217,7 +217,7 @@ export function PlaylistView({ playlistId }: { playlistId: string }) {
             </Button>
           </div>
         ) : tracks.length ? (
-          <TrackList tracks={tracks} context={context} hybridPlaylistId={isHybrid ? playlistId : undefined} />
+          <TrackList listRef={listRef} tracks={tracks} context={context} hybridPlaylistId={isHybrid ? playlistId : undefined} />
         ) : allTracks.length ? (
           <p className="px-3 py-12 text-center text-sm text-zinc-500">
             {t('No tracks match “{query}”.', { query })}{' '}
