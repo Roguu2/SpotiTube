@@ -1,19 +1,5 @@
-import {
-  DEFAULT_DSP,
-  EMPTY_LOOP,
-  EQ_FREQUENCIES,
-  dbToGain,
-  sanitizeDsp,
-  sanitizeLoop,
-  semitonesToRatio,
-  type DspSettings,
-  type LoopRegion,
-  type ReverbSettings
-} from '@core/dsp'
-import { generateImpulse } from './impulse'
 import { volumeGain } from './volume'
 import { t } from '@/i18n'
-import pitchShifterUrl from './worklets/pitchShifter.worklet.ts?worker&url'
 
 export interface TransportState {
   src: string | null
@@ -29,11 +15,6 @@ export interface TransportState {
 
 type Listener = (state: TransportState) => void
 
-/** Parameter smoothing time constant — fast enough to feel instant, slow enough to avoid zipper noise. */
-const RAMP = 0.03
-const LOOP_POLL_MS = 15
-const IMPULSE_DEBOUNCE_MS = 120
-const EQ_Q = 1.1
 /** A playing element whose playhead has not moved for this long is treated as failed. */
 const STALL_LIMIT_SECONDS = 8
 
@@ -49,104 +30,25 @@ const INITIAL_TRANSPORT: TransportState = {
 }
 
 /**
- * Real-time playback chain built on the Web Audio API:
- *
- *   <audio> → preamp → 10-band EQ → pitch shifter ─┬─ dry ──────────┬→ limiter → volume → analyser → out
- *                                                  └─ convolver → wet ┘
- *
- * Speed uses the media element's native time-stretching (pitch preserved)
- * when unlinked, or plain resampling (tape style) when linked. Independent
- * pitch runs in an AudioWorklet. A-B looping is enforced with a fine-grained
- * poll because `timeupdate` only fires every ~250 ms.
+ * Direct HTML5 `<audio>` playback engine for proxied streams (YouTube direct
+ * audio, live radio stations and the offline synth fallback).
  */
 export class AudioEngine {
-  readonly context: AudioContext
-  readonly analyser: AnalyserNode
   private readonly media: HTMLAudioElement
-  private readonly preamp: GainNode
-  private readonly bands: BiquadFilterNode[]
-  private readonly pitchInput: GainNode
-  private pitchNode: AudioWorkletNode | null = null
-  private readonly dry: GainNode
-  private readonly wet: GainNode
-  private readonly convolver: ConvolverNode
-  private readonly limiter: DynamicsCompressorNode
-  private readonly volumeNode: GainNode
-
-  private settings: DspSettings = sanitizeDsp(DEFAULT_DSP)
-  private loop: LoopRegion = { ...EMPTY_LOOP }
   private volume = 1
   private muted = false
   private transport: TransportState = { ...INITIAL_TRANSPORT }
   private readonly listeners = new Set<Listener>()
-  private loopTimer: number | null = null
-  private impulseTimer: number | null = null
-  private impulseKey = ''
-  private readonly ready: Promise<void>
   private loadToken = 0
 
   constructor() {
-    this.context = new AudioContext({ latencyHint: 'playback' })
-
     this.media = new Audio()
     this.media.crossOrigin = 'anonymous'
     this.media.preload = 'auto'
-
-    const source = this.context.createMediaElementSource(this.media)
-    this.preamp = this.context.createGain()
-
-    this.bands = EQ_FREQUENCIES.map((frequency, index) => {
-      const filter = this.context.createBiquadFilter()
-      filter.type = index === 0 ? 'lowshelf' : index === EQ_FREQUENCIES.length - 1 ? 'highshelf' : 'peaking'
-      filter.frequency.value = frequency
-      filter.Q.value = EQ_Q
-      filter.gain.value = 0
-      return filter
-    })
-
-    this.pitchInput = this.context.createGain()
-    this.dry = this.context.createGain()
-    this.wet = this.context.createGain()
-    this.wet.gain.value = 0
-    this.convolver = this.context.createConvolver()
-    this.convolver.normalize = false
-
-    this.limiter = this.context.createDynamicsCompressor()
-    this.limiter.threshold.value = -1
-    this.limiter.knee.value = 0
-    this.limiter.ratio.value = 20
-    this.limiter.attack.value = 0.002
-    this.limiter.release.value = 0.12
-
-    this.volumeNode = this.context.createGain()
-    this.analyser = this.context.createAnalyser()
-    this.analyser.fftSize = 2048
-    this.analyser.smoothingTimeConstant = 0.8
-
-    source.connect(this.preamp)
-    let node: AudioNode = this.preamp
-    for (const band of this.bands) {
-      node.connect(band)
-      node = band
-    }
-    node.connect(this.pitchInput)
-    // Until the worklet loads, bypass the pitch stage.
-    this.pitchInput.connect(this.dry)
-    this.pitchInput.connect(this.convolver)
-    this.convolver.connect(this.wet)
-    this.dry.connect(this.limiter)
-    this.wet.connect(this.limiter)
-    this.limiter.connect(this.volumeNode)
-    this.volumeNode.connect(this.analyser)
-    this.analyser.connect(this.context.destination)
-
+    this.applyVolume()
     this.bindMediaEvents()
-    this.bindRecovery()
-    this.ready = this.loadPitchShifter()
-    this.applyAll()
+    this.bindStallWatchdog()
   }
-
-  // ── Transport ────────────────────────────────────────────────────────────
 
   /** Loads a new source. Resolves once metadata is available (or rejects on error). */
   async load(src: string, { autoplay = true, startAt = 0 } = {}): Promise<void> {
@@ -175,16 +77,13 @@ export class AudioEngine {
 
     // A newer load() superseded this one while we waited.
     if (token !== this.loadToken) return
-    this.applyPlaybackRate()
     if (startAt > 0) this.media.currentTime = Math.min(startAt, this.media.duration || startAt)
     if (autoplay) await this.play()
   }
 
   async play(): Promise<void> {
     if (!this.media.src) return
-    await this.ready
-    if (this.context.state !== 'running') await this.context.resume()
-    if (this.transport.ended) this.media.currentTime = this.loopStartOr(0)
+    if (this.transport.ended) this.media.currentTime = 0
     await this.media.play()
   }
 
@@ -231,170 +130,10 @@ export class AudioEngine {
     return () => this.listeners.delete(listener)
   }
 
-  // ── DSP ──────────────────────────────────────────────────────────────────
-
-  getSettings(): DspSettings {
-    return this.settings
-  }
-
-  /** Replaces all DSP settings at once (e.g. when switching tracks). */
-  setSettings(settings: DspSettings): void {
-    this.settings = sanitizeDsp(settings)
-    this.applyAll()
-  }
-
-  setSpeed(speed: number): void {
-    this.setSettings({ ...this.settings, speed })
-  }
-
-  setPitch(semitones: number): void {
-    this.setSettings({ ...this.settings, pitch: semitones })
-  }
-
-  setLinked(linked: boolean): void {
-    this.setSettings({ ...this.settings, linked })
-  }
-
-  setEqBand(index: number, gainDb: number): void {
-    const eq = [...this.settings.eq]
-    eq[index] = gainDb
-    this.setSettings({ ...this.settings, eq, eqPreset: null })
-  }
-
-  setEq(gains: number[], presetName: string | null = null): void {
-    this.setSettings({ ...this.settings, eq: gains, eqPreset: presetName })
-  }
-
-  setPreamp(gainDb: number): void {
-    this.setSettings({ ...this.settings, preampDb: gainDb })
-  }
-
-  setReverb(reverb: Partial<ReverbSettings>): void {
-    this.setSettings({ ...this.settings, reverb: { ...this.settings.reverb, ...reverb } })
-  }
-
-  /** True once the pitch-shift worklet is running; independent pitch is unavailable otherwise. */
-  get pitchShiftAvailable(): boolean {
-    return this.pitchNode !== null
-  }
-
-  /** Resolves once the processing graph is complete (worklet loaded or definitively unavailable). */
-  whenReady(): Promise<void> {
-    return this.ready
-  }
-
-  // ── A-B loop ─────────────────────────────────────────────────────────────
-
-  getLoop(): LoopRegion {
-    return this.loop
-  }
-
-  setLoop(loop: LoopRegion): void {
-    this.loop = sanitizeLoop(loop)
-    this.syncLoopTimer()
-  }
-
-  // ── Internals ────────────────────────────────────────────────────────────
-
-  private async loadPitchShifter(): Promise<void> {
-    try {
-      await this.context.audioWorklet.addModule(pitchShifterUrl)
-      const node = new AudioWorkletNode(this.context, 'pitch-shifter', {
-        numberOfInputs: 1,
-        numberOfOutputs: 1,
-        outputChannelCount: [2]
-      })
-      this.pitchInput.disconnect()
-      this.pitchInput.connect(node)
-      node.connect(this.dry)
-      node.connect(this.convolver)
-      this.pitchNode = node
-      this.applyPitch()
-    } catch (error) {
-      // The rest of the chain keeps working; independent pitch is simply unavailable.
-      console.error('Pitch shifter unavailable:', error)
-    }
-  }
-
-  private applyAll(): void {
-    this.applyPlaybackRate()
-    this.applyPitch()
-    this.applyEq()
-    this.applyReverb()
-    this.applyVolume()
-  }
-
-  private ramp(param: AudioParam, value: number): void {
-    param.setTargetAtTime(value, this.context.currentTime, RAMP)
-  }
-
-  private applyPlaybackRate(): void {
-    // Linked: resample like a turntable (pitch follows speed). Unlinked: time-stretch.
-    this.media.preservesPitch = !this.settings.linked
-    this.media.playbackRate = this.settings.speed
-    this.media.defaultPlaybackRate = this.settings.speed
-  }
-
-  private applyPitch(): void {
-    if (!this.pitchNode) return
-    const semitones = this.settings.linked ? 0 : this.settings.pitch
-    const param = this.pitchNode.parameters.get('pitchRatio')
-    if (param) param.setValueAtTime(semitonesToRatio(semitones), this.context.currentTime)
-  }
-
-  private applyEq(): void {
-    this.bands.forEach((band, i) => this.ramp(band.gain, this.settings.eq[i]))
-    this.ramp(this.preamp.gain, dbToGain(this.settings.preampDb))
-  }
-
-  private applyReverb(): void {
-    const { mix, decay, preDelayMs, damping } = this.settings.reverb
-    // Equal-power crossfade between dry and wet.
-    this.ramp(this.dry.gain, Math.cos((mix * Math.PI) / 2))
-    this.ramp(this.wet.gain, Math.sin((mix * Math.PI) / 2))
-
-    const key = `${decay.toFixed(2)}|${preDelayMs.toFixed(0)}|${damping.toFixed(2)}`
-    if (key === this.impulseKey) return
-    this.impulseKey = key
-
-    // Impulse synthesis takes a few ms per second of tail; debounce slider drags.
-    if (this.impulseTimer !== null) window.clearTimeout(this.impulseTimer)
-    const regenerate = (): void => {
-      this.impulseTimer = null
-      this.convolver.buffer = generateImpulse(this.context, { decay, preDelayMs, damping })
-    }
-    if (this.convolver.buffer) this.impulseTimer = window.setTimeout(regenerate, IMPULSE_DEBOUNCE_MS)
-    else regenerate()
-  }
-
   private applyVolume(): void {
     // Same decibel curve as the YouTube player, so the slider feels linear in loudness.
-    const gain = this.muted ? 0 : volumeGain(this.volume)
-    this.ramp(this.volumeNode.gain, gain)
-  }
-
-  private loopStartOr(fallback: number): number {
-    return this.loop.enabled && this.loop.a !== null ? this.loop.a : fallback
-  }
-
-  private syncLoopTimer(): void {
-    const shouldRun = this.loop.enabled && !this.media.paused
-    if (shouldRun && this.loopTimer === null) {
-      this.loopTimer = window.setInterval(() => this.enforceLoop(), LOOP_POLL_MS)
-    } else if (!shouldRun && this.loopTimer !== null) {
-      window.clearInterval(this.loopTimer)
-      this.loopTimer = null
-    }
-  }
-
-  private enforceLoop(): void {
-    const { a, b, enabled } = this.loop
-    if (!enabled || a === null || b === null) return
-    // Seeking before A is allowed (the loop resumes at B); passing B jumps back.
-    if (this.media.currentTime >= b) {
-      this.media.currentTime = a
-      this.update({ currentTime: a })
-    }
+    this.media.muted = this.muted
+    this.media.volume = this.muted ? 0 : volumeGain(this.volume)
   }
 
   private bufferedAhead(): number {
@@ -423,25 +162,11 @@ export class AudioEngine {
     }
   }
 
-  /**
-   * Keeps "playing" honest. The AudioContext can be suspended or interrupted by
-   * an output-device change or system sleep while the media element keeps
-   * running (silence with a moving playhead); and a stream that stops
-   * delivering data leaves the element waiting forever. Both are detected here.
-   */
-  private bindRecovery(): void {
-    const resumeIfPlaying = (): void => {
-      if (!this.media.paused && this.context.state !== 'running') {
-        void this.context.resume().catch(() => undefined)
-      }
-    }
-    this.context.addEventListener('statechange', resumeIfPlaying)
-    navigator.mediaDevices?.addEventListener('devicechange', resumeIfPlaying)
-
+  /** A stream that stops delivering data would otherwise leave the element waiting forever. */
+  private bindStallWatchdog(): void {
     let lastTime = -1
     let stalledSeconds = 0
     window.setInterval(() => {
-      resumeIfPlaying()
       const media = this.media
       if (media.paused || media.ended || !media.getAttribute('src')) {
         stalledSeconds = 0
@@ -461,14 +186,8 @@ export class AudioEngine {
 
   private bindMediaEvents(): void {
     const media = this.media
-    media.addEventListener('play', () => {
-      this.update({ isPlaying: true, ended: false })
-      this.syncLoopTimer()
-    })
-    media.addEventListener('pause', () => {
-      this.update({ isPlaying: false })
-      this.syncLoopTimer()
-    })
+    media.addEventListener('play', () => this.update({ isPlaying: true, ended: false }))
+    media.addEventListener('pause', () => this.update({ isPlaying: false }))
     media.addEventListener('playing', () => this.update({ isBuffering: false }))
     media.addEventListener('waiting', () => this.update({ isBuffering: true }))
     media.addEventListener('canplay', () => this.update({ isBuffering: false }))
@@ -479,19 +198,7 @@ export class AudioEngine {
       this.update({ currentTime: media.currentTime, bufferedAhead: this.bufferedAhead() })
     )
     media.addEventListener('progress', () => this.update({ bufferedAhead: this.bufferedAhead() }))
-    media.addEventListener('ratechange', () => {
-      // Some browsers reset playbackRate on load; reassert ours.
-      if (media.playbackRate !== this.settings.speed) this.applyPlaybackRate()
-    })
-    media.addEventListener('ended', () => {
-      // B at the very end can be overrun between polls; keep looping instead of ending.
-      if (this.loop.enabled && this.loop.a !== null) {
-        media.currentTime = this.loop.a
-        void media.play()
-        return
-      }
-      this.update({ isPlaying: false, ended: true })
-    })
+    media.addEventListener('ended', () => this.update({ isPlaying: false, ended: true }))
     media.addEventListener('error', () => {
       if (!media.getAttribute('src')) return
       this.update({ isPlaying: false, isBuffering: false, error: this.describeMediaError() })
@@ -506,7 +213,7 @@ export class AudioEngine {
 
 let shared: AudioEngine | null = null
 
-/** The app-wide engine. Created lazily so the AudioContext starts after the first user gesture. */
+/** The app-wide direct audio engine. */
 export function getAudioEngine(): AudioEngine {
   shared ??= new AudioEngine()
   return shared

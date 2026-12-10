@@ -5,7 +5,6 @@ import { IpcChannels, type PresenceInfo, type TrackNotice } from '@core/ipc'
 import { createMainWindow } from './window'
 import { registerWindowIpc } from './ipc/window'
 import { registerLibraryIpc } from './ipc/library'
-import { registerDspIpc } from './ipc/dsp'
 import { registerUpdateIpc } from './ipc/updates'
 import { registerHistoryIpc } from './ipc/history'
 import { registerLyricsIpc } from './ipc/lyrics'
@@ -182,7 +181,6 @@ async function bootstrap(): Promise<void> {
 
   registerWindowIpc()
   registerLibraryIpc({ registry, spotifyAuth, spotify, hybrid, youtube })
-  registerDspIpc()
   registerHistoryIpc()
   registerLyricsIpc()
   registerLikesIpc({ hybrid, spotify, youtube, serviceLikes: new ServiceLikes({ spotify, ytmusic, youtube, matcher }) })

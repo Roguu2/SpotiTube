@@ -1,4 +1,3 @@
-import { EMPTY_LOOP, sanitizeLoop, type LoopRegion } from '@core/dsp'
 import type { TransportState } from './AudioEngine'
 import { volumeGain } from './volume'
 import { t } from '@/i18n'
@@ -7,7 +6,6 @@ const ORIGIN = 'https://www.youtube-nocookie.com'
 const READY_TIMEOUT_MS = 15_000
 const LOAD_TIMEOUT_MS = 15_000
 const HANDSHAKE_INTERVAL_MS = 250
-const TICK_MS = 50
 /** How often the UI-facing transport is refreshed between player messages. */
 const EMIT_INTERVAL_MS = 250
 
@@ -114,9 +112,7 @@ export function embedVolume(volume: number): number {
  * No YouTube script runs in SpotiTube's own window: the player lives in a
  * cross-origin iframe and only exchanges JSON messages with us.
  *
- * Used whenever YouTube does not provide complete direct streams. Audio cannot
- * be routed through Web Audio from a cross-origin frame, so only speed,
- * volume, seeking and A-B looping are available here.
+ * Used whenever YouTube does not provide complete direct streams.
  */
 export class YouTubeEmbedPlayer {
   private iframe: HTMLIFrameElement | null = null
@@ -135,10 +131,8 @@ export class YouTubeEmbedPlayer {
   private readonly listeners = new Set<Listener>()
   private pending: PendingLoad | null = null
   private videoId: string | null = null
-  private loop: LoopRegion = { ...EMPTY_LOOP }
   private volume = 1
   private muted = false
-  private rate = 1
   private tickTimer: number | null = null
   private lastEmit = 0
   /** 1 = full volume, 0 = faded out. Multiplies the user's volume. */
@@ -248,7 +242,7 @@ export class YouTubeEmbedPlayer {
 
   play(): void {
     if (!this.videoId) return
-    if (this.transport.ended) this.seek(this.loopStartOr(0))
+    if (this.transport.ended) this.seek(0)
     if (this.fade < 1) {
       // Resumed mid-fade (or after a faded pause): come back up smoothly.
       if (this.info.playerState === PlayerState.Playing) void this.fadeTo(1, RESUME_FADE_MS)
@@ -302,21 +296,6 @@ export class YouTubeEmbedPlayer {
     this.volume = volume
     this.muted = muted
     this.applyAudio()
-  }
-
-  setRate(rate: number): void {
-    this.rate = rate
-    this.command('setPlaybackRate', [rate])
-  }
-
-  setLoop(loop: LoopRegion): void {
-    const wasEnabled = this.loop.enabled
-    this.loop = sanitizeLoop(loop)
-    // The ticker's rate depends on whether a loop is on.
-    if (this.tickTimer !== null && wasEnabled !== this.loop.enabled) {
-      this.stopTicker()
-      this.startTicker()
-    }
   }
 
   // ── Internals ────────────────────────────────────────────────────────────
@@ -384,7 +363,6 @@ export class YouTubeEmbedPlayer {
       this.command('unMute')
       this.sendLevel()
     }
-    this.command('setPlaybackRate', [this.rate])
   }
 
   /** The user's volume scaled by the current fade, as one YouTube volume command. */
@@ -505,11 +483,6 @@ export class YouTubeEmbedPlayer {
       this.fadeInOnPlay = null
       void this.fadeTo(1, ms)
     }
-
-    if (state === PlayerState.Ended && this.loop.enabled && this.loop.a !== null) {
-      this.seek(this.loop.a)
-      this.command('playVideo')
-    }
   }
 
   private handleError(code: number): void {
@@ -542,29 +515,12 @@ export class YouTubeEmbedPlayer {
 
   private startTicker(): void {
     if (this.tickTimer !== null) return
-    // Fine-grained only while an A-B loop needs catching at B; otherwise at the emit rate.
-    this.tickTimer = window.setInterval(
-      () => {
-        this.enforceLoop()
-        this.emit(false)
-      },
-      this.loop.enabled ? TICK_MS : EMIT_INTERVAL_MS
-    )
+    this.tickTimer = window.setInterval(() => this.emit(false), EMIT_INTERVAL_MS)
   }
 
   private stopTicker(): void {
     if (this.tickTimer !== null) window.clearInterval(this.tickTimer)
     this.tickTimer = null
-  }
-
-  private enforceLoop(): void {
-    const { a, b, enabled } = this.loop
-    if (!enabled || a === null || b === null) return
-    if (this.estimatedTime() >= b) this.seek(a)
-  }
-
-  private loopStartOr(fallback: number): number {
-    return this.loop.enabled && this.loop.a !== null ? this.loop.a : fallback
   }
 
   private emit(force: boolean): void {
@@ -579,7 +535,7 @@ export class YouTubeEmbedPlayer {
       currentTime,
       duration,
       bufferedAhead: Math.max(0, videoLoadedFraction * duration - currentTime),
-      ended: playerState === PlayerState.Ended && !this.loop.enabled
+      ended: playerState === PlayerState.Ended
     })
   }
 

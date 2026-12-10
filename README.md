@@ -339,7 +339,7 @@ picks one of two modes per track, automatically:
 
 | Mode | When | What you get |
 | --- | --- | --- |
-| **Direct stream** | YouTube serves the complete audio stream | Played locally through the Web Audio engine (no visible player) |
+| **Direct stream** | YouTube serves the complete audio stream | Played locally through `<audio>` (no visible player) |
 | **YouTube player** | YouTube serves only part of the stream | Complete playback through YouTube's official embedded player, shown under the queue or in the sidebar, or floating in any corner |
 
 YouTube currently serves only the first ~1 MB (about a minute) of a direct stream to apps without a proof-of-origin
@@ -410,18 +410,15 @@ credentials) as repository secrets and remove `CSC_IDENTITY_AUTO_DISCOVERY: fals
 │        ├─ TrackMatcher ─ scores YT Music candidates for non-YT tracks        │
 │        ├─ StreamResolver ─ YTMUSIC → IOS → MWEB clients → yt-dlp, cached     │
 │        └─ StreamProxy ─ 127.0.0.1:<random>, CORS + byte ranges, auto-refresh │
-│  electron-store (settings, secrets, hybrid playlists, history, DSP profiles) │
+│  electron-store (settings, secrets, hybrid playlists, history)               │
 │  Tray · media keys · window controls                                         │
 └───────────────▲──────────────────────────────────────────────────────────────┘
                 │ typed IPC (contextBridge → window.electronAPI)
 ┌───────────────┴──────────── Renderer (React) ────────────────────────────────┐
 │  Zustand: useLibraryStore · usePlayerStore · useAudioEngineStore ·           │
 │           useSettingsStore · useHistoryStore                                 │
-│  AudioEngine (Web Audio graph, below)                                        │
+│  AudioEngine (<audio>) · YouTubeEmbedPlayer (official iframe)                │
 └──────────────────────────────────────────────────────────────────────────────┘
-
-<audio> → preamp → 10-band EQ → pitch worklet ─┬─ dry ──────────────┬→ limiter → volume → analyser → out
-                                               └─ convolver → wet ──┘
 ```
 
 ```
@@ -431,10 +428,10 @@ electron/
     services/      stream resolver, track matcher, stream proxy, stores, synth
   preload/         contextBridge API (sandboxed, CommonJS)
 src/
-  core/            shared types, IPC contract, DSP model — no Node or DOM APIs
-  audio/           AudioEngine, reverb impulse generator, pitch-shifter worklet
+  core/            shared types, IPC contract, i18n — no Node or DOM APIs
+  audio/           AudioEngine, YouTubeEmbedPlayer, volume curve, MediaSession anchor
   store/           Zustand stores
-  components/      layout, library, player, studio, settings, ui primitives
+  components/      layout, library, player, queue, nowplaying, cozy, radio, recap, settings, ui
   providers/       renderer-side source metadata (labels, colours)
 ```
 

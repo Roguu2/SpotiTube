@@ -4,7 +4,6 @@
  */
 
 import type { PlaybackSource, SourceId, StreamCandidate, UnifiedPlaylist, UnifiedTrack } from './types'
-import type { DspPersistedState, DspSettings, EqPreset, LoopRegion, TrackDspProfile } from './dsp'
 
 export const IpcChannels = {
   appGetInfo: 'app:get-info',
@@ -46,13 +45,6 @@ export const IpcChannels = {
 
   mediaCommand: 'media:command',
   mediaNowPlaying: 'media:now-playing',
-
-  dspGetState: 'dsp:get-state',
-  dspSaveGlobal: 'dsp:save-global',
-  dspSetRememberPerTrack: 'dsp:set-remember-per-track',
-  dspSaveCustomPresets: 'dsp:save-custom-presets',
-  dspGetTrackProfile: 'dsp:get-track-profile',
-  dspSaveTrackProfile: 'dsp:save-track-profile',
 
   updatesGetState: 'updates:get-state',
   updatesCheck: 'updates:check',
@@ -606,15 +598,6 @@ export interface ElectronAPI {
     updateNowPlaying(info: NowPlayingInfo | null): void
     /** Announces a new song with a system notification (if enabled and SpotiTube is in the background). */
     notifyTrack(notice: TrackNotice): void
-  }
-  dsp: {
-    getState(): Promise<DspPersistedState>
-    saveGlobal(settings: DspSettings): Promise<void>
-    setRememberPerTrack(enabled: boolean): Promise<void>
-    saveCustomPresets(presets: EqPreset[]): Promise<EqPreset[]>
-    getTrackProfile(trackId: string): Promise<TrackDspProfile | null>
-    /** `null` forgets the track's profile. */
-    saveTrackProfile(trackId: string, profile: { dsp: DspSettings; loop: LoopRegion } | null): Promise<void>
   }
   updates: {
     getState(): Promise<UpdateState>

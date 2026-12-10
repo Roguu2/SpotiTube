@@ -71,7 +71,7 @@ export function useAppBootstrap(): void {
         navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused'
         if (duration > 0 && currentTime <= duration) {
           const now = performance.now()
-          const rate = state.dsp.speed
+          const rate = 1
           const expected = lastPosition
             ? lastPosition.position + (lastPosition.playing ? ((now - lastPosition.at) / 1000) * lastPosition.rate : 0)
             : NaN

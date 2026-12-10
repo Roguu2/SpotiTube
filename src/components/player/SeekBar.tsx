@@ -27,12 +27,11 @@ function useShowRemaining(): [boolean, () => void] {
 }
 
 /**
- * Seek bar with buffered range, A-B loop region and hover preview. Dragging
+ * Seek bar with buffered range and hover preview. Dragging
  * only seeks on release so the stream is not hammered with range requests.
  */
 export function SeekBar({ disabled = false, showTimes = true }: { disabled?: boolean; showTimes?: boolean }) {
   const transport = useAudioEngineStore((s) => s.transport)
-  const loop = useAudioEngineStore((s) => s.loop)
   const engineSeek = useAudioEngineStore((s) => s.seek)
   // A restored track is not loaded until play is pressed; until then the bar shows and moves its resume point.
   const resumeAt = usePlayerStore((s) => (s.status === 'idle' && s.current ? s.resumeAt : null))
@@ -79,8 +78,6 @@ export function SeekBar({ disabled = false, showTimes = true }: { disabled?: boo
     setDrag(null)
   }
 
-  const loopVisible = loop.a !== null && duration > 0
-
   // A live station has no timeline: show how long you've been listening instead.
   if (live) {
     return (
@@ -121,23 +118,11 @@ export function SeekBar({ disabled = false, showTimes = true }: { disabled?: boo
             className="absolute inset-y-0 left-0 bg-white/20"
             style={{ width: `${pct(currentTime + transport.bufferedAhead)}%` }}
           />
-          {loopVisible && (
-            <div
-              className={cx('absolute inset-y-0', loop.enabled ? 'bg-amber-400/45' : 'bg-amber-400/20')}
-              style={{ left: `${pct(loop.a ?? 0)}%`, width: `${pct((loop.b ?? loop.a ?? 0) - (loop.a ?? 0))}%` }}
-            />
-          )}
           <div
             className="absolute inset-y-0 left-0 rounded-full bg-zinc-100 group-hover:bg-spotify"
             style={{ width: `${pct(time)}%` }}
           />
         </div>
-        {loopVisible && (
-          <>
-            <LoopMarker label="A" at={pct(loop.a ?? 0)} />
-            {loop.b !== null && <LoopMarker label="B" at={pct(loop.b)} />}
-          </>
-        )}
         <div
           className="pointer-events-none absolute size-3 -translate-x-1/2 rounded-full bg-white opacity-0 shadow-md shadow-black/60 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
           style={{ left: `${pct(time)}%` }}
@@ -162,17 +147,5 @@ export function SeekBar({ disabled = false, showTimes = true }: { disabled?: boo
         </button>
       )}
     </div>
-  )
-}
-
-function LoopMarker({ label, at }: { label: string; at: number }) {
-  return (
-    <span
-      aria-hidden="true"
-      className="pointer-events-none absolute -top-2.5 -translate-x-1/2 text-[8.5px] leading-none font-bold text-amber-300"
-      style={{ left: `${at}%` }}
-    >
-      {label}
-    </span>
   )
 }

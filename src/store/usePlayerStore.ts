@@ -525,7 +525,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
           if (!mayReconnect(track.id)) throw new Error(engine.transport.error ?? 'The station keeps dropping')
           toast.info(t('Reconnecting to “{title}”…', { title: track.title }))
           await start(get().position)
-        } else if (engine.backend === 'dsp' && source.mode === 'stream' && source.candidate) {
+        } else if (engine.backend === 'direct' && source.mode === 'stream' && source.candidate) {
           // The direct stream died mid-song: continue at the same spot in the official player.
           toast.info(t('Stream interrupted — continuing with the YouTube player'))
           await playEmbedded(track, { ...source, mode: 'embed' }, token, at)

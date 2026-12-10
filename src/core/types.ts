@@ -81,9 +81,9 @@ export interface StreamCandidate {
 
 /**
  * How a track is played:
- * - `stream`: direct audio through the local proxy into the Web Audio DSP chain.
+ * - `stream`: direct audio through the local proxy into an <audio> element.
  * - `embed`: YouTube's official embedded player — used when YouTube does not hand out
- *   full direct streams. No DSP beyond speed, but complete, compliant playback.
+ *   full direct streams. Complete, compliant playback.
  * - `synthetic`: a generated preview when nothing could be matched at all.
  * Radio stations play as `stream`, live and without a YouTube candidate.
  */

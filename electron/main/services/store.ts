@@ -99,6 +99,7 @@ export function cleanUpRemovedFeatures(): void {
     store.set('secrets', rest as PersistedState['secrets'])
   }
   rmSync(join(app.getPath('userData'), 'sync.json'), { force: true })
+  rmSync(join(app.getPath('userData'), 'dsp-profiles.json'), { force: true })
 }
 
 export function getSettings(): AppSettings {

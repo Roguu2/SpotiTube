@@ -24,7 +24,7 @@ function apply(state: CozyScreenState): void {
   useAudioEngineStore.setState((s) => ({
     hydrated: true,
     // Never 'embed': YouTube's player lives in the app's window, so the TV shows the cover.
-    backend: 'dsp',
+    backend: 'direct',
     volume: state.volume,
     muted: state.muted,
     transport: {
