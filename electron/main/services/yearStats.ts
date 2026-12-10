@@ -40,6 +40,13 @@ const SAVE_DELAY_MS = 30_000
 const MAX_ENTRY_SECONDS = 15 * 60
 const MAX_ENTRIES = 50
 const TOP = 10
+/** 0-indexed month when the year's Recap comes out (December); listening from here on is not counted into the Recap. */
+export const RECAP_CUTOFF_MONTH = 11
+
+/** Returns true if a timestamp falls in the Recap counting window (January–November). */
+export function isCountedForRecap(at: number | Date): boolean {
+  return new Date(at).getMonth() < RECAP_CUTOFF_MONTH
+}
 
 const years = new Map<number, YearStats>()
 const dirty = new Set<number>()
@@ -117,7 +124,7 @@ function read(year: number): YearStats | null {
 function fromHistory(year: number): YearStats {
   const stats = empty(year)
   for (const play of getPlays()) {
-    if (new Date(play.playedAt).getFullYear() !== year || !isTrack(play.track)) continue
+    if (new Date(play.playedAt).getFullYear() !== year || !isCountedForRecap(play.playedAt) || !isTrack(play.track)) continue
     // History knows a play happened, not for how long: count the song's length.
     const seconds = Math.min(MAX_ENTRY_SECONDS, Math.max(30, (play.track.durationMs || 180_000) / 1000))
     add(stats, play.track, seconds, 1, play.playedAt)
@@ -161,6 +168,8 @@ export function flushStats(): void {
 export function recordListening(input: unknown): void {
   if (!Array.isArray(input)) throw new TypeError('Invalid listening report')
   const now = Date.now()
+  // Once the Recap comes out in December, freeze that year's stats so December listening doesn't change it.
+  if (!isCountedForRecap(now)) return
   const year = new Date(now).getFullYear()
   const stats = load(year)
   for (const entry of input.slice(0, MAX_ENTRIES) as Partial<ListeningEntry>[]) {
@@ -237,10 +246,13 @@ export function getRecap(year: unknown): Recap | null {
       songs: songsOf.get(key) ?? []
     }))
 
-  const dayEntries = Object.entries(stats.days).filter(([, seconds]) => seconds > 0)
+  const dayEntries = Object.entries(stats.days).filter(([day, seconds]) => {
+    const month = Number(day.slice(5, 7))
+    return seconds > 0 && month >= 1 && month <= RECAP_CUTOFF_MONTH
+  })
   const biggest = dayEntries.sort((a, b) => b[1] - a[1])[0]
   const peak = stats.hours.reduce((best, seconds, hour) => (seconds > stats.hours[best] ? hour : best), 0)
-  const months = Array.from({ length: 12 }, () => 0)
+  const months = Array.from({ length: RECAP_CUTOFF_MONTH }, () => 0)
   for (const [day, seconds] of dayEntries) months[Number(day.slice(5, 7)) - 1] += seconds
   const first = stats.firstPlay ? stats.tracks[stats.firstPlay.trackId] : undefined
   const leap = new Date(stats.year, 1, 29).getMonth() === 1

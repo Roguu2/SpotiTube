@@ -88,21 +88,25 @@ export function RecapView() {
   // A chapter's song starts once you're on it and its intro (the tunnel, the wind-down) is over.
   const reached = (i: number): boolean => i < index || (i === index && !inIntro)
   const switches = chapters.flatMap((c, i) => {
-    if (c.dropsTopSong && mix[0]) return [{ at: i, song: mix[0], ready: reached(i) }]
-    if (c.quiz?.plays) return [{ at: i, song: c.quiz.plays, ready: i <= index && !!answers[c.code] }]
-    const own = c.song ? [{ at: i, song: c.song, ready: reached(i) }] : []
+    if (c.dropsTopSong && mix[0]) return [{ at: i, song: mix[0], ready: reached(i), then: undefined as UnifiedTrack[] | undefined }]
+    if (c.quiz?.plays) return [{ at: i, song: c.quiz.plays, ready: i <= index && !!answers[c.code], then: undefined as UnifiedTrack[] | undefined }]
+    const own = c.song ? [{ at: i, song: c.song, ready: reached(i), then: c.nextSongs }] : []
     // A song you tapped here wins over the chapter's own.
-    const tapped = previews[c.code] ? [{ at: i, song: previews[c.code], ready: i <= index }] : []
+    const tapped = previews[c.code] ? [{ at: i, song: previews[c.code], ready: i <= index, then: undefined as UnifiedTrack[] | undefined }] : []
     return [...own, ...tapped]
   })
   const ready = switches.filter((s) => s.at <= index && s.ready)
   const latest = ready.at(-1)
   const sound = !recap || !chapter ? undefined : (latest?.song ?? mix[1] ?? mix[0])
   const topPlayed = ready.some((s) => s.song.id === mix[0]?.id)
+  const baseThen = topPlayed ? mix : mix.filter((t) => t.id !== mix[0]?.id)
+  const then = latest?.then?.length
+    ? [...latest.then, ...baseThen.filter((t) => !latest.then!.some((nextTrack) => nextTrack.id === t.id))]
+    : baseThen
   useRecapSoundtrack({
     sound,
     // Your #1 stays out of the mix until it has been played on purpose, so the quiz isn't given away.
-    then: topPlayed ? mix : mix.filter((t) => t.id !== mix[0]?.id),
+    then,
     lifted: lifted || !dropped,
     enabled: soundOn && !!recap,
     label: t('Your {year} Recap', { year: year ?? '' })

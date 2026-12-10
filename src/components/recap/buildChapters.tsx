@@ -33,6 +33,8 @@ export interface Chapter {
   dropsTopSong?: boolean
   /** The soundtrack moves on to this song when you reach the chapter (after its intro), and stays on it. */
   song?: UnifiedTrack
+  /** Optional tracks queued right after `song` while on this chapter (e.g. more songs from the #1 genre). */
+  nextSongs?: UnifiedTrack[]
   /** Confetti when the chapter opens. */
   burst?: boolean
   /** Shows "grab the record" until you've scratched it. */
@@ -74,6 +76,10 @@ export function buildChapters(recap: Recap, genres: string[] | null, genreSongs:
   const biggest = recap.days.reduce((best, m, i) => (m > recap.days[best] ? i : best), 0)
   const [top, ...rest] = recap.topTracks
   const headliner = recap.topArtists[0]
+  const headlinerSong = (() => {
+    const theirs = headliner?.songs ?? []
+    return theirs.find((t) => t.id !== top?.track.id) ?? theirs[0]
+  })()
   const vibe = recap.peakHour !== null ? personality(recap.peakHour) : null
   const chapters: Omit<Chapter, 'code'>[] = []
   const pool = recap.topTracks.map((t) => t.track)
@@ -280,11 +286,7 @@ export function buildChapters(recap: Recap, genres: string[] | null, genreSongs:
         answerId: recap.topArtists[0].name,
         round: true,
         // Answered, the music switches to your #1 artist: another of their songs if your #1 song is theirs.
-        plays: (() => {
-          // Their own most played songs, from all year (they may have none in your top songs).
-          const theirs = recap.topArtists[0].songs ?? []
-          return theirs.find((t) => t.id !== top?.track.id) ?? theirs[0]
-        })()
+        plays: headlinerSong
       },
       content: null
     })
@@ -325,10 +327,20 @@ export function buildChapters(recap: Recap, genres: string[] | null, genreSongs:
     })
   }
 
+  const topGenreTracks = genres?.[0] ? (genreSongs[genres[0]] ?? []) : []
+  const topGenreSong =
+    topGenreTracks.find((track) => !heard.has(track.id) && track.id !== headlinerSong?.id) ??
+    topGenreTracks.find((track) => track.id !== headlinerSong?.id) ??
+    topGenreTracks[0]
+  if (topGenreSong) heard.add(topGenreSong.id)
+
   chapters.push({
     title: t('Your vibe'),
     accent: '163 230 53',
-    song: fresh(),
+    // Wait for the #1 genre to finish loading before switching; then play a track from that genre.
+    song: genres === null ? undefined : (topGenreSong ?? fresh()),
+    nextSongs: topGenreTracks.length > 1 ? topGenreTracks : undefined,
+    cover: topGenreSong?.artworkUrl,
     needle: total * 0.72,
     label: <PrintedLabel top={t('Top genre')} big={genres === null ? '…' : (genres[0] ?? t('Your own'))} colors={['#ecfccb', '#a3e635']} />,
     ring: genres?.length ? `${genres.join(' · ').toUpperCase()} · ` : undefined,
