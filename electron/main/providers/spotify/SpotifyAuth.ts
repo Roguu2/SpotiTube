@@ -1,7 +1,7 @@
 import { createServer, type Server } from 'node:http'
 import { createHash, randomBytes } from 'node:crypto'
 import { shell } from 'electron'
-import { fetchJson } from '../../services/http'
+import { fetchJson, HttpError } from '../../services/http'
 import { SPOTIFY_REDIRECT_PORT, SPOTIFY_REDIRECT_URI, getSecret, setSecret } from '../../services/store'
 import { t } from '../../i18n'
 
@@ -105,8 +105,10 @@ export class SpotifyAuth {
       })
       return this.persist(response, current.clientId, current.refreshToken)
     } catch (error) {
-      // A revoked refresh token cannot recover; force the user to reconnect.
-      this.logout()
+      // Only a revoked or invalid refresh token is unrecoverable; keep the session on transient network / 5xx failures.
+      if (error instanceof HttpError && (error.status === 400 || error.status === 401)) {
+        this.logout()
+      }
       throw error
     }
   }

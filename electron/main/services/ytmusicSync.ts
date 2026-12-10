@@ -83,7 +83,7 @@ export function mergeThreeWay(base: string[], local: string[], remote: string[])
   const merged: string[] = []
   const seen = new Set<string>()
   for (const id of [...local, ...remote]) {
-    if (removed.has(id) || seen.has(id)) continue
+    if (!id || removed.has(id) || seen.has(id)) continue
     seen.add(id)
     merged.push(id)
   }
@@ -251,7 +251,7 @@ export class YtMusicSync {
     // Playlists that exist only here (new, or from before sync was on) get a twin.
     for (const record of local.values()) {
       if (links[record.id]) continue
-      const ids = await this.videoIdsOf(record.tracks)
+      const ids = (await this.videoIdsOf(record.tracks)).filter(Boolean)
       const created = await this.edit(yt, '/playlist/create', {
         title: record.name,
         description: description(record.id),
@@ -300,8 +300,9 @@ export class YtMusicSync {
     remote: Remote
   ): Promise<HybridPlaylistRecord | null> {
     const localIds = await this.videoIdsOf(record.tracks)
-    const remoteIds = remote.tracks.map((t) => t.sourceTrackId)
-    const merged = mergeThreeWay(link.base, localIds, remoteIds)
+    const syncableLocalIds = localIds.filter(Boolean)
+    const remoteIds = remote.tracks.map((t) => t.sourceTrackId).filter(Boolean)
+    const merged = mergeThreeWay(link.base.filter(Boolean), syncableLocalIds, remoteIds)
     const mergedSet = new Set(merged)
     const inRemote = new Set(remoteIds)
 
@@ -335,7 +336,7 @@ export class YtMusicSync {
 
     // This computer keeps its own copies of tracks it had (and tracks with no YouTube id), plus the account's additions.
     const localById = new Map<string, UnifiedTrack>()
-    record.tracks.forEach((track, i) => localById.set(localIds[i] ?? `local:${track.id}`, track))
+    record.tracks.forEach((track, i) => localById.set(localIds[i] || `local:${track.id}`, track))
     const remoteById = new Map(remote.tracks.map((t) => [t.sourceTrackId, t]))
     const kept = record.tracks.filter((_, i) => !localIds[i] || mergedSet.has(localIds[i]))
     const added = merged.filter((id) => !localById.has(id)).flatMap((id) => remoteById.get(id) ?? [])

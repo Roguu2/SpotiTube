@@ -248,7 +248,14 @@ export class SpotifyProvider implements IMusicProvider {
   }
 
   private async api<T>(pathOrUrl: string, allowRefresh = true): Promise<T> {
-    const url = pathOrUrl.startsWith('https://') ? pathOrUrl : `${API}${pathOrUrl}`
+    let url: string
+    if (pathOrUrl.startsWith(`${API}/`)) {
+      url = pathOrUrl
+    } else if (pathOrUrl.startsWith('/')) {
+      url = `${API}${pathOrUrl}`
+    } else {
+      throw new Error('Unexpected Spotify API URL')
+    }
     const token = await this.auth.getAccessToken()
     try {
       return await fetchJson<T>(url, { headers: { Authorization: `Bearer ${token}` } })
