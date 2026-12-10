@@ -1,6 +1,17 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { StreamCandidate, UnifiedTrack } from '@core/types'
 
+vi.mock('electron-store', () => ({
+  default: class MockStore {
+    private data: Record<string, unknown> = { entries: {} }
+    get(key: string) {
+      return this.data[key]
+    }
+    set(key: string, value: unknown) {
+      this.data[key] = value
+    }
+  }
+}))
 vi.mock('../electron/main/i18n', () => ({ t: (s: string) => s }))
 vi.mock('../electron/main/services/youtube', () => ({ bestThumbnail: () => undefined, ytNodes: () => ({}) }))
 
@@ -74,10 +85,34 @@ describe('trackMatcher', () => {
     expect(isAutoAcceptable(track, makeCandidate({ durationMs: 215_000 }))).toBe(true)
   })
 
-  it('ranks official songs ahead of videos when otherwise equal', () => {
-    const track = makeTrack({ durationMs: 210_000 })
-    const songScore = scoreCandidate(track, makeCandidate({ kind: 'song', durationMs: 220_000 }))
-    const videoScore = scoreCandidate(track, makeCandidate({ kind: 'video', durationMs: 220_000 }))
+  it('ranks official songs ahead of videos even on exact matches', () => {
+    const track = makeTrack()
+    const songScore = scoreCandidate(track, makeCandidate({ kind: 'song' }))
+    const videoScore = scoreCandidate(track, makeCandidate({ kind: 'video' }))
+    expect(songScore).toBe(1)
+    expect(videoScore).toBe(0.95)
     expect(songScore).toBeGreaterThan(videoScore)
+  })
+
+  it('matches titles composed of noise words (e.g. "Radio Video") without collapsing to empty', () => {
+    const track = makeTrack({ title: 'Radio Video', artists: [{ id: '1', name: 'System Of A Down' }] })
+    const candidate = makeCandidate({ title: 'Radio/Video', artists: ['System Of A Down'] })
+    expect(isAutoAcceptable(track, candidate)).toBe(true)
+  })
+
+  it('keeps meaningful dash subtitles while still stripping remaster/edit suffixes', () => {
+    const allegro = makeTrack({ title: 'Symphony No. 5 - Allegro', artists: [{ id: '1', name: 'Beethoven' }] })
+    const adagio = makeCandidate({ title: 'Symphony No. 5 - Adagio', artists: ['Beethoven'] })
+    expect(scoreCandidate(allegro, adagio)).toBeLessThan(scoreCandidate(allegro, makeCandidate({ title: 'Symphony No. 5 - Allegro', artists: ['Beethoven'] })))
+
+    const remaster = makeTrack({ title: 'Bohemian Rhapsody - Remastered 2011', artists: [{ id: '1', name: 'Queen' }] })
+    expect(isAutoAcceptable(remaster, makeCandidate({ title: 'Bohemian Rhapsody', artists: ['Queen'] }))).toBe(true)
+  })
+
+  it('uses whole-word artist matching so short artist names do not falsely match substrings', () => {
+    const track = makeTrack({ title: 'Stars', artists: [{ id: '1', name: 'Jo' }] })
+    const wrongArtist = makeCandidate({ title: 'Stars', artists: ['Johnny Cash'] })
+    const rightArtist = makeCandidate({ title: 'Stars', artists: ['Jo'] })
+    expect(scoreCandidate(track, rightArtist)).toBeGreaterThan(scoreCandidate(track, wrongArtist))
   })
 })

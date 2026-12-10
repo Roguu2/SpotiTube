@@ -480,6 +480,7 @@ Everything is stored locally in the app's user-data directory:
 
 `spotitube.json` holds settings, encrypted secrets, hybrid playlists and pinned stream sources. `history.json` holds
 up to 500 recent plays, `session.json` the saved queue, `window-state.json` the window size and position,
+`match-cache.json` cached YouTube Music matches for faster playback across restarts,
 `ytmusic-sync.json` the state of playlist sync, `radio.json` your favorite and recent stations, `radio-map.json`
 the globe's stations (refreshed weekly) and `stats/<year>.json` each year's listening for the Recap. Deleting the folder resets the app.
 

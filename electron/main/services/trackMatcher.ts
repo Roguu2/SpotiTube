@@ -1,3 +1,4 @@
+import Store from 'electron-store'
 import { artistLine, type StreamCandidate, type UnifiedTrack } from '@core/types'
 import { bestThumbnail, ytNodes, type YouTubeClient } from './youtube'
 import { collectListItems, listItemToCandidate } from '../providers/ytmusic/mapping'
@@ -33,6 +34,9 @@ const VERSION_MARKERS = [
 
 /** Decoration that differs between catalogs but does not change the recording. */
 const NOISE = /\b(feat\.?|ft\.?|featuring|with|official|audio|video|music|lyrics?|visualizer|hd|hq|4k|remaster(ed)?(\s+\d{4})?|\d{4}\s+remaster(ed)?|explicit|clean|version|edit|radio|original|mix|prod\.?)\b/g
+/** Dash suffix that is almost always edition/remaster noise rather than part of the song title. */
+const NOISE_SUFFIX = /\s+[-–]\s+.*\b(remaster(ed)?|radio edit|single version|mono|stereo|explicit|clean|official|audio|video|bonus track|edit|mix|version|from\s+["“])/i
+const ISRC_PATTERN = /^[A-Z0-9]{12}$/i
 
 const MIN_RELEVANCE = 0.4
 /**
@@ -44,6 +48,65 @@ const MIN_DURATION_TOLERANCE_MS = 20_000
 const DURATION_TOLERANCE = 0.15
 const MAX_STREAM_ATTEMPTS = 4
 const CACHE_LIMIT = 2_000
+/** How long persisted auto-match results are reused across restarts. */
+const DISK_CACHE_TTL_MS = 14 * 24 * 60 * 60_000
+const MAX_PERSISTED_CANDIDATES = 3
+
+interface PersistedMatch {
+  candidates: StreamCandidate[]
+  cachedAt: number
+}
+
+interface MatchCacheState {
+  entries: Record<string, PersistedMatch>
+}
+
+let diskCache: Store<MatchCacheState> | null = null
+
+function getDiskCache(): Store<MatchCacheState> | null {
+  if (diskCache) return diskCache
+  try {
+    diskCache = new Store<MatchCacheState>({
+      name: 'match-cache',
+      cache: true,
+      accessPropertiesByDotNotation: false,
+      defaults: { entries: {} }
+    })
+  } catch {
+    return null
+  }
+  return diskCache
+}
+
+function readPersistedMatch(trackId: string): StreamCandidate[] | null {
+  const store = getDiskCache()
+  if (!store) return null
+  const entry = store.get('entries')[trackId]
+  if (!entry || !Array.isArray(entry.candidates) || !entry.candidates.length) return null
+  if (Date.now() - entry.cachedAt > DISK_CACHE_TTL_MS) return null
+  return entry.candidates
+}
+
+function writePersistedMatch(trackId: string, candidates: StreamCandidate[]): void {
+  const store = getDiskCache()
+  if (!store || !candidates.length) return
+  const now = Date.now()
+  const entries = { ...store.get('entries') }
+  entries[trackId] = { candidates: candidates.slice(0, MAX_PERSISTED_CANDIDATES), cachedAt: now }
+  const keys = Object.keys(entries)
+  if (keys.length > CACHE_LIMIT) {
+    // Drop expired entries first, then the oldest remaining ones.
+    for (const key of keys) {
+      if (now - entries[key].cachedAt > DISK_CACHE_TTL_MS) delete entries[key]
+    }
+    const remaining = Object.keys(entries)
+    if (remaining.length > CACHE_LIMIT) {
+      remaining.sort((a, b) => entries[a].cachedAt - entries[b].cachedAt)
+      for (const key of remaining.slice(0, remaining.length - CACHE_LIMIT)) delete entries[key]
+    }
+  }
+  store.set('entries', entries)
+}
 
 function normalize(text: string): string {
   return text
@@ -57,7 +120,12 @@ function normalize(text: string): string {
 }
 
 function coreTitle(title: string): string {
-  return normalize(title.replace(/[([{].*?[)\]}]/g, ' ').replace(/\s-\s.*$/, ' ')).replace(NOISE, ' ').replace(/\s+/g, ' ').trim()
+  const cleaned = normalize(title.replace(/[([{].*?[)\]}]/g, ' ').replace(NOISE_SUFFIX, ' '))
+    .replace(NOISE, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  // Never collapse a title made entirely of noise words (e.g. "Radio Video") to an empty string.
+  return cleaned || normalize(title)
 }
 
 function tokens(text: string): Set<string> {
@@ -112,10 +180,11 @@ function similarity(
     dice(coreTitle(track.title), coreTitle(candidate.title.replace(/^.*?\s[-–]\s/, '')))
   )
 
-  const sourceArtists = track.artists.map((a) => normalize(a.name))
-  const candidateArtistText = normalize(`${candidate.artists.join(' ')} ${candidate.title}`)
+  const sourceArtists = track.artists.map((a) => normalize(a.name)).filter(Boolean)
+  const candidateArtistText = ` ${normalize(`${candidate.artists.join(' ')} ${candidate.title}`)} `
+  // Match whole-word artist names so short names ("Jo", "Li") don't falsely match arbitrary words.
   const artistScore = sourceArtists.length
-    ? sourceArtists.filter((name) => name && candidateArtistText.includes(name)).length / sourceArtists.length
+    ? sourceArtists.filter((name) => candidateArtistText.includes(` ${name} `)).length / sourceArtists.length
     : 0.5
 
   return { titleScore, artistScore }
@@ -136,8 +205,9 @@ export function scoreCandidate(track: UnifiedTrack, candidate: Omit<StreamCandid
     if (!sourceMarkers.has(marker)) penalty += 0.3
   }
 
+  // Base weights sum to 0.95 so the 0.05 song bonus still breaks ties on perfect matches.
   const kindBonus = candidate.kind === 'song' ? 0.05 : 0
-  const score = 0.42 * titleScore + 0.3 * artistScore + 0.28 * durationScore + kindBonus - penalty
+  const score = 0.4 * titleScore + 0.29 * artistScore + 0.26 * durationScore + kindBonus - penalty
   return Math.round(Math.min(1, Math.max(0, score)) * 1000) / 1000
 }
 
@@ -194,6 +264,12 @@ export class TrackMatcher {
     const cached = this.ranked.get(track.id)
     if (cached) return Promise.resolve(cached)
 
+    const persisted = readPersistedMatch(track.id)
+    if (persisted) {
+      this.remember(this.ranked, track.id, persisted)
+      return Promise.resolve(persisted)
+    }
+
     let pending = this.inflight.get(track.id)
     if (!pending) {
       pending = this.findAcceptable(track).finally(() => this.inflight.delete(track.id))
@@ -229,6 +305,17 @@ export class TrackMatcher {
   }
 
   private async findAcceptable(track: UnifiedTrack): Promise<StreamCandidate[]> {
+    // Spotify tracks carry an ISRC; querying it directly often returns the exact official Art Track in one call.
+    if (track.isrc && ISRC_PATTERN.test(track.isrc.trim())) {
+      const byIsrc = await this.search(track.isrc.trim(), 'song').catch(() => [])
+      const exact = rankAcceptable(track, byIsrc)
+      if (exact.length > 0) {
+        this.remember(this.ranked, track.id, exact)
+        writePersistedMatch(track.id, exact)
+        return exact
+      }
+    }
+
     // Videos cover tracks missing from the song catalog and act as fallbacks
     // when every song upload is region-locked or sign-in gated.
     const [songs, videos] = await Promise.all([
@@ -245,6 +332,7 @@ export class TrackMatcher {
 
     if (acceptable.length === 0) throw new Error(t('No YouTube Music match for “{title}”', { title: track.title }))
     this.remember(this.ranked, track.id, acceptable)
+    writePersistedMatch(track.id, acceptable)
     return acceptable
   }
 
