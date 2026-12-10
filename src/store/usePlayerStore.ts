@@ -10,7 +10,7 @@ import { isRecapPlayback } from '@/lib/recapPlayback'
 import { errorText, shuffle as shuffleCopy } from '@/lib/util'
 import { t, tn } from '@/i18n'
 import { updateMediaSession } from './player/mediaSession'
-import { shuffled, songKey, unshuffled } from './player/queueOrder'
+import { compactQueue, shuffled, songKey, unshuffled } from './player/queueOrder'
 import { mayReconnect } from './player/radioReconnect'
 import { refusedLast, rememberRefused } from './player/refusedUploads'
 
@@ -103,6 +103,8 @@ const AUTOPLAY_LOOKAHEAD = 2
 const AUTOPLAY_BATCH = 15
 /** Recently heard tracks are not suggested again. */
 const AUTOPLAY_RECENT_PLAYS = 50
+/** Compact dead/old entries before the queue approaches the saved-session limit (5,000). */
+const QUEUE_COMPACT_THRESHOLD = 4_000
 
 let playToken = 0
 let consecutiveFailures = 0
@@ -221,10 +223,21 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
         }
         if (!fresh.length) return false
         const indices = fresh.map((_, i) => state.queue.length + i)
+        const nextQueue = [...state.queue, ...fresh]
+        const nextOrder = [...state.order, ...(state.shuffle ? shuffleCopy(indices) : indices)]
+        const nextAutoplay = [...state.autoplay, ...indices]
+        const next =
+          nextQueue.length > QUEUE_COMPACT_THRESHOLD
+            ? compactQueue({
+                queue: nextQueue,
+                order: nextOrder,
+                position: state.position,
+                manual: state.manual,
+                autoplay: nextAutoplay
+              })
+            : { queue: nextQueue, order: nextOrder, position: state.position, manual: state.manual, autoplay: nextAutoplay }
         set({
-          queue: [...state.queue, ...fresh],
-          order: [...state.order, ...(state.shuffle ? shuffleCopy(indices) : indices)],
-          autoplay: [...state.autoplay, ...indices],
+          ...next,
           autoplaySeed: seed
         })
         return true
@@ -680,13 +693,16 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
   }
 
   function insertIntoQueue(tracks: UnifiedTrack[], at: number): void {
-    const { queue, order, manual } = get()
+    const { queue, order, position, manual, autoplay } = get()
     const indices = tracks.map((_, i) => queue.length + i)
-    set({
-      queue: [...queue, ...tracks],
-      order: [...order.slice(0, at), ...indices, ...order.slice(at)],
-      manual: [...manual, ...indices]
-    })
+    const nextQueue = [...queue, ...tracks]
+    const nextOrder = [...order.slice(0, at), ...indices, ...order.slice(at)]
+    const nextManual = [...manual, ...indices]
+    const next =
+      nextQueue.length > QUEUE_COMPACT_THRESHOLD
+        ? compactQueue({ queue: nextQueue, order: nextOrder, position, manual: nextManual, autoplay })
+        : { queue: nextQueue, order: nextOrder, position, manual: nextManual, autoplay }
+    set(next)
     prefetchNext()
   }
 })
