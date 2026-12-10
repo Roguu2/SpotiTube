@@ -1,7 +1,6 @@
 name: Build
 
-# Pushes and pull requests build Linux only: the source repo is private, where GitHub bills
-# Windows minutes ×2 and macOS ×10, and a full build on every push used up the monthly quota.
+# Pushes and pull requests build Linux only to keep CI fast and light on runner minutes.
 # Releases (release.yml) still build every platform; run this workflow by hand
 # (Actions → Build → Run workflow) to get all three installers without releasing.
 
@@ -37,6 +36,9 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Lint
+        run: npm run lint
 
       - name: Typecheck & bundle
         run: npm run build

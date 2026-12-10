@@ -466,7 +466,8 @@ To add one (SoundCloud, local FLAC/MP3, …):
 - **IPC:** every handler validates its input and rejects senders other than the app's own pages.
 - **Secrets:** the Spotify refresh token and the YouTube cookie are encrypted with the OS keychain (DPAPI, Keychain or
   libsecret) through Electron `safeStorage`.
-- **YouTube player code:** the signature deciphering code runs in an isolated `vm` context with a timeout.
+- **YouTube player code:** the signature deciphering code runs in a separate `node:vm` context without Node globals and
+  with a hard timeout (note: `node:vm` is not a full security sandbox against hostile JS).
 - **Stream proxy:** it binds to `127.0.0.1`, serves only randomly-named streams it has registered, and rejects
   requests with a foreign `Host` header.
 

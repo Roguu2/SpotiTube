@@ -25,6 +25,17 @@ jobs:
         with:
           fetch-depth: 0
 
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
       # electron-builder publishes to the release named after package.json's version;
       # a mismatched tag would make it create yet another release.
       - name: Check tag matches package.json version
