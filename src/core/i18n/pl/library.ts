@@ -207,7 +207,67 @@ export const library: Dictionary = {
       'Wczytano pierwsze 100 utworów — połącz Spotify lub zaimportuj plik CSV, aby wczytać większe playlisty',
     'No playlists yet. Import one from a link or connect an account.':
       'Nie masz jeszcze playlist. Zaimportuj jakąś z linku albo połącz konto.',
-    'Save to My playlists': 'Zapisz w Moich playlistach'
+    'Save to My playlists': 'Zapisz w Moich playlistach',
+
+    // Discover redesign
+    'For this morning': 'Na dobry poranek',
+    'Fresh picks to ease into the day': 'Świeże brzmienia na start dnia',
+    'For your afternoon': 'Na popołudnie',
+    'Steady energy and easy focus': 'Spokojna energia i skupienie',
+    'For tonight': 'Na wieczór',
+    'Unwind, cook, or turn it up': 'Wyluzuj, gotuj albo podkręć głośność',
+    'Late-night vibes': 'Nocne klimaty',
+    'Soft grooves and midnight listening': 'Miękkie brzmienia na późną porę',
+    'Curated listening': 'Wybrane dla Ciebie',
+    'Popular genres, everyday moods, and instant mixes — pick a vibe or spin the roulette.':
+      'Popularne gatunki, codzienne nastroje i szybkie miksy — wybierz klimat albo zakręć ruletką.',
+    'Vibe roulette': 'Ruletka nastrojów',
+    'Not sure what to play?': 'Nie wiesz, co włączyć?',
+    'Now spinning from {category} — spin again anytime for a fresh mix.':
+      'Gra z kategorii {category} — zakręć ponownie, kiedy chcesz coś świeżego.',
+    'Spin up a shuffled playlist from the best popular moods and genres in one click.':
+      'Włącz losową playlistę z najpopularniejszych nastrojów i gatunków jednym kliknięciem.',
+    'Spin another': 'Zakręć jeszcze raz',
+    'More from {category}': 'Więcej z: {category}',
+    'Right now': 'Teraz',
+    'Instant shuffle': 'Szybkie losowanie',
+    'Pick a mood to browse playlists': 'Wybierz nastrój, aby zobaczyć playlisty',
+    'Popular genres': 'Popularne gatunki',
+    'Click a genre to explore playlists, or hit Play for an instant shuffle.':
+      'Kliknij gatunek, aby przeglądać playlisty, albo Odtwórz dla szybkiego losowania.',
+    'More genres & scenes ({count})': 'Więcej gatunków i scen ({count})',
+    'Filter genres': 'Filtruj gatunki',
+    'No genres match that filter.': 'Żaden gatunek nie pasuje do tego filtra.',
+
+    // Curated Discover taglines
+    'Unwind & slow down': 'Zwolnij i odpocznij',
+    'Instant mood lift': 'Natychmiastowy przypływ pozytywnej energii',
+    'High-tempo push': 'Szybkie tempo do działania',
+    'Deep work & flow': 'Skupienie i praca w rytmie',
+    'Turn the volume up': 'Podkręć głośność',
+    'Wake up & move': 'Obudź się i ruszaj',
+    'Soundtrack for the road': 'Ścieżka dźwiękowa w trasę',
+    'Drift off softly': 'Spokojnie na dobranoc',
+    'Warm & close': 'Ciepło i klimatycznie',
+    'Rainy-day songs': 'Na deszczowe dni',
+    'Lock in & play': 'Skupienie na grze',
+    'Big hooks & chart-toppers': 'Przeboje i największe hity',
+    'Beats, bars & flow': 'Bity, wersy i flow',
+    'Guitars & timeless anthems': 'Gitary i ponadczasowe hymny',
+    'Synths, house & bass': 'Syntezatory, house i bas',
+    'Smooth grooves & vocals': 'Miękki groove i wokale',
+    'Fresh & off the beaten path': 'Świeżo i poza głównym nurtem',
+    'Heavy riffs & raw energy': 'Ciężkie riffy i surowa energia',
+    'Warm brass & late nights': 'Ciepły jazz na wieczór',
+    'Timeless orchestral works': 'Ponadczasowa klasyka',
+    'Cinema, games & worlds': 'Kino, gry i wielkie światy',
+    'Warm strings & stories': 'Akustyczne brzmienia i historie',
+    'Rhythm & summer heat': 'Rytm i letnie klimaty',
+    'High-energy global hits': 'Energetyczne światowe hity',
+    'Throwbacks & classics': 'Powroty i klasyki dekad',
+    'Everyday favorites': 'Sprawdzone klasyki na co dzień',
+    'Set the atmosphere': 'Ustaw odpowiedni klimat',
+    'Explore playlists': 'Przeglądaj playlisty'
   },
   plural: {
     '{n} tracks': ['{n} utwór', '{n} utwory', '{n} utworów'],

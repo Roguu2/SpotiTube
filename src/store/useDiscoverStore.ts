@@ -4,6 +4,7 @@ import type { UnifiedPlaylist, UnifiedTrack } from '@core/types'
 import { usePlayerStore } from './usePlayerStore'
 import { useLibraryStore } from './useLibraryStore'
 import { toast } from './useToastStore'
+import { curateDiscover } from '@/lib/discoverCurated'
 import { errorText, shuffle } from '@/lib/util'
 import { t } from '@/i18n'
 
@@ -94,7 +95,8 @@ export const useDiscoverStore = create<DiscoverState>((set, get) => ({
 
   async surprise(category) {
     const { categories } = get()
-    const chosen = category ?? (categories.length ? pickRandom(categories) : null)
+    const poolOfCategories = curateDiscover(categories).surprisePool
+    const chosen = category ?? (poolOfCategories.length ? pickRandom(poolOfCategories) : null)
     if (!chosen) return
     set({ starting: `surprise:${chosen.id}` })
     try {
