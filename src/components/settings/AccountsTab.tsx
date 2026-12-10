@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { LoaderCircle, RotateCw } from 'lucide-react'
+import { Link2, LoaderCircle, RotateCw } from 'lucide-react'
 import type { YtSyncStatus } from '@core/ipc'
 import { Button } from '@/components/ui/IconButton'
 import { useSettingsStore } from '@/store/useSettingsStore'
@@ -7,6 +7,7 @@ import { cx } from '@/lib/format'
 import { t, tn } from '@/i18n'
 import {
   AccountCard,
+  Card,
   CopyField,
   ExternalButton,
   InputHint,
@@ -25,8 +26,28 @@ import {
 /* ── Accounts ────────────────────────────────────────────────────────── */
 
 export function AccountsTab() {
+  const setSettingsOpen = useSettingsStore((s) => s.setSettingsOpen)
+  const setImportLinkOpen = useSettingsStore((s) => s.setImportLinkOpen)
+
+  const openImport = (): void => {
+    setSettingsOpen(false)
+    setImportLinkOpen(true)
+  }
+
   return (
     <>
+      <Card title={t('Quick import (no account needed)')}>
+        <Row
+          label={t('Import playlists from a link or CSV')}
+          description={t(
+            'Skip account setup: paste a public Spotify or YouTube Music playlist link (or an Exportify CSV file) to add it straight to your library.'
+          )}
+        >
+          <Button size="sm" variant="primary" onClick={openImport}>
+            <Link2 size={14} /> {t('Import from link')}
+          </Button>
+        </Row>
+      </Card>
       <SpotifyAccount />
       <YouTubeMusicAccount />
       <Note>

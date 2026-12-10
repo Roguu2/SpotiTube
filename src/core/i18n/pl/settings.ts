@@ -278,7 +278,11 @@ export const settings: Dictionary = {
     'Save your SpotiTube playlists as JSON, or import a SpotiTube backup or Exportify CSV from Spotify.':
       'Zapisz swoje playlisty SpotiTube jako JSON albo zaimportuj kopię zapasową SpotiTube lub plik CSV (Exportify) ze Spotify.',
     Export: 'Eksportuj',
-    Import: 'Importuj'
+    Import: 'Importuj',
+    'Quick import (no account needed)': 'Szybki import (bez logowania)',
+    'Import playlists from a link or CSV': 'Importuj playlisty z linku lub pliku CSV',
+    'Skip account setup: paste a public Spotify or YouTube Music playlist link (or an Exportify CSV file) to add it straight to your library.':
+      'Pomiń konfigurację konta: wklej publiczny link do playlisty ze Spotify lub YouTube Music (albo plik CSV z Exportify), aby dodać ją prosto do biblioteki.'
   },
   plural: {
     '{n} playlists': ['{n} playlista', '{n} playlisty', '{n} playlist'],

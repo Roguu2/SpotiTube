@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react'
-import { Compass, History, Keyboard, Library, Plus, RadioTower, Search, Settings, Sparkles } from 'lucide-react'
+import { Compass, History, Keyboard, Library, Link2, Plus, RadioTower, Search, Settings, Sparkles } from 'lucide-react'
 import type { UnifiedPlaylist, UnifiedTrack } from '@core/types'
 import { Artwork } from '@/components/ui/Artwork'
 import { UpdateBanner } from './UpdateBanner'
@@ -29,6 +29,7 @@ export function Sidebar() {
   const providers = useLibraryStore((s) => s.providers)
   const openSettings = useSettingsStore((s) => s.setSettingsOpen)
   const openShortcuts = useSettingsStore((s) => s.setShortcutsOpen)
+  const openImportLink = useSettingsStore((s) => s.setImportLinkOpen)
   const playingPlaylistId = usePlayerStore((s) => s.context?.playlistId)
 
   const asideRef = useRef<HTMLElement>(null)
@@ -74,15 +75,26 @@ export function Sidebar() {
 
       <div className="flex items-center justify-between px-5 pt-2 pb-2">
         <span className="text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">{t('Playlists')}</span>
-        <button
-          type="button"
-          aria-label={t('New playlist')}
-          title={t('New playlist')}
-          onClick={() => setCreating(true)}
-          className="flex size-7 items-center justify-center rounded-full text-zinc-500 transition hover:bg-white/10 hover:text-zinc-200 active:scale-95"
-        >
-          <Plus size={16} />
-        </button>
+        <div className="flex items-center gap-0.5">
+          <button
+            type="button"
+            aria-label={t('Import from link')}
+            title={t('Import playlist from link')}
+            onClick={() => openImportLink(true)}
+            className="flex size-7 items-center justify-center rounded-full text-zinc-500 transition hover:bg-white/10 hover:text-zinc-200 active:scale-95"
+          >
+            <Link2 size={15} />
+          </button>
+          <button
+            type="button"
+            aria-label={t('New playlist')}
+            title={t('New playlist')}
+            onClick={() => setCreating(true)}
+            className="flex size-7 items-center justify-center rounded-full text-zinc-500 transition hover:bg-white/10 hover:text-zinc-200 active:scale-95"
+          >
+            <Plus size={16} />
+          </button>
+        </div>
       </div>
 
       <div role="tablist" aria-label={t('Playlist source')} className="flex gap-1 px-4 pb-2">

@@ -45,7 +45,12 @@ export function LibraryView() {
           <h1 className="text-3xl font-extrabold tracking-tight">{t('Your Library')}</h1>
           <p className="mt-1 text-[14px] text-zinc-400">{t('Spotify and YouTube Music, side by side.')}</p>
         </div>
-        {loading && <LoaderCircle className="animate-spin text-zinc-500" size={18} aria-label={t('Loading library')} />}
+        <div className="flex items-center gap-3">
+          {loading && <LoaderCircle className="animate-spin text-zinc-500" size={18} aria-label={t('Loading library')} />}
+          <Button size="sm" variant="secondary" onClick={() => openImportLink(true)}>
+            <Link2 size={14} /> {t('Import from link')}
+          </Button>
+        </div>
       </header>
 
       <nav role="tablist" aria-label={t('Library filter')} className="mt-5 flex flex-wrap gap-2">
@@ -115,9 +120,14 @@ export function LibraryView() {
             <div className="flex flex-col items-center gap-3 py-16 text-center text-sm text-zinc-500">
               <SourceIcon source={filter === 'spotify' ? 'spotify' : 'ytmusic'} size={26} />
               {t('No {service} playlists here yet.', { service: filter === 'spotify' ? 'Spotify' : 'YouTube Music' })}
-              <Button size="sm" variant="secondary" onClick={() => openSettings(true)}>
-                {t('Accounts in Settings')}
-              </Button>
+              <div className="flex items-center gap-2">
+                <Button size="sm" variant="primary" onClick={() => openImportLink(true)}>
+                  <Link2 size={14} /> {t('Import from link')}
+                </Button>
+                <Button size="sm" variant="secondary" onClick={() => openSettings(true)}>
+                  {t('Accounts in Settings')}
+                </Button>
+              </div>
             </div>
           )
         )}
