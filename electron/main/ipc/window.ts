@@ -10,38 +10,49 @@ function senderWindow(event: IpcMainEvent | IpcMainInvokeEvent): BrowserWindow |
 }
 
 export function registerWindowIpc(): void {
-  ipcMain.handle(
-    IpcChannels.appGetInfo,
-    (): AppInfo => ({
+  ipcMain.handle(IpcChannels.appGetInfo, (event): AppInfo => {
+    if (!isTrustedSender(event)) throw new Error('Untrusted IPC sender')
+    return {
       name: app.getName(),
       version: app.getVersion(),
       platform: process.platform as DesktopPlatform,
       isDev: is.dev,
       discordAvailable: DISCORD_APPLICATION_ID !== ''
-    })
-  )
+    }
+  })
 
   // Start at sign-in: Windows (a per-user Run entry) and macOS (a login item); Linux has no equivalent.
   const autostartSupported = process.platform === 'win32' || process.platform === 'darwin'
-  ipcMain.handle(IpcChannels.appGetAutostart, () => autostartSupported && app.getLoginItemSettings().openAtLogin)
+  ipcMain.handle(IpcChannels.appGetAutostart, (event) => {
+    if (!isTrustedSender(event)) return false
+    return autostartSupported && app.getLoginItemSettings().openAtLogin
+  })
   ipcMain.handle(IpcChannels.appSetAutostart, (event, enabled: unknown) => {
     if (!autostartSupported || !isTrustedSender(event)) return false
     app.setLoginItemSettings({ openAtLogin: enabled === true })
     return app.getLoginItemSettings().openAtLogin
   })
 
-  ipcMain.on(IpcChannels.windowMinimize, (event) => senderWindow(event)?.minimize())
+  ipcMain.on(IpcChannels.windowMinimize, (event) => {
+    if (isTrustedSender(event)) senderWindow(event)?.minimize()
+  })
 
   ipcMain.on(IpcChannels.windowToggleMaximize, (event) => {
+    if (!isTrustedSender(event)) return
     const win = senderWindow(event)
     if (!win) return
     if (win.isMaximized()) win.unmaximize()
     else win.maximize()
   })
 
-  ipcMain.on(IpcChannels.windowClose, (event) => senderWindow(event)?.close())
+  ipcMain.on(IpcChannels.windowClose, (event) => {
+    if (isTrustedSender(event)) senderWindow(event)?.close()
+  })
 
-  ipcMain.handle(IpcChannels.windowIsMaximized, (event) => senderWindow(event)?.isMaximized() ?? false)
+  ipcMain.handle(IpcChannels.windowIsMaximized, (event) => {
+    if (!isTrustedSender(event)) return false
+    return senderWindow(event)?.isMaximized() ?? false
+  })
 
   ipcMain.handle(IpcChannels.windowSetMini, (event, enabled: unknown, size: unknown) => {
     const win = senderWindow(event)

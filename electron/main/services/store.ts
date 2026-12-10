@@ -107,7 +107,7 @@ export function getSettings(): AppSettings {
 
 export function updateSettings(patch: AppSettingsPatch): AppSettings {
   const next: PersistedSettings = { ...DEFAULT_SETTINGS, ...store.get('settings') }
-  if (patch.spotifyClientId !== undefined) next.spotifyClientId = patch.spotifyClientId.trim()
+  if (typeof patch.spotifyClientId === 'string') next.spotifyClientId = patch.spotifyClientId.trim()
   if (patch.ytDlpPath !== undefined) {
     const path = String(patch.ytDlpPath).trim()
     // This path gets run as a program, so it must really be yt-dlp.

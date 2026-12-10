@@ -12,6 +12,7 @@ const STREAM_CLIENTS: Types.InnerTubeClient[] = ['YTMUSIC', 'IOS', 'MWEB']
 const YT_DLP = 'yt-dlp' as const
 const DEFAULT_TTL_MS = 5 * 60 * 60_000
 const EXPIRY_SKEW_MS = 5 * 60_000
+const MAX_CACHE_ENTRIES = 500
 
 interface CachedStream {
   url: string
@@ -99,7 +100,7 @@ export class StreamResolver {
           strategy === YT_DLP
             ? await resolveWithYtDlp(videoId, getSettings().ytDlpPath)
             : await this.extractWithClient(videoId, strategy)
-        this.cache.set(videoId, { url, expiresAt: expiryOf(url), strategy: index })
+        this.remember(videoId, { url, expiresAt: expiryOf(url), strategy: index })
         return url
       } catch (error) {
         failures.push(`${strategy}: ${errorMessage(error)}`)
@@ -107,6 +108,22 @@ export class StreamResolver {
     }
 
     throw new Error(`No playable stream for ${videoId} (${failures.join('; ')})`)
+  }
+
+  private remember(videoId: string, entry: CachedStream): void {
+    this.cache.delete(videoId)
+    if (this.cache.size >= MAX_CACHE_ENTRIES) {
+      const now = Date.now()
+      for (const [id, item] of this.cache) {
+        if (item.expiresAt - EXPIRY_SKEW_MS <= now) this.cache.delete(id)
+      }
+      while (this.cache.size >= MAX_CACHE_ENTRIES) {
+        const oldest = this.cache.keys().next().value
+        if (oldest === undefined) break
+        this.cache.delete(oldest)
+      }
+    }
+    this.cache.set(videoId, entry)
   }
 
   private async extractWithClient(videoId: string, client: Types.InnerTubeClient): Promise<string> {

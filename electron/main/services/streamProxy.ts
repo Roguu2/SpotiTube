@@ -140,7 +140,7 @@ const publicOnlyLookup: LookupFunction = (hostname, options, callback) => {
     }
     const allowed = addresses.filter((entry) => !isPrivateAddress(entry.address))
     if (!allowed.length) {
-      callback(Object.assign(new Error(LOCAL_NETWORK_REFUSED), { code: 'EPRIVATE' }), '', 0)
+      callback(Object.assign(new Error(t(LOCAL_NETWORK_REFUSED)), { code: 'EPRIVATE' }), '', 0)
       return
     }
     if (options.all) (callback as unknown as (error: null, addresses: LookupAddress[]) => void)(null, allowed)
@@ -153,13 +153,13 @@ function openLive(url: string, signal: AbortSignal, redirects = 0): Promise<Inco
   return new Promise((resolve, reject) => {
     const target = new URL(url)
     if (target.protocol !== 'http:' && target.protocol !== 'https:') {
-      reject(new Error('Unsupported stream address'))
+      reject(new Error(t('Unsupported stream address')))
       return
     }
     // A literal IP skips DNS (and so publicOnlyLookup); check it here.
     const literal = target.hostname.replace(/^\[|\]$/g, '')
     if (isIP(literal) && isPrivateAddress(literal)) {
-      reject(new Error(LOCAL_NETWORK_REFUSED))
+      reject(new Error(t(LOCAL_NETWORK_REFUSED)))
       return
     }
     const request = (target.protocol === 'https:' ? httpsRequest : httpRequest)(
@@ -175,19 +175,19 @@ function openLive(url: string, signal: AbortSignal, redirects = 0): Promise<Inco
         const location = response.headers.location
         if (status >= 300 && status < 400 && location) {
           response.resume()
-          if (redirects >= LIVE_MAX_REDIRECTS) reject(new Error('The station redirects too many times'))
+          if (redirects >= LIVE_MAX_REDIRECTS) reject(new Error(t('The station redirects too many times')))
           else resolve(openLive(new URL(location, target).toString(), signal, redirects + 1))
           return
         }
         if (status !== 200) {
           response.resume()
-          reject(new Error(`The station answered HTTP ${status}`))
+          reject(new Error(t('The station answered HTTP {status}', { status })))
           return
         }
         resolve(response)
       }
     )
-    request.on('timeout', () => request.destroy(new Error("The station isn't sending anything")))
+    request.on('timeout', () => request.destroy(new Error(t("The station isn't sending anything"))))
     request.on('error', reject)
     request.end()
   })
@@ -284,6 +284,7 @@ export class StreamProxy {
 
   stop(): void {
     this.server?.close()
+    this.server?.closeAllConnections()
     this.server = null
   }
 

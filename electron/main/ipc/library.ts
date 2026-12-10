@@ -1,11 +1,12 @@
 import { IpcChannels, type AppSettingsPatch } from '@core/ipc'
-import { parsePlaylistId, type StreamCandidate } from '@core/types'
+import { parsePlaylistId } from '@core/types'
 import type { ProviderRegistry } from '../services/ProviderRegistry'
 import type { SpotifyAuth } from '../providers/spotify/SpotifyAuth'
 import type { SpotifyProvider } from '../providers/spotify/SpotifyProvider'
 import type { HybridProvider } from '../providers/hybrid/HybridProvider'
 import type { YouTubeClient } from '../services/youtube'
 import { getSettings, setProfileName, updateSettings } from '../services/store'
+import { requireValidStreamCandidate } from '../services/validate'
 import { broadcast, handle, requireString, requireTrack } from './handle'
 import { t } from '../i18n'
 
@@ -93,8 +94,7 @@ export function registerLibraryIpc({ registry, spotifyAuth, spotify, hybrid, you
     )
   )
   handle(IpcChannels.streamSetOverride, (track: unknown, candidate: unknown) => {
-    const value = candidate as StreamCandidate | null
-    if (value !== null && typeof value?.videoId !== 'string') throw new TypeError('Invalid stream candidate')
+    const value = candidate === null ? null : requireValidStreamCandidate(candidate)
     registry.setOverride(requireTrack(track), value)
   })
 

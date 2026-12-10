@@ -70,8 +70,8 @@ export function resolveWithYtDlp(videoId: string, binaryPath: string): Promise<s
         reject(
           new Error(
             code === 'ENOENT'
-              ? `yt-dlp not found (${binary}); install it or set its path in Settings`
-              : `yt-dlp failed: ${stderr.trim().split('\n').pop() ?? error.message}`
+              ? t('yt-dlp not found ({binary}); install it or set its path in Settings', { binary })
+              : t('yt-dlp failed: {reason}', { reason: stderr.trim().split('\n').pop() ?? error.message })
           )
         )
         return
@@ -81,7 +81,7 @@ export function resolveWithYtDlp(videoId: string, binaryPath: string): Promise<s
         .map((line) => line.trim())
         .find((line) => line.startsWith('https://'))
       if (url) resolve(url)
-      else reject(new Error('yt-dlp returned no audio URL'))
+      else reject(new Error(t('yt-dlp returned no audio URL')))
     })
   })
 }

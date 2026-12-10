@@ -1,4 +1,4 @@
-import type { ProviderId, SourceId, UnifiedAlbum, UnifiedArtist, UnifiedTrack } from '@core/types'
+import type { ProviderId, SourceId, StreamCandidate, UnifiedAlbum, UnifiedArtist, UnifiedTrack } from '@core/types'
 
 /**
  * Checks for data that arrives from the renderer (or was saved from it), so
@@ -93,4 +93,38 @@ export function cleanTrack(track: UnifiedTrack): UnifiedTrack {
 export function requireValidTrack(value: unknown): UnifiedTrack {
   if (!isTrack(value)) throw new TypeError('Invalid track payload')
   return cleanTrack(value)
+}
+
+const VIDEO_ID = /^[\w-]{1,64}$/
+
+/** Validates and copies a {@link StreamCandidate} from the renderer without extra fields. */
+export function requireValidStreamCandidate(value: unknown): StreamCandidate {
+  const c = value as Partial<StreamCandidate> | null
+  if (
+    !c ||
+    typeof c !== 'object' ||
+    typeof c.videoId !== 'string' ||
+    !VIDEO_ID.test(c.videoId) ||
+    typeof c.title !== 'string' ||
+    !Array.isArray(c.artists) ||
+    !c.artists.every((a) => typeof a === 'string') ||
+    typeof c.durationMs !== 'number' ||
+    !Number.isFinite(c.durationMs) ||
+    !isOptional(c.artworkUrl, 'string') ||
+    (c.kind !== 'song' && c.kind !== 'video') ||
+    typeof c.score !== 'number' ||
+    !Number.isFinite(c.score)
+  ) {
+    throw new TypeError('Invalid stream candidate')
+  }
+  const clean: StreamCandidate = {
+    videoId: c.videoId,
+    title: c.title,
+    artists: [...c.artists],
+    durationMs: c.durationMs,
+    kind: c.kind,
+    score: c.score
+  }
+  if (c.artworkUrl !== undefined) clean.artworkUrl = c.artworkUrl
+  return clean
 }

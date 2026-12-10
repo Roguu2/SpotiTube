@@ -66,6 +66,12 @@ export const main: Dictionary = {
     'This station is no longer in the directory': 'Tej stacji nie ma już w katalogu',
     'This station only streams in HLS, which SpotiTube cannot play': 'Ta stacja nadaje tylko w HLS, którego SpotiTube nie odtwarza',
     "The station's playlist has no stream in it": 'Playlista stacji nie zawiera żadnego strumienia',
+    "This station points at an address on your own network, which SpotiTube won't connect to":
+      'Ta stacja wskazuje na adres w Twojej sieci lokalnej, z którym SpotiTube się nie połączy',
+    'Unsupported stream address': 'Nieobsługiwany adres strumienia',
+    'The station redirects too many times': 'Stacja przekierowuje zbyt wiele razy',
+    'The station answered HTTP {status}': 'Stacja odpowiedziała kodem HTTP {status}',
+    "The station isn't sending anything": 'Stacja nic nie wysyła',
 
     // yt-dlp
     'Use the full path to yt-dlp, e.g. {example}': 'Podaj pełną ścieżkę do yt-dlp, np. {example}',
@@ -73,6 +79,10 @@ export const main: Dictionary = {
     'No file at {path}': 'Brak pliku: {path}',
     'yt-dlp path in Settings: {problem}': 'Ścieżka yt-dlp w Ustawieniach: {problem}',
     'yt-dlp not found; install it or set its path in Settings': 'Nie znaleziono yt-dlp — zainstaluj go albo podaj ścieżkę w Ustawieniach',
+    'yt-dlp not found ({binary}); install it or set its path in Settings':
+      'Nie znaleziono yt-dlp ({binary}) — zainstaluj go albo podaj ścieżkę w Ustawieniach',
+    'yt-dlp failed: {reason}': 'Błąd yt-dlp: {reason}',
+    'yt-dlp returned no audio URL': 'yt-dlp nie zwrócił adresu audio',
 
     // Updates
     'The update server could not be reached (releases may be private or not published yet)':
