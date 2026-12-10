@@ -3,6 +3,7 @@ import type { AlbumRef, ArtistRef, ProviderStatus, SearchResults } from '@core/i
 import type { UnifiedPlaylist, UnifiedTrack } from '@core/types'
 import { parseMusicUrl } from '@core/url'
 import { toast } from './useToastStore'
+import { applyPlaylistOrder, reorderPlaylistIds } from '@/lib/playlistOrder'
 import { errorText, readStoredJson, writeStoredJson } from '@/lib/util'
 import { t, tn } from '@/i18n'
 
@@ -61,6 +62,7 @@ interface LibraryState {
   addToHybrid(playlistId: string, tracks: UnifiedTrack[]): Promise<void>
   removeFromHybrid(playlistId: string, trackIds: string[]): Promise<void>
   reorderHybridTrack(playlistId: string, fromIndex: number, toIndex: number): Promise<void>
+  reorderPlaylist(fromId: string, toId: string, place: 'before' | 'after'): void
 }
 
 /** Built-in likes playlists are stored under English names (they sync between computers); show them in the app's language. */
@@ -80,8 +82,19 @@ const SEARCH_DEBOUNCE_MS = 350
 const MAX_HISTORY = 30
 const RECENT_SEARCHES_KEY = 'spotitube.recentSearches'
 const MAX_RECENT_SEARCHES = 10
+const PLAYLIST_ORDER_KEY = 'spotitube.playlistOrder'
 let searchTimer: number | null = null
 let searchToken = 0
+
+function readPlaylistOrder(): string[] {
+  const saved = readStoredJson(PLAYLIST_ORDER_KEY)
+  if (!Array.isArray(saved)) return []
+  return saved.filter((id): id is string => typeof id === 'string' && id.length > 0)
+}
+
+function writePlaylistOrder(ids: string[]): void {
+  writeStoredJson(PLAYLIST_ORDER_KEY, ids)
+}
 
 function readRecentSearches(): string[] {
   const saved = readStoredJson(RECENT_SEARCHES_KEY)
@@ -199,7 +212,7 @@ export const useLibraryStore = create<LibraryState>((set, get) => {
           })
         )
         set({
-          playlists: snapshot.playlists.map(localizeBuiltIn),
+          playlists: applyPlaylistOrder(snapshot.playlists.map(localizeBuiltIn), readPlaylistOrder()),
           providers: snapshot.providers,
           tracks,
           loading: false,
@@ -358,6 +371,18 @@ export const useLibraryStore = create<LibraryState>((set, get) => {
         invalidateHybrid(playlistId, cached.tracks)
         toast.error(errorText(error))
       }
+    },
+
+    reorderPlaylist(fromId, toId, place) {
+      const current = get().playlists
+      const nextIds = reorderPlaylistIds(
+        current.map((p) => p.id),
+        fromId,
+        toId,
+        place
+      )
+      writePlaylistOrder(nextIds)
+      set({ playlists: applyPlaylistOrder(current, nextIds) })
     },
 
     async removeFromHybrid(playlistId, trackIds) {

@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react'
-import { Compass, History, Keyboard, Library, Link2, Plus, RadioTower, Search, Settings, Sparkles } from 'lucide-react'
+import { Compass, GripVertical, History, Keyboard, Library, Link2, Plus, RadioTower, Search, Settings, Sparkles } from 'lucide-react'
 import type { UnifiedPlaylist, UnifiedTrack } from '@core/types'
 import { Artwork } from '@/components/ui/Artwork'
 import { UpdateBanner } from './UpdateBanner'
 import { EmbedDockSlot, useSidebarDockFit } from '@/components/player/EmbedSlots'
 import { SourceBadge } from '@/components/ui/SourceBadge'
 import { TRACK_DRAG_MIME } from '@/components/library/TrackList'
+import { PLAYLIST_DRAG_MIME } from '@/lib/playlistOrder'
 import { useLibraryStore, type LibraryFilter } from '@/store/useLibraryStore'
 import { usePlayerStore } from '@/store/usePlayerStore'
 import { useSettingsStore } from '@/store/useSettingsStore'
@@ -231,19 +232,55 @@ function SidebarPlaylist({ playlist, active, playing, onClick }: { playlist: Uni
   // Only the playing playlist listens to the transport, so the rest don't re-render on play/pause.
   const audible = useAudioEngineStore((s) => playing && s.transport.isPlaying)
   const addToHybrid = useLibraryStore((s) => s.addToHybrid)
-  const [dragOver, setDragOver] = useState(false)
-  const canDrop = playlist.source === 'hybrid'
+  const reorderPlaylist = useLibraryStore((s) => s.reorderPlaylist)
+  const [trackDrop, setTrackDrop] = useState(false)
+  const [reorderDrop, setReorderDrop] = useState<'before' | 'after' | null>(null)
+  const [dragging, setDragging] = useState(false)
+  const canDropTrack = playlist.source === 'hybrid'
+
+  const onDragStart = (event: DragEvent<HTMLLIElement>): void => {
+    event.dataTransfer.setData(PLAYLIST_DRAG_MIME, playlist.id)
+    event.dataTransfer.effectAllowed = 'move'
+    setDragging(true)
+  }
 
   const onDragOver = (event: DragEvent<HTMLLIElement>): void => {
-    if (!canDrop || !event.dataTransfer.types.includes(TRACK_DRAG_MIME)) return
-    event.preventDefault()
-    event.dataTransfer.dropEffect = 'copy'
-    if (!dragOver) setDragOver(true)
+    if (event.dataTransfer.types.includes(PLAYLIST_DRAG_MIME)) {
+      event.preventDefault()
+      event.dataTransfer.dropEffect = 'move'
+      const rect = event.currentTarget.getBoundingClientRect()
+      const side = event.clientY < rect.top + rect.height / 2 ? 'before' : 'after'
+      if (reorderDrop !== side) setReorderDrop(side)
+      if (trackDrop) setTrackDrop(false)
+      return
+    }
+    if (canDropTrack && event.dataTransfer.types.includes(TRACK_DRAG_MIME)) {
+      event.preventDefault()
+      event.dataTransfer.dropEffect = 'copy'
+      if (!trackDrop) setTrackDrop(true)
+    }
+  }
+
+  const onDragLeave = (event: DragEvent<HTMLLIElement>): void => {
+    // Ignore transitions between children of the same <li>.
+    if (event.currentTarget.contains(event.relatedTarget as Node | null)) return
+    setTrackDrop(false)
+    setReorderDrop(null)
   }
 
   const onDrop = (event: DragEvent<HTMLLIElement>): void => {
-    setDragOver(false)
-    if (!canDrop) return
+    const side = reorderDrop
+    setTrackDrop(false)
+    setReorderDrop(null)
+
+    const draggedPlaylistId = event.dataTransfer.getData(PLAYLIST_DRAG_MIME)
+    if (draggedPlaylistId) {
+      event.preventDefault()
+      if (draggedPlaylistId !== playlist.id) reorderPlaylist(draggedPlaylistId, playlist.id, side ?? 'before')
+      return
+    }
+
+    if (!canDropTrack) return
     const raw = event.dataTransfer.getData(TRACK_DRAG_MIME)
     if (!raw) return
     event.preventDefault()
@@ -257,17 +294,29 @@ function SidebarPlaylist({ playlist, active, playing, onClick }: { playlist: Uni
 
   return (
     <li
-      onDragOver={canDrop ? onDragOver : undefined}
-      onDragLeave={canDrop ? () => setDragOver(false) : undefined}
-      onDrop={canDrop ? onDrop : undefined}
+      draggable
+      onDragStart={onDragStart}
+      onDragEnd={() => {
+        setDragging(false)
+        setReorderDrop(null)
+      }}
+      onDragOver={onDragOver}
+      onDragLeave={onDragLeave}
+      onDrop={onDrop}
+      className={cx(
+        'relative rounded-lg transition-opacity',
+        dragging && 'opacity-40',
+        reorderDrop === 'before' && 'before:pointer-events-none before:absolute before:inset-x-2 before:top-0 before:h-0.5 before:rounded-full before:bg-spotify',
+        reorderDrop === 'after' && 'after:pointer-events-none after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-spotify'
+      )}
     >
       <button
         type="button"
         onClick={onClick}
         aria-current={active ? 'page' : undefined}
         className={cx(
-          'group flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors duration-150',
-          dragOver ? 'bg-spotify/15 ring-1 ring-spotify' : active ? 'bg-white/10' : 'hover:bg-white/6'
+          'group flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors duration-150',
+          trackDrop ? 'bg-spotify/15 ring-1 ring-spotify' : active ? 'bg-white/10' : 'hover:bg-white/6'
         )}
       >
         <Artwork
@@ -284,7 +333,11 @@ function SidebarPlaylist({ playlist, active, playing, onClick }: { playlist: Uni
             <span className="truncate">{formatTrackCount(playlist.trackCount)}</span>
           </span>
         </span>
-        {playing && <EqualizerBars playing={audible} className="mr-1 shrink-0 text-spotify" />}
+        {playing ? (
+          <EqualizerBars playing={audible} className="mr-1 shrink-0 text-spotify" />
+        ) : (
+          <GripVertical size={14} className="shrink-0 text-zinc-600 opacity-0 transition-opacity group-hover:opacity-100" aria-hidden="true" />
+        )}
       </button>
     </li>
   )

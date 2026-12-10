@@ -134,7 +134,7 @@ export function HistoryView() {
               <h2 className="mb-4 text-xl font-bold tracking-tight">{t('Jump back in')}</h2>
               <div className={GRID}>
                 {jumpBack.map((p) => (
-                  <PlaylistCard key={p.id} playlist={p} />
+                  <PlaylistCard key={p.id} playlist={p} reorderable={false} />
                 ))}
               </div>
             </section>
