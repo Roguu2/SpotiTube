@@ -1,5 +1,5 @@
 import { artistLine, type StreamCandidate, type UnifiedTrack } from '@core/types'
-import type { YouTubeClient } from './youtube'
+import { bestThumbnail, ytNodes, type YouTubeClient } from './youtube'
 import { collectListItems, listItemToCandidate } from '../providers/ytmusic/mapping'
 import { t } from '../i18n'
 
@@ -35,6 +35,11 @@ const VERSION_MARKERS = [
 const NOISE = /\b(feat\.?|ft\.?|featuring|with|official|audio|video|music|lyrics?|visualizer|hd|hq|4k|remaster(ed)?(\s+\d{4})?|\d{4}\s+remaster(ed)?|explicit|clean|version|edit|radio|original|mix|prod\.?)\b/g
 
 const MIN_RELEVANCE = 0.4
+/**
+ * The title has to match on its own: the artist alone would let any song by the
+ * same artist through ("Falling Down Again" played as "KUJO BEAT DOWN").
+ */
+const MIN_TITLE_RELEVANCE = 0.5
 const MIN_DURATION_TOLERANCE_MS = 20_000
 const DURATION_TOLERANCE = 0.15
 const MAX_STREAM_ATTEMPTS = 4
@@ -82,6 +87,7 @@ function markersIn(text: string): Set<string> {
 function isAutoAcceptable(track: UnifiedTrack, candidate: Omit<StreamCandidate, 'score'>): boolean {
   // Duration and catalog type only break ties; relevance is title + artist.
   const { titleScore, artistScore } = similarity(track, candidate)
+  if (titleScore < MIN_TITLE_RELEVANCE) return false
   if (0.6 * titleScore + 0.4 * artistScore < MIN_RELEVANCE) return false
 
   const sourceMarkers = markersIn(track.title)
@@ -210,9 +216,13 @@ export class TrackMatcher {
    */
   async candidates(track: UnifiedTrack, query?: string): Promise<StreamCandidate[]> {
     const q = query?.trim() || defaultQuery(track)
-    const [songs, videos] = await Promise.all([this.search(q, 'song'), this.search(q, 'video')])
+    const [songs, videos, uploads] = await Promise.all([
+      this.search(q, 'song'),
+      this.search(q, 'video'),
+      this.searchYouTube(q).catch(() => [])
+    ])
     const seen = new Set<string>()
-    return [...songs, ...videos]
+    return [...songs, ...videos, ...uploads]
       .filter((c) => (seen.has(c.videoId) ? false : (seen.add(c.videoId), true)))
       .map((c) => ({ ...c, score: scoreCandidate(track, c) }))
       .sort((a, b) => b.score - a.score)
@@ -226,12 +236,12 @@ export class TrackMatcher {
       this.search(defaultQuery(track), 'video')
     ])
 
-    const seen = new Set<string>()
-    const acceptable = [...songs, ...videos]
-      .filter((c) => (seen.has(c.videoId) ? false : (seen.add(c.videoId), true)))
-      .filter((c) => isAutoAcceptable(track, c))
-      .map((c) => ({ ...c, score: scoreCandidate(track, c) }))
-      .sort((a, b) => b.score - a.score)
+    let acceptable = rankAcceptable(track, [...songs, ...videos])
+    // YouTube Music misses some releases (or files them under a wrong title) that
+    // plain YouTube carries as the artist's own upload.
+    if (acceptable.length === 0) {
+      acceptable = rankAcceptable(track, await this.searchYouTube(defaultQuery(track)).catch(() => []))
+    }
 
     if (acceptable.length === 0) throw new Error(t('No YouTube Music match for “{title}”', { title: track.title }))
     this.remember(this.ranked, track.id, acceptable)
@@ -243,6 +253,35 @@ export class TrackMatcher {
     const results = await yt.music.search(query, { type })
     return collectListItems(results.contents).map(listItemToCandidate)
   }
+
+  /** Plain YouTube video search, for tracks YouTube Music does not list. */
+  private async searchYouTube(query: string): Promise<Omit<StreamCandidate, 'score'>[]> {
+    const yt = await this.youtube.getAnonymous()
+    const results = await yt.search(query, { type: 'video' })
+    const candidates: Omit<StreamCandidate, 'score'>[] = []
+    for (const node of results.videos) {
+      if (!node.is(ytNodes().Video) || !node.video_id) continue
+      candidates.push({
+        videoId: node.video_id,
+        title: node.title.toString(),
+        artists: node.author?.name ? [node.author.name] : [],
+        durationMs: node.duration.seconds * 1000,
+        artworkUrl: bestThumbnail(node.thumbnails, 226),
+        kind: 'video'
+      })
+    }
+    return candidates
+  }
+}
+
+/** Candidates fit for auto-play, deduplicated and best first. */
+function rankAcceptable(track: UnifiedTrack, found: Omit<StreamCandidate, 'score'>[]): StreamCandidate[] {
+  const seen = new Set<string>()
+  return found
+    .filter((c) => (seen.has(c.videoId) ? false : (seen.add(c.videoId), true)))
+    .filter((c) => isAutoAcceptable(track, c))
+    .map((c) => ({ ...c, score: scoreCandidate(track, c) }))
+    .sort((a, b) => b.score - a.score)
 }
 
 function defaultQuery(track: UnifiedTrack): string {
