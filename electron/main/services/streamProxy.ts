@@ -57,7 +57,7 @@ function parseStreamTitle(block: Buffer): string | null {
  * Splits an ICY stream into audio and metadata: every `metaint` bytes of audio
  * are followed by a length byte (×16) and that many bytes of metadata.
  */
-function icyDemuxer(metaint: number, onTitle: (title: string) => void): (chunk: Buffer) => Buffer[] {
+export function icyDemuxer(metaint: number, onTitle: (title: string) => void): (chunk: Buffer) => Buffer[] {
   let audioLeft = metaint
   let lengthNext = false
   let metaLeft = 0
@@ -124,7 +124,7 @@ const PRIVATE_RANGES = (() => {
   return list
 })()
 
-function isPrivateAddress(address: string): boolean {
+export function isPrivateAddress(address: string): boolean {
   // IPv4 written as IPv6 (::ffff:192.168.1.1) is the IPv4 address.
   const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address)?.[1]
   if (mapped) return PRIVATE_RANGES.check(mapped, 'ipv4')
@@ -231,7 +231,7 @@ function liveContentType(type: string | undefined): string {
   return 'audio/mpeg'
 }
 
-function parseRange(header: string | undefined, size: number): { start: number; end: number } | null | 'invalid' {
+export function parseRange(header: string | undefined, size: number): { start: number; end: number } | null | 'invalid' {
   if (!header) return null
   const match = /^bytes=(\d*)-(\d*)$/.exec(header.trim())
   if (!match || (!match[1] && !match[2])) return 'invalid'

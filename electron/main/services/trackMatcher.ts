@@ -84,7 +84,7 @@ function markersIn(text: string): Set<string> {
  * unrelated recordings, unrequested renditions (live, remix, cover…) and clips
  * of the wrong length are left for the user to pick manually.
  */
-function isAutoAcceptable(track: UnifiedTrack, candidate: Omit<StreamCandidate, 'score'>): boolean {
+export function isAutoAcceptable(track: UnifiedTrack, candidate: Omit<StreamCandidate, 'score'>): boolean {
   // Duration and catalog type only break ties; relevance is title + artist.
   const { titleScore, artistScore } = similarity(track, candidate)
   if (titleScore < MIN_TITLE_RELEVANCE) return false

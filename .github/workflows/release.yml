@@ -36,6 +36,9 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Test
+        run: npm test
+
       # electron-builder publishes to the release named after package.json's version;
       # a mismatched tag would make it create yet another release.
       - name: Check tag matches package.json version
