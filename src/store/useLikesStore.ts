@@ -64,5 +64,7 @@ export const useLikesStore = create<LikesState>((set, get) => ({
 }))
 
 // Likes also change through sync and through editing the Liked songs playlist.
-window.electronAPI.library.onChanged(() => void useLikesStore.getState().load())
-void useLikesStore.getState().load()
+if (typeof window !== 'undefined' && window.electronAPI) {
+  window.electronAPI.library.onChanged(() => void useLikesStore.getState().load())
+  void useLikesStore.getState().load()
+}

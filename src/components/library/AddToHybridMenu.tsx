@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState, type FormEvent } from 'react'
-import { ListPlus, Plus } from 'lucide-react'
+import { Check, ListPlus, Plus } from 'lucide-react'
 import type { UnifiedTrack } from '@core/types'
 import { Menu, MenuItem, MenuLabel, MenuSeparator } from '@/components/ui/Menu'
 import { SourceIcon } from '@/components/ui/SourceBadge'
@@ -25,9 +25,11 @@ export function AddToHybridMenu({ tracks, excludePlaylistId, trigger, className 
   const inputRef = useRef<HTMLInputElement>(null)
 
   const playlists = useLibraryStore((s) => s.playlists)
+  const cachedTracks = useLibraryStore((s) => s.tracks)
   const addToHybrid = useLibraryStore((s) => s.addToHybrid)
   const createHybrid = useLibraryStore((s) => s.createHybrid)
   const hybrids = playlists.filter((p) => p.source === 'hybrid' && p.id !== excludePlaylistId)
+  const singleId = tracks.length === 1 ? tracks[0].id : null
 
   const close = useCallback(() => {
     setOpen(false)
@@ -73,18 +75,24 @@ export function AddToHybridMenu({ tracks, excludePlaylistId, trigger, className 
             : tn(tracks.length, 'Add {n} track to playlist', 'Add {n} tracks to playlist')}
         </MenuLabel>
         <div className="max-h-64 overflow-y-auto">
-          {hybrids.map((p) => (
-            <MenuItem
-              key={p.id}
-              icon={<SourceIcon source="hybrid" size={14} />}
-              onSelect={() => {
-                close()
-                void addToHybrid(p.id, tracks)
-              }}
-            >
-              {p.name}
-            </MenuItem>
-          ))}
+          {hybrids.map((p) => {
+            const alreadyIn = singleId !== null && !!cachedTracks[p.id]?.tracks.some((tr) => tr.id === singleId)
+            return (
+              <MenuItem
+                key={p.id}
+                icon={alreadyIn ? <Check size={14} className="text-spotify" /> : <SourceIcon source="hybrid" size={14} />}
+                onSelect={() => {
+                  close()
+                  void addToHybrid(p.id, tracks)
+                }}
+              >
+                <span className="flex min-w-0 flex-1 items-center justify-between gap-2">
+                  <span className="truncate">{p.name}</span>
+                  {alreadyIn && <span className="shrink-0 text-[11px] text-zinc-500">{t('Added')}</span>}
+                </span>
+              </MenuItem>
+            )
+          })}
           {hybrids.length === 0 && <p className="px-2.5 py-1.5 text-[12.5px] text-zinc-500">{t('No playlists yet.')}</p>}
         </div>
         <MenuSeparator />

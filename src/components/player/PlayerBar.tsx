@@ -51,6 +51,7 @@ function NowPlaying() {
   const source = usePlayerStore((s) => s.source)
   const status = usePlayerStore((s) => s.status)
   const error = usePlayerStore((s) => s.error)
+  const retryPlay = usePlayerStore((s) => s.play)
   const openQueue = useSettingsStore((s) => s.toggleQueue)
   const toggleNowPlaying = useSettingsStore((s) => s.toggleNowPlaying)
   const liveTitle = useRadioStore((s) => (current ? s.liveTitles[current.id] : undefined))
@@ -87,9 +88,14 @@ function NowPlaying() {
         <ArtistLinks artists={current.artists} className="block text-[12.5px] text-zinc-400" />
         <div className="mt-1 flex min-w-0 items-center gap-1.5">
           {status === 'error' ? (
-            <span className="truncate text-[11px] text-red-400" title={error ?? undefined}>
-              {t('Playback failed')}
-            </span>
+            <button
+              type="button"
+              onClick={() => void retryPlay()}
+              title={error ? `${error} — ${t('Click to retry')}` : t('Click to retry')}
+              className="truncate text-[11px] text-red-400 underline decoration-red-400/50 underline-offset-2 transition hover:text-red-300"
+            >
+              {t('Playback failed · Retry')}
+            </button>
           ) : radio ? (
             <span className="flex min-w-0 items-center gap-1.5 text-[11px]" title={liveTitle || undefined}>
               <LiveDot />
@@ -133,15 +139,16 @@ export function Transport() {
   return (
     <div className="flex min-w-0 flex-col items-center gap-1.5">
       <div className="flex items-center gap-2">
-        <IconButton label={shuffle ? t('Shuffle on') : t('Shuffle off')} active={shuffle} size="sm" onClick={toggleShuffle} disabled={disabled}>
+        <IconButton label={t('{label} ({shortcut})', { label: shuffle ? t('Shuffle on') : t('Shuffle off'), shortcut: 'S' })} active={shuffle} size="sm" onClick={toggleShuffle} disabled={disabled}>
           <Shuffle size={16} />
         </IconButton>
-        <IconButton label={t('Previous')} onClick={() => void previous()} disabled={disabled}>
+        <IconButton label={t('{label} ({shortcut})', { label: t('Previous'), shortcut: 'Ctrl+←' })} onClick={() => void previous()} disabled={disabled}>
           <SkipBack size={18} fill="currentColor" />
         </IconButton>
         <button
           type="button"
           aria-label={isPlaying ? t('Pause') : t('Play')}
+          title={t('{label} ({shortcut})', { label: isPlaying ? t('Pause') : t('Play'), shortcut: 'Space' })}
           disabled={disabled}
           onClick={() => void togglePlay()}
           className="flex size-10 items-center justify-center rounded-full bg-zinc-100 text-zinc-950 shadow-lg shadow-black/40 transition hover:scale-105 hover:bg-white disabled:opacity-40 disabled:hover:scale-100"
@@ -154,11 +161,14 @@ export function Transport() {
             <Play size={18} fill="currentColor" className="translate-x-px" />
           )}
         </button>
-        <IconButton label={t('Next')} onClick={() => void next()} disabled={disabled}>
+        <IconButton label={t('{label} ({shortcut})', { label: t('Next'), shortcut: 'Ctrl+→' })} onClick={() => void next()} disabled={disabled}>
           <SkipForward size={18} fill="currentColor" />
         </IconButton>
         <IconButton
-          label={repeat === 'off' ? t('Repeat off') : repeat === 'all' ? t('Repeat all') : t('Repeat one')}
+          label={t('{label} ({shortcut})', {
+            label: repeat === 'off' ? t('Repeat off') : repeat === 'all' ? t('Repeat all') : t('Repeat one'),
+            shortcut: 'R'
+          })}
           active={repeat !== 'off'}
           size="sm"
           onClick={cycleRepeat}
@@ -185,7 +195,7 @@ function RightControls() {
   return (
     <div className="flex items-center justify-end gap-2">
       <IconButton
-        label={nowPlayingOpen ? t('Close lyrics') : t('Lyrics & Now playing')}
+        label={t('{label} ({shortcut})', { label: nowPlayingOpen ? t('Close lyrics') : t('Lyrics & Now playing'), shortcut: 'Ctrl+L' })}
         active={nowPlayingOpen}
         disabled={!hasTrack}
         onClick={() => toggleNowPlaying()}
@@ -195,7 +205,7 @@ function RightControls() {
       <SleepTimerButton />
 
       <div className="relative">
-        <IconButton label={t('Queue')} active={queueOpen} onClick={() => toggleQueue()}>
+        <IconButton label={t('{label} ({shortcut})', { label: t('Queue'), shortcut: 'Ctrl+E' })} active={queueOpen} onClick={() => toggleQueue()}>
           <ListMusic size={17} />
         </IconButton>
         {upcoming > 0 && !queueOpen && (
@@ -253,7 +263,7 @@ export function VolumeControl({ sliderClassName = 'w-24' }: { sliderClassName?: 
           {level}%
         </span>
       )}
-      <IconButton label={muted ? t('Unmute') : t('Mute')} onClick={toggleMute} disabled={!hydrated}>
+      <IconButton label={t('{label} ({shortcut})', { label: muted ? t('Unmute') : t('Mute'), shortcut: 'M' })} onClick={toggleMute} disabled={!hydrated}>
         <VolumeIcon size={17} />
       </IconButton>
       <div className={sliderClassName}>

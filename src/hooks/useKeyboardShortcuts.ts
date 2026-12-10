@@ -1,8 +1,10 @@
 import { useEffect } from 'react'
 import { useAudioEngineStore } from '@/store/useAudioEngineStore'
 import { useLibraryStore } from '@/store/useLibraryStore'
+import { useLikesStore } from '@/store/useLikesStore'
 import { usePlayerStore } from '@/store/usePlayerStore'
 import { useSettingsStore } from '@/store/useSettingsStore'
+import { isRadio } from '@/lib/radio'
 
 /** The focused element, if the event came from one (keys can also target the window or document). */
 function targetElement(event: KeyboardEvent): HTMLElement | null {
@@ -16,7 +18,9 @@ function isTyping(el: HTMLElement | null): boolean {
 
 /**
  * Space play/pause · ←/→ seek 5 s · Ctrl+←/→ previous/next · ↑/↓ volume ·
- * M mute · Ctrl+F find/search · Ctrl+E queue · Ctrl+L lyrics · Ctrl+Shift+M mini player · Ctrl+Shift+C cozy mode · Ctrl+, settings.
+ * M mute · H like · S shuffle · R repeat · Alt+← (or mouse back) navigate back ·
+ * Ctrl+F find/search · Ctrl+E queue · Ctrl+L lyrics · Ctrl+Shift+M mini player ·
+ * Ctrl+Shift+C cozy mode · Ctrl+, settings · ? shortcuts cheat sheet.
  */
 export function useKeyboardShortcuts(): void {
   useEffect(() => {
@@ -24,6 +28,12 @@ export function useKeyboardShortcuts(): void {
       const mod = event.ctrlKey || event.metaKey
       const engine = useAudioEngineStore.getState()
       const player = usePlayerStore.getState()
+
+      if (event.altKey && !mod && event.key === 'ArrowLeft') {
+        event.preventDefault()
+        useLibraryStore.getState().back()
+        return
+      }
 
       if (mod && event.key.toLowerCase() === 'f') {
         event.preventDefault()
@@ -76,6 +86,14 @@ export function useKeyboardShortcuts(): void {
       // Everything below is for the focused window only, never while typing or on a focused control.
       const target = targetElement(event)
       if (isTyping(target) || target?.getAttribute('role') === 'slider') return
+
+      if (!mod && !event.altKey && event.key === '?') {
+        event.preventDefault()
+        const settings = useSettingsStore.getState()
+        settings.setShortcutsOpen(!settings.shortcutsOpen)
+        return
+      }
+
       if (!engine.hydrated) return
 
       switch (event.key) {
@@ -104,11 +122,38 @@ export function useKeyboardShortcuts(): void {
           break
         case 'm':
         case 'M':
-          engine.toggleMute()
+          if (!mod && !event.altKey) engine.toggleMute()
+          break
+        case 'h':
+        case 'H':
+          if (!mod && !event.altKey && player.current && !isRadio(player.current)) {
+            void useLikesStore.getState().toggle(player.current)
+          }
+          break
+        case 's':
+        case 'S':
+          if (!mod && !event.altKey && player.current) player.toggleShuffle()
+          break
+        case 'r':
+        case 'R':
+          if (!mod && !event.altKey && player.current) player.cycleRepeat()
           break
       }
     }
+
+    // Side mouse "Back" button navigates back in the library view history.
+    const onMouseUp = (event: MouseEvent): void => {
+      if (event.button === 3) {
+        event.preventDefault()
+        useLibraryStore.getState().back()
+      }
+    }
+
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    window.addEventListener('mouseup', onMouseUp)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('mouseup', onMouseUp)
+    }
   }, [])
 }

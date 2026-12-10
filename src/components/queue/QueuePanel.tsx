@@ -1,6 +1,6 @@
-import { Fragment, memo, useMemo, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { Fragment, memo, useMemo, useState, type DragEvent, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { motion } from 'framer-motion'
-import { ChevronDown, ChevronUp, GripVertical, Infinity as InfinityIcon, ListMusic, LoaderCircle, Play, X } from 'lucide-react'
+import { ChevronDown, ChevronUp, GripVertical, Infinity as InfinityIcon, ListMusic, ListPlus, LoaderCircle, Play, X } from 'lucide-react'
 import { artistLine, type UnifiedTrack } from '@core/types'
 import { Artwork } from '@/components/ui/Artwork'
 import { IconButton } from '@/components/ui/IconButton'
@@ -10,6 +10,7 @@ import { EmbedQueueSlot } from '@/components/player/EmbedSlots'
 import { Switch } from '@/components/ui/Switch'
 import { usePlayerStore } from '@/store/usePlayerStore'
 import { useAudioEngineStore } from '@/store/useAudioEngineStore'
+import { useLibraryStore } from '@/store/useLibraryStore'
 import { useSettingsStore } from '@/store/useSettingsStore'
 import { useRadioStore } from '@/store/useRadioStore'
 import { cx, formatDurationMs } from '@/lib/format'
@@ -21,6 +22,42 @@ export const QUEUE_PANEL_WIDTH = 360
 /** Right-hand drawer: what's playing, and everything up next — reorderable and editable. */
 export function QueuePanel() {
   const close = useSettingsStore((s) => s.toggleQueue)
+  const hasSavable = usePlayerStore((s) => {
+    if (!s.current) return false
+    return s.order.slice(s.position).some((i) => {
+      const track = s.queue[i]
+      return track && !isRadio(track)
+    })
+  })
+  const createHybrid = useLibraryStore((s) => s.createHybrid)
+  const navigate = useLibraryStore((s) => s.navigate)
+  const [saving, setSaving] = useState(false)
+  const [playlistName, setPlaylistName] = useState('')
+
+  const startSaving = (): void => {
+    const context = usePlayerStore.getState().context
+    setPlaylistName(context?.label ? t('Queue · {name}', { name: context.label }) : t('Saved queue'))
+    setSaving(true)
+  }
+
+  const submitSave = async (event: FormEvent): Promise<void> => {
+    event.preventDefault()
+    const trimmed = playlistName.trim()
+    if (!trimmed) return
+    setSaving(false)
+    const { queue, order, position } = usePlayerStore.getState()
+    const seen = new Set<string>()
+    const tracks: UnifiedTrack[] = []
+    for (const index of order.slice(position)) {
+      const track = queue[index]
+      if (!track || isRadio(track) || seen.has(track.id)) continue
+      seen.add(track.id)
+      tracks.push(track)
+    }
+    if (!tracks.length) return
+    const created = await createHybrid(trimmed, tracks)
+    if (created) navigate({ kind: 'playlist', playlistId: created.id })
+  }
 
   return (
     <motion.aside
@@ -34,10 +71,38 @@ export function QueuePanel() {
       <div className="flex h-full flex-col" style={{ width: QUEUE_PANEL_WIDTH }}>
         <header className="flex items-center justify-between px-5 pt-4 pb-3">
           <h2 className="text-[15px] font-semibold">{t('Queue')}</h2>
-          <IconButton label={t('Close queue')} size="sm" onClick={() => close(false)}>
-            <X size={16} />
-          </IconButton>
+          <div className="flex items-center gap-1">
+            {hasSavable && (
+              <IconButton label={t('Save queue as playlist')} size="sm" onClick={startSaving}>
+                <ListPlus size={16} />
+              </IconButton>
+            )}
+            <IconButton label={t('Close queue')} size="sm" onClick={() => close(false)}>
+              <X size={16} />
+            </IconButton>
+          </div>
         </header>
+        {saving && (
+          <form onSubmit={(e) => void submitSave(e)} className="flex items-center gap-1.5 px-4 pb-3">
+            <input
+              autoFocus
+              value={playlistName}
+              maxLength={100}
+              onChange={(e) => setPlaylistName(e.target.value)}
+              onKeyDown={(e) => e.key === 'Escape' && setSaving(false)}
+              placeholder={t('Playlist name')}
+              aria-label={t('New playlist name')}
+              className="h-8 min-w-0 flex-1 rounded-md bg-black/40 px-2.5 text-[12.5px] text-zinc-100 ring-1 ring-white/15 outline-none placeholder:text-zinc-600 focus:ring-white/30"
+            />
+            <button
+              type="submit"
+              disabled={!playlistName.trim()}
+              className="h-8 rounded-md bg-zinc-100 px-2.5 text-xs font-semibold text-zinc-950 disabled:opacity-40"
+            >
+              {t('Save')}
+            </button>
+          </form>
+        )}
         <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-6">
           <NowPlayingSection />
           <UpNextSection />
@@ -107,7 +172,18 @@ function NowPlayingSection() {
           </div>
         )}
       </div>
-      {context && <p className="mt-2 truncate px-2 text-[11.5px] text-zinc-500">{t('Playing from {name}', { name: context.label })}</p>}
+      {context &&
+        (context.playlistId ? (
+          <button
+            type="button"
+            onClick={() => useLibraryStore.getState().navigate({ kind: 'playlist', playlistId: context.playlistId! })}
+            className="mt-2 block max-w-full truncate px-2 text-left text-[11.5px] text-zinc-500 transition hover:text-zinc-200 hover:underline"
+          >
+            {t('Playing from {name}', { name: context.label })}
+          </button>
+        ) : (
+          <p className="mt-2 truncate px-2 text-[11.5px] text-zinc-500">{t('Playing from {name}', { name: context.label })}</p>
+        ))}
     </section>
   )
 }

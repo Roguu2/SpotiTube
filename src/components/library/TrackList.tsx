@@ -5,6 +5,7 @@ import {
   useImperativeHandle,
   useRef,
   useState,
+  type DragEvent,
   type Ref
 } from 'react'
 import { Clock3, Play, X } from 'lucide-react'
@@ -18,7 +19,11 @@ import { usePlayerStore, type QueueContext } from '@/store/usePlayerStore'
 import { useAudioEngineStore } from '@/store/useAudioEngineStore'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { cx, formatDurationMs } from '@/lib/format'
+import { isRadio } from '@/lib/radio'
 import { t } from '@/i18n'
+
+/** Custom MIME type used when dragging a track row onto a sidebar playlist. */
+export const TRACK_DRAG_MIME = 'application/x-spotitube-track'
 
 /** Lists longer than this mount only the rows near the viewport. */
 const VIRTUALIZE_THRESHOLD = 80
@@ -63,6 +68,8 @@ interface TrackListProps {
   hideHeader?: boolean
   /** Replaces "play this list from here", e.g. search results start a radio from the chosen track. */
   onPlayTrack?: (track: UnifiedTrack) => void
+  /** When set, rows can be dragged to reorder within this list. */
+  onReorder?: (fromIndex: number, toIndex: number) => void
   /** Imperative handle for scrolling to an off-screen row in long virtualized playlists. */
   listRef?: Ref<TrackListHandle>
 }
@@ -76,12 +83,15 @@ export function TrackList({
   indexOffset = 0,
   hideHeader = false,
   onPlayTrack,
+  onReorder,
   listRef
 }: TrackListProps) {
   const currentId = usePlayerStore((s) => s.current?.id)
   const isPlaying = useAudioEngineStore((s) => s.transport.isPlaying)
   const playQueue = usePlayerStore((s) => s.playQueue)
   const removeFromHybrid = useLibraryStore((s) => s.removeFromHybrid)
+  const [dragFrom, setDragFrom] = useState<number | null>(null)
+  const [dropAt, setDropAt] = useState<number | null>(null)
 
   const rowHeight = compact ? ROW_HEIGHT_COMPACT : ROW_HEIGHT_NORMAL
   const virtualized = tracks.length > VIRTUALIZE_THRESHOLD
@@ -158,8 +168,8 @@ export function TrackList({
 
   // Rows get callbacks that never change, so play/pause or a track change re-renders only the
   // two rows whose state changed instead of the whole list. They read the latest props via a ref.
-  const latest = useRef({ tracks, queueTracks, indexOffset, context, onPlayTrack, hybridPlaylistId })
-  latest.current = { tracks, queueTracks, indexOffset, context, onPlayTrack, hybridPlaylistId }
+  const latest = useRef({ tracks, queueTracks, indexOffset, context, onPlayTrack, hybridPlaylistId, onReorder, dragFrom, dropAt })
+  latest.current = { tracks, queueTracks, indexOffset, context, onPlayTrack, hybridPlaylistId, onReorder, dragFrom, dropAt }
   const playAt = useCallback(
     (index: number, track: UnifiedTrack) => {
       const l = latest.current
@@ -175,6 +185,28 @@ export function TrackList({
     },
     [removeFromHybrid]
   )
+  const onRowDragStart = useCallback((index: number) => {
+    if (latest.current.onReorder) setDragFrom(index)
+  }, [])
+  const onRowDragOver = useCallback((index: number, event: DragEvent<HTMLDivElement>) => {
+    if (!latest.current.onReorder || latest.current.dragFrom === null) return
+    event.preventDefault()
+    const rect = event.currentTarget.getBoundingClientRect()
+    setDropAt(event.clientY < rect.top + rect.height / 2 ? index : index + 1)
+  }, [])
+  const onRowDrop = useCallback(() => {
+    const { dragFrom: from, dropAt: to, onReorder: reorder } = latest.current
+    if (reorder && from !== null && to !== null) {
+      const target = to > from ? to - 1 : to
+      if (target !== from) reorder(from, target)
+    }
+    setDragFrom(null)
+    setDropAt(null)
+  }, [])
+  const onRowDragEnd = useCallback(() => {
+    setDragFrom(null)
+    setDropAt(null)
+  }, [])
 
   const start = virtualized ? Math.min(range.start, tracks.length) : 0
   const end = virtualized ? Math.min(range.end, tracks.length) : tracks.length
@@ -218,6 +250,14 @@ export function TrackList({
               onPlayAt={playAt}
               onRemoveId={hybridPlaylistId ? remove : undefined}
               hybridPlaylistId={hybridPlaylistId}
+              canReorder={!!onReorder}
+              dropIndicator={
+                dropAt === index ? 'before' : dropAt === index + 1 && index === tracks.length - 1 ? 'after' : null
+              }
+              onRowDragStart={onRowDragStart}
+              onRowDragOver={onRowDragOver}
+              onRowDrop={onRowDrop}
+              onRowDragEnd={onRowDragEnd}
             />
           )
         })}
@@ -237,6 +277,12 @@ interface TrackRowProps {
   onPlayAt: (localIndex: number, track: UnifiedTrack) => void
   onRemoveId?: (trackId: string) => void
   hybridPlaylistId?: string
+  canReorder: boolean
+  dropIndicator: 'before' | 'after' | null
+  onRowDragStart: (localIndex: number) => void
+  onRowDragOver: (localIndex: number, event: DragEvent<HTMLDivElement>) => void
+  onRowDrop: () => void
+  onRowDragEnd: () => void
 }
 
 const TrackRow = memo(function TrackRow({
@@ -248,11 +294,18 @@ const TrackRow = memo(function TrackRow({
   playing,
   onPlayAt,
   onRemoveId,
-  hybridPlaylistId
+  hybridPlaylistId,
+  canReorder,
+  dropIndicator,
+  onRowDragStart,
+  onRowDragOver,
+  onRowDrop,
+  onRowDragEnd
 }: TrackRowProps) {
   const [menuOpen, setMenuOpen] = useState(false)
   const onPlay = (): void => onPlayAt(localIndex, track)
   const onRemove = onRemoveId ? (): void => onRemoveId(track.id) : undefined
+  const draggable = !isRadio(track)
 
   return (
     <div
@@ -260,6 +313,19 @@ const TrackRow = memo(function TrackRow({
       aria-rowindex={index + 1}
       tabIndex={0}
       data-track-id={track.id}
+      draggable={draggable}
+      onDragStart={(e) => {
+        if (!draggable) return
+        e.dataTransfer.setData(TRACK_DRAG_MIME, JSON.stringify(track))
+        e.dataTransfer.effectAllowed = 'copyMove'
+        if (canReorder) onRowDragStart(localIndex)
+      }}
+      onDragOver={canReorder ? (e) => onRowDragOver(localIndex, e) : undefined}
+      onDrop={canReorder ? (e) => {
+        e.preventDefault()
+        onRowDrop()
+      } : undefined}
+      onDragEnd={canReorder ? onRowDragEnd : undefined}
       // One click plays the song; clicks on its buttons and links (and in menus opened from it) do their own thing.
       onClick={(e) => {
         const target = e.target as HTMLElement
@@ -276,7 +342,9 @@ const TrackRow = memo(function TrackRow({
         compact
           ? 'h-[52px] grid-cols-[minmax(0,1fr)_3.5rem_4rem]'
           : 'h-14 grid-cols-[2.5rem_minmax(0,1fr)_minmax(0,0.7fr)_4.5rem_6.5rem]',
-        active && 'bg-white/[0.07]'
+        active && 'bg-white/[0.07]',
+        dropIndicator === 'before' && 'border-t-2 border-spotify',
+        dropIndicator === 'after' && 'border-b-2 border-spotify'
       )}
     >
       {!compact && (

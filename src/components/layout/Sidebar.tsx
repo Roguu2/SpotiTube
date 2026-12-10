@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Compass, History, Library, Plus, RadioTower, Search, Settings, Sparkles } from 'lucide-react'
-import type { UnifiedPlaylist } from '@core/types'
+import { useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react'
+import { Compass, History, Keyboard, Library, Plus, RadioTower, Search, Settings, Sparkles } from 'lucide-react'
+import type { UnifiedPlaylist, UnifiedTrack } from '@core/types'
 import { Artwork } from '@/components/ui/Artwork'
 import { UpdateBanner } from './UpdateBanner'
 import { EmbedDockSlot, useSidebarDockFit } from '@/components/player/EmbedSlots'
 import { SourceBadge } from '@/components/ui/SourceBadge'
+import { TRACK_DRAG_MIME } from '@/components/library/TrackList'
 import { useLibraryStore, type LibraryFilter } from '@/store/useLibraryStore'
 import { usePlayerStore } from '@/store/usePlayerStore'
 import { useSettingsStore } from '@/store/useSettingsStore'
@@ -27,6 +28,7 @@ export function Sidebar() {
   const createHybrid = useLibraryStore((s) => s.createHybrid)
   const providers = useLibraryStore((s) => s.providers)
   const openSettings = useSettingsStore((s) => s.setSettingsOpen)
+  const openShortcuts = useSettingsStore((s) => s.setShortcutsOpen)
   const playingPlaylistId = usePlayerStore((s) => s.context?.playlistId)
 
   const asideRef = useRef<HTMLElement>(null)
@@ -137,13 +139,22 @@ export function Sidebar() {
 
       <EmbedDockSlot />
       <UpdateBanner />
-      <footer className="flex items-center gap-2 border-t border-white/5 px-3 py-3">
+      <footer className="flex items-center gap-1.5 border-t border-white/5 px-3 py-3">
         <button
           type="button"
           onClick={() => openSettings(true)}
           className="flex flex-1 items-center gap-2.5 rounded-lg px-2 py-1.5 text-[13px] font-medium text-zinc-400 transition hover:bg-white/6 hover:text-zinc-100"
         >
           <Settings size={17} /> {t('Settings')}
+        </button>
+        <button
+          type="button"
+          aria-label={t('Keyboard shortcuts')}
+          title={t('{label} ({shortcut})', { label: t('Keyboard shortcuts'), shortcut: '?' })}
+          onClick={() => openShortcuts(true)}
+          className="flex size-7 items-center justify-center rounded-lg text-zinc-500 transition hover:bg-white/6 hover:text-zinc-200"
+        >
+          <Keyboard size={15} />
         </button>
         {providers
           .filter((p) => p.providerId !== 'hybrid')
@@ -207,15 +218,44 @@ function NavButton({ icon, active, onClick, children }: { icon: React.ReactNode;
 function SidebarPlaylist({ playlist, active, playing, onClick }: { playlist: UnifiedPlaylist; active: boolean; playing: boolean; onClick: () => void }) {
   // Only the playing playlist listens to the transport, so the rest don't re-render on play/pause.
   const audible = useAudioEngineStore((s) => playing && s.transport.isPlaying)
+  const addToHybrid = useLibraryStore((s) => s.addToHybrid)
+  const [dragOver, setDragOver] = useState(false)
+  const canDrop = playlist.source === 'hybrid'
+
+  const onDragOver = (event: DragEvent<HTMLLIElement>): void => {
+    if (!canDrop || !event.dataTransfer.types.includes(TRACK_DRAG_MIME)) return
+    event.preventDefault()
+    event.dataTransfer.dropEffect = 'copy'
+    if (!dragOver) setDragOver(true)
+  }
+
+  const onDrop = (event: DragEvent<HTMLLIElement>): void => {
+    setDragOver(false)
+    if (!canDrop) return
+    const raw = event.dataTransfer.getData(TRACK_DRAG_MIME)
+    if (!raw) return
+    event.preventDefault()
+    try {
+      const track = JSON.parse(raw) as UnifiedTrack
+      if (track?.id) void addToHybrid(playlist.id, [track])
+    } catch {
+      // Ignore malformed drag payload.
+    }
+  }
+
   return (
-    <li>
+    <li
+      onDragOver={canDrop ? onDragOver : undefined}
+      onDragLeave={canDrop ? () => setDragOver(false) : undefined}
+      onDrop={canDrop ? onDrop : undefined}
+    >
       <button
         type="button"
         onClick={onClick}
         aria-current={active ? 'page' : undefined}
         className={cx(
           'group flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors duration-150',
-          active ? 'bg-white/10' : 'hover:bg-white/6'
+          dragOver ? 'bg-spotify/15 ring-1 ring-spotify' : active ? 'bg-white/10' : 'hover:bg-white/6'
         )}
       >
         <Artwork

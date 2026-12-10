@@ -99,6 +99,17 @@ export class HybridProvider implements IMusicProvider {
     }))
   }
 
+  reorderTrack(sourcePlaylistId: string, fromIndex: number, toIndex: number): UnifiedPlaylist {
+    return this.mutate(sourcePlaylistId, (record) => {
+      if (fromIndex < 0 || fromIndex >= record.tracks.length || fromIndex === toIndex) return record
+      const target = Math.min(Math.max(0, toIndex), record.tracks.length - 1)
+      const tracks = [...record.tracks]
+      const [moved] = tracks.splice(fromIndex, 1)
+      tracks.splice(target, 0, moved)
+      return { ...record, tracks }
+    })
+  }
+
   /**
    * The SpotiTube playlist hearts go into: your own one picked in Settings while it still exists,
    * otherwise the built-in Liked songs (also where hearts land that a Spotify or YouTube target can't hold).

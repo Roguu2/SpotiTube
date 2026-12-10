@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import type { PresenceInfo } from '@core/ipc'
-import type { UnifiedTrack } from '@core/types'
+import { trackExternalUrl } from '@core/url'
 import { nowPlayingText } from '@/lib/radio'
 import { useRadioStore } from '@/store/useRadioStore'
 import { useAudioEngineStore } from '@/store/useAudioEngineStore'
@@ -11,14 +11,6 @@ import { isRecapPlayback } from '@/lib/recapPlayback'
 const POLL_MS = 1_000
 /** A playhead this far from where Discord's timer is means a seek: resend. */
 const POSITION_JUMP_S = 2
-
-/** Where the track lives outside SpotiTube; sample tracks have no page of their own. */
-function trackUrl(track: UnifiedTrack): string | undefined {
-  if (track.providerId === 'demo') return undefined
-  if (track.source === 'spotify') return `https://open.spotify.com/track/${encodeURIComponent(track.sourceTrackId)}`
-  if (track.source === 'ytmusic') return `https://music.youtube.com/watch?v=${encodeURIComponent(track.sourceTrackId)}`
-  return undefined
-}
 
 function presence(): PresenceInfo | null {
   const { current, currentTime } = usePlayerStore.getState()
@@ -31,7 +23,7 @@ function presence(): PresenceInfo | null {
     album: current.album?.name,
     artworkUrl: current.artworkUrl,
     source: current.source,
-    url: trackUrl(current),
+    url: trackExternalUrl(current),
     isPlaying: transport.isPlaying,
     position: currentTime(),
     duration: transport.duration || current.durationMs / 1000
