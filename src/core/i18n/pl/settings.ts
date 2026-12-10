@@ -270,7 +270,15 @@ export const settings: Dictionary = {
     // providers/sources.ts
     Mine: 'Moje',
     MY: 'MO',
-    Local: 'Lokalne'
+    Local: 'Lokalne',
+
+    // Playlist backup (StorageTab)
+    'Playlist backup': 'Kopia zapasowa playlist',
+    'Export or import your playlists': 'Eksportuj lub importuj swoje playlisty',
+    'Save your SpotiTube playlists as JSON, or import a SpotiTube backup or Exportify CSV from Spotify.':
+      'Zapisz swoje playlisty SpotiTube jako JSON albo zaimportuj kopię zapasową SpotiTube lub plik CSV (Exportify) ze Spotify.',
+    Export: 'Eksportuj',
+    Import: 'Importuj'
   },
   plural: {
     '{n} playlists': ['{n} playlista', '{n} playlisty', '{n} playlist'],
@@ -288,6 +296,12 @@ export const settings: Dictionary = {
       'Odtwarzanie zatrzyma się za {n} minutę',
       'Odtwarzanie zatrzyma się za {n} minuty',
       'Odtwarzanie zatrzyma się za {n} minut'
+    ],
+    'Exported {n} playlists': ['Wyeksportowano {n} playlistę', 'Wyeksportowano {n} playlisty', 'Wyeksportowano {n} playlist'],
+    'Imported {n} playlists ({tracks} tracks)': [
+      'Zaimportowano {n} playlistę ({tracks} utworów)',
+      'Zaimportowano {n} playlisty ({tracks} utworów)',
+      'Zaimportowano {n} playlist ({tracks} utworów)'
     ]
   }
 }

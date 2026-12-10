@@ -163,11 +163,60 @@ export const library: Dictionary = {
     'Mine': 'Moje',
     'Local': 'Lokalne',
     'Dismiss': 'Zamknij',
-    'Audio engine failed to start: {error}': 'Nie udało się uruchomić silnika audio: {error}'
+    'Audio engine failed to start: {error}': 'Nie udało się uruchomić silnika audio: {error}',
+
+    // Context menu, search links, recent searches & playlist transfer
+    Added: 'Dodano',
+    'Playlist exported': 'Wyeksportowano playlistę',
+    'Export as JSON': 'Eksportuj jako JSON',
+    'Export as M3U': 'Eksportuj jako M3U',
+    'Songs, artists, or a Spotify / YouTube link': 'Utwory, wykonawcy albo link ze Spotify / YouTube',
+    'Songs, artists, or a {service} link': 'Utwory, wykonawcy albo link z {service}',
+    'Track link detected': 'Wykryto link do utworu',
+    'Playlist link detected': 'Wykryto link do playlisty',
+    'Album link detected': 'Wykryto link do albumu',
+    'Press Enter or click Open to play this track in SpotiTube.': 'Naciśnij Enter lub kliknij Odtwórz, aby puścić ten utwór w SpotiTube.',
+    'Press Enter or click Open to view it in SpotiTube.': 'Naciśnij Enter lub kliknij Otwórz, aby wyświetlić to w SpotiTube.',
+    Open: 'Otwórz',
+    'Recent searches': 'Ostatnie wyszukiwania',
+    'Remove “{query}” from recent searches': 'Usuń „{query}” z ostatnich wyszukiwań',
+    'Link copied': 'Skopiowano link',
+    'Could not copy link': 'Nie udało się skopiować linku',
+    'Remove from likes': 'Usuń z polubionych',
+    Like: 'Polub',
+    'Go to artist': 'Przejdź do wykonawcy',
+    'Go to album': 'Przejdź do albumu',
+    'Copy link': 'Kopiuj link',
+    'Open on {service}': 'Otwórz w {service}',
+    'Import from link': 'Importuj z linku',
+    'Import playlist from link': 'Importuj playlistę z linku',
+    'Paste any public Spotify or YouTube Music playlist link — no account sign-in needed.':
+      'Wklej dowolny publiczny link do playlisty ze Spotify lub YouTube Music — bez logowania.',
+    'Playlist link': 'Link do playlisty',
+    'Ready to import playlist': 'Gotowe do zaimportowania playlisty',
+    'Ready to import album': 'Gotowe do zaimportowania albumu',
+    'Ready to play track': 'Gotowe do odtworzenia utworu',
+    'Works with public Spotify playlists (up to 100 tracks without login) and YouTube playlists.':
+      'Działa z publicznymi playlistami Spotify (do 100 utworów bez logowania) oraz playlistami YouTube.',
+    'Have a larger Spotify playlist? Export it as CSV (e.g. with Exportify) or load a SpotiTube JSON backup.':
+      'Masz większą playlistę Spotify? Wyeksportuj ją do CSV (np. przez Exportify) lub wczytaj kopię JSON SpotiTube.',
+    'Import CSV / JSON': 'Importuj CSV / JSON',
+    'Imported the first 100 tracks — connect Spotify or import a CSV file for larger playlists':
+      'Zaimportowano pierwsze 100 utworów — połącz Spotify lub zaimportuj plik CSV, aby wczytać większe playlisty',
+    'Loaded the first 100 tracks — connect Spotify or import a CSV file for larger playlists':
+      'Wczytano pierwsze 100 utworów — połącz Spotify lub zaimportuj plik CSV, aby wczytać większe playlisty',
+    'No playlists yet. Import one from a link or connect an account.':
+      'Nie masz jeszcze playlist. Zaimportuj jakąś z linku albo połącz konto.',
+    'Save to My playlists': 'Zapisz w Moich playlistach'
   },
   plural: {
     '{n} tracks': ['{n} utwór', '{n} utwory', '{n} utworów'],
     'Add {n} tracks to playlist': ['Dodaj {n} utwór do playlisty', 'Dodaj {n} utwory do playlisty', 'Dodaj {n} utworów do playlisty'],
+    'Added {n} tracks to {name} ({skipped} already there)': [
+      'Dodano {n} utwór do „{name}” ({skipped} już tam było)',
+      'Dodano {n} utwory do „{name}” ({skipped} już tam było)',
+      'Dodano {n} utworów do „{name}” ({skipped} już tam było)'
+    ],
     'All {n} saved plays will be deleted. This can’t be undone.': ['Zapisane odtworzenie ({n}) zostanie usunięte. Nie da się tego cofnąć.', 'Wszystkie {n} zapisane odtworzenia zostaną usunięte. Nie da się tego cofnąć.', 'Wszystkie {n} zapisanych odtworzeń zostanie usuniętych. Nie da się tego cofnąć.'],
     '{n} results': ['{n} wynik', '{n} wyniki', '{n} wyników']
   }

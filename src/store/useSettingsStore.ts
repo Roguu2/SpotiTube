@@ -33,6 +33,8 @@ interface SettingsState {
   connecting: 'spotify' | 'ytmusic' | null
   queueOpen: boolean
   settingsOpen: boolean
+  shortcutsOpen: boolean
+  importLinkOpen: boolean
   /** Full-screen Now playing view with lyrics. */
   nowPlayingOpen: boolean
   /** The window is the small always-on-top player. */
@@ -58,6 +60,8 @@ interface SettingsState {
   disconnectYouTubeMusic(): Promise<void>
   toggleQueue(open?: boolean): void
   setSettingsOpen(open: boolean): void
+  setShortcutsOpen(open: boolean): void
+  setImportLinkOpen(open: boolean): void
   toggleNowPlaying(open?: boolean): void
   setMiniMode(enabled: boolean): Promise<void>
   setMiniSize(size: MiniSize): Promise<void>
@@ -78,6 +82,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   connecting: null,
   queueOpen: readQueueOpen(),
   settingsOpen: false,
+  shortcutsOpen: false,
+  importLinkOpen: false,
   nowPlayingOpen: false,
   miniMode: false,
   miniSize: readMiniSize(),
@@ -249,5 +255,13 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
 
   setSettingsOpen(settingsOpen) {
     set({ settingsOpen })
+  },
+
+  setShortcutsOpen(shortcutsOpen) {
+    set({ shortcutsOpen })
+  },
+
+  setImportLinkOpen(importLinkOpen) {
+    set({ importLinkOpen })
   }
 }))

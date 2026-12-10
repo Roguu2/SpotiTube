@@ -48,6 +48,7 @@ const electronAPI: ElectronAPI = {
     getPlaylists: () => invoke(IpcChannels.libraryGetPlaylists),
     getPlaylistTracks: (playlistId) => invoke(IpcChannels.libraryGetPlaylistTracks, playlistId),
     search: (query) => invoke(IpcChannels.librarySearch, query),
+    openUrl: (url) => invoke(IpcChannels.libraryOpenUrl, url),
     getSimilar: (track) => invoke(IpcChannels.libraryGetSimilar, track),
     getAlbum: (ref) => invoke(IpcChannels.libraryGetAlbum, ref),
     getArtist: (ref) => invoke(IpcChannels.libraryGetArtist, ref),
@@ -58,7 +59,10 @@ const electronAPI: ElectronAPI = {
     rename: (playlistId, name) => invoke(IpcChannels.hybridRename, playlistId, name),
     delete: (playlistId) => invoke(IpcChannels.hybridDelete, playlistId),
     addTracks: (playlistId, tracks, at) => invoke(IpcChannels.hybridAddTracks, playlistId, tracks, at),
-    removeTracks: (playlistId, trackIds) => invoke(IpcChannels.hybridRemoveTracks, playlistId, trackIds)
+    removeTracks: (playlistId, trackIds) => invoke(IpcChannels.hybridRemoveTracks, playlistId, trackIds),
+    reorderTrack: (playlistId, fromIndex, toIndex) => invoke(IpcChannels.hybridReorderTrack, playlistId, fromIndex, toIndex),
+    exportPlaylists: (playlistId, format) => invoke(IpcChannels.hybridExport, playlistId, format),
+    importPlaylists: () => invoke(IpcChannels.hybridImport)
   },
   stream: {
     getPlaybackSource: (track) => invoke(IpcChannels.streamGetPlaybackSource, track),

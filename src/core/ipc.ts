@@ -21,6 +21,7 @@ export const IpcChannels = {
   libraryGetPlaylists: 'library:get-playlists',
   libraryGetPlaylistTracks: 'library:get-playlist-tracks',
   librarySearch: 'library:search',
+  libraryOpenUrl: 'library:open-url',
   libraryGetSimilar: 'library:get-similar',
   libraryChanged: 'library:changed',
 
@@ -29,6 +30,9 @@ export const IpcChannels = {
   hybridDelete: 'hybrid:delete',
   hybridAddTracks: 'hybrid:add-tracks',
   hybridRemoveTracks: 'hybrid:remove-tracks',
+  hybridReorderTrack: 'hybrid:reorder-track',
+  hybridExport: 'hybrid:export',
+  hybridImport: 'hybrid:import',
 
   streamGetPlaybackSource: 'stream:get-playback-source',
   streamGetCandidates: 'stream:get-candidates',
@@ -135,6 +139,11 @@ export interface ProviderStatus {
   /** Last error while loading this provider's library, if any. */
   error?: string
 }
+
+export type ResolvedLink =
+  | { kind: 'track'; track: UnifiedTrack }
+  | { kind: 'playlist'; playlist: UnifiedPlaylist; tracks: UnifiedTrack[]; truncated?: boolean }
+  | { kind: 'album'; ref: AlbumRef; playlist?: UnifiedPlaylist; tracks?: UnifiedTrack[] }
 
 export interface LibrarySnapshot {
   playlists: UnifiedPlaylist[]
@@ -539,6 +548,17 @@ export interface CaptureRect {
   height: number
 }
 
+export interface ExportResult {
+  saved: boolean
+  playlistCount: number
+}
+
+export interface ImportResult {
+  canceled: boolean
+  importedCount: number
+  trackCount: number
+}
+
 export interface ElectronAPI {
   app: {
     getInfo(): Promise<AppInfo>
@@ -560,6 +580,8 @@ export interface ElectronAPI {
     getPlaylists(): Promise<LibrarySnapshot>
     getPlaylistTracks(playlistId: string): Promise<UnifiedTrack[]>
     search(query: string): Promise<SearchResults>
+    /** Resolves a pasted Spotify or YouTube / YouTube Music link into a playable track, playlist or album. */
+    openUrl(url: string): Promise<ResolvedLink>
     /** Tracks similar to the given one (YouTube Music radio), for autoplay and "Start radio". */
     getSimilar(track: UnifiedTrack): Promise<UnifiedTrack[]>
     /** An album's page from YouTube Music, found by id or by name. */
@@ -575,6 +597,11 @@ export interface ElectronAPI {
     /** Appends, or inserts at `at` when given. */
     addTracks(playlistId: string, tracks: UnifiedTrack[], at?: number): Promise<UnifiedPlaylist>
     removeTracks(playlistId: string, trackIds: string[]): Promise<UnifiedPlaylist>
+    reorderTrack(playlistId: string, fromIndex: number, toIndex: number): Promise<UnifiedPlaylist>
+    /** Exports one hybrid playlist (or all when omitted) to a JSON or M3U file chosen by the user. */
+    exportPlaylists(playlistId?: string, format?: 'json' | 'm3u'): Promise<ExportResult>
+    /** Imports hybrid playlists from a SpotiTube JSON backup chosen by the user. */
+    importPlaylists(): Promise<ImportResult>
   }
   stream: {
     getPlaybackSource(track: UnifiedTrack): Promise<PlaybackSource>

@@ -1,5 +1,5 @@
 import type { YTNodes, Helpers } from 'youtubei.js'
-import { makePlaylistId, type IMusicProvider, type UnifiedPlaylist, type UnifiedTrack } from '@core/types'
+import { makePlaylistId, makeTrackId, type IMusicProvider, type UnifiedPlaylist, type UnifiedTrack } from '@core/types'
 import type { AlbumPage, AlbumRef, ArtistPage, ArtistRef, DiscoverCategory } from '@core/ipc'
 import { fetchAlbum, fetchArtist } from './catalog'
 import { bestThumbnail, ytNodes, type YouTubeClient } from '../../services/youtube'
@@ -178,6 +178,61 @@ export class YouTubeMusicProvider implements IMusicProvider {
 
   resolveStreamUrl(track: UnifiedTrack): Promise<string> {
     return this.resolver.resolve(track.streamVideoId ?? track.sourceTrackId)
+  }
+
+  async getTrack(videoId: string): Promise<UnifiedTrack> {
+    const yt = await this.youtube.getAnonymous()
+    const info = await yt.getBasicInfo(videoId)
+    const basic = info.basic_info
+    const title = basic.title?.trim()
+    if (!title) throw new Error('Track not found on YouTube')
+    const author = (basic.author ?? '').replace(/\s*-\s*Topic$/i, '').trim()
+    const artworkUrl = bestThumbnail(basic.thumbnail, 544)
+    return {
+      id: makeTrackId('ytmusic', videoId),
+      providerId: 'ytmusic',
+      source: 'ytmusic',
+      sourceTrackId: videoId,
+      title,
+      artists: author ? [{ id: basic.channel_id ?? author, name: author }] : [],
+      durationMs: (basic.duration ?? 0) * 1000,
+      artworkUrl,
+      streamVideoId: videoId
+    }
+  }
+
+  async getPlaylistWithTracks(playlistId: string): Promise<{ playlist: UnifiedPlaylist; tracks: UnifiedTrack[] }> {
+    const yt = this.youtube.hasCookie() ? await this.youtube.getAuthenticated() : await this.youtube.getAnonymous()
+    let page = await yt.music.getPlaylist(playlistId)
+    const header = page.header as { title?: { toString(): string }; subtitle?: { toString(): string }; thumbnail?: { contents?: { url: string; width: number }[] } } | undefined
+    const tracks = new Map<string, UnifiedTrack>()
+    const add = (p: typeof page): number => {
+      const before = tracks.size
+      for (const item of collectListItems(p.items)) {
+        const track = listItemToTrack(item)
+        if (!tracks.has(track.id)) tracks.set(track.id, track)
+      }
+      return tracks.size - before
+    }
+    add(page)
+    while (page.has_continuation && tracks.size < MAX_TRACKS_PER_PLAYLIST) {
+      page = await page.getContinuation()
+      if (add(page) === 0) break
+    }
+    const list = [...tracks.values()].slice(0, MAX_TRACKS_PER_PLAYLIST)
+    const name = header?.title?.toString().trim() || 'YouTube Music playlist'
+    const playlist: UnifiedPlaylist = {
+      id: makePlaylistId('ytmusic', playlistId),
+      providerId: 'ytmusic',
+      source: 'ytmusic',
+      sourcePlaylistId: playlistId,
+      name,
+      description: header?.subtitle?.toString().trim() || undefined,
+      artworkUrl: bestThumbnail(header?.thumbnail?.contents) ?? list.find((t) => t.artworkUrl)?.artworkUrl,
+      trackCount: list.length,
+      editable: false
+    }
+    return { playlist, tracks: list }
   }
 
   getAlbum(ref: AlbumRef): Promise<AlbumPage> {

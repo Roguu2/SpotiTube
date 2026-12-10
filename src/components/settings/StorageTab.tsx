@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react'
-import { LoaderCircle } from 'lucide-react'
+import { Download, LoaderCircle, Upload } from 'lucide-react'
 import type { StorageUsage } from '@core/ipc'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { Button } from '@/components/ui/IconButton'
 import { useHistoryStore } from '@/store/useHistoryStore'
+import { useLibraryStore } from '@/store/useLibraryStore'
+import { toast } from '@/store/useToastStore'
+import { errorText } from '@/lib/util'
 import { locale, t, tn } from '@/i18n'
 import { Card, Note, Row } from './parts'
 
@@ -17,13 +20,47 @@ function formatBytes(bytes: number): string {
 export function StorageTab() {
   const playCount = useHistoryStore((s) => s.plays.length)
   const clearHistory = useHistoryStore((s) => s.clear)
+  const hybridCount = useLibraryStore((s) => s.playlists.filter((p) => p.source === 'hybrid').length)
   const [storage, setStorage] = useState<StorageUsage | null>(null)
   const [clearingCache, setClearingCache] = useState(false)
   const [confirmClear, setConfirmClear] = useState(false)
+  const [transferring, setTransferring] = useState<'export' | 'import' | null>(null)
 
   useEffect(() => {
     void window.electronAPI.storage.getUsage().then(setStorage)
   }, [])
+
+  const exportBackup = async (): Promise<void> => {
+    setTransferring('export')
+    try {
+      const result = await window.electronAPI.hybrid.exportPlaylists()
+      if (result.saved) {
+        toast.success(tn(result.playlistCount, 'Exported {n} playlist', 'Exported {n} playlists'))
+      }
+    } catch (error) {
+      toast.error(errorText(error))
+    } finally {
+      setTransferring(null)
+    }
+  }
+
+  const importBackup = async (): Promise<void> => {
+    setTransferring('import')
+    try {
+      const result = await window.electronAPI.hybrid.importPlaylists()
+      if (!result.canceled) {
+        toast.success(
+          tn(result.importedCount, 'Imported {n} playlist ({tracks} tracks)', 'Imported {n} playlists ({tracks} tracks)', {
+            tracks: result.trackCount
+          })
+        )
+      }
+    } catch (error) {
+      toast.error(errorText(error))
+    } finally {
+      setTransferring(null)
+    }
+  }
 
   return (
     <>
@@ -83,6 +120,23 @@ export function StorageTab() {
           >
             {clearingCache ? <LoaderCircle size={13} className="animate-spin" /> : t('Clear')}
           </Button>
+        </Row>
+      </Card>
+      <Card title={t('Playlist backup')}>
+        <Row
+          label={t('Export or import your playlists')}
+          description={t('Save your SpotiTube playlists as JSON, or import a SpotiTube backup or Exportify CSV from Spotify.')}
+        >
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant="secondary" disabled={hybridCount === 0 || transferring !== null} onClick={() => void exportBackup()}>
+              {transferring === 'export' ? <LoaderCircle size={13} className="animate-spin" /> : <Download size={13} />}
+              {t('Export')}
+            </Button>
+            <Button size="sm" variant="secondary" disabled={transferring !== null} onClick={() => void importBackup()}>
+              {transferring === 'import' ? <LoaderCircle size={13} className="animate-spin" /> : <Upload size={13} />}
+              {t('Import')}
+            </Button>
+          </div>
         </Row>
       </Card>
       <Note>

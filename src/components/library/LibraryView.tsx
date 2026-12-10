@@ -1,4 +1,4 @@
-import { LayoutGrid, LoaderCircle, Plus, Columns2 } from 'lucide-react'
+import { LayoutGrid, Link2, LoaderCircle, Plus, Columns2 } from 'lucide-react'
 import type { SourceId, UnifiedPlaylist } from '@core/types'
 import { PlaylistCard } from './PlaylistCard'
 import { DemoBanner } from './DemoBanner'
@@ -28,6 +28,7 @@ export function LibraryView() {
   const error = useLibraryStore((s) => s.error)
   const loadLibrary = useLibraryStore((s) => s.loadLibrary)
   const openSettings = useSettingsStore((s) => s.setSettingsOpen)
+  const openImportLink = useSettingsStore((s) => s.setImportLinkOpen)
 
   const by = (source: SourceId): UnifiedPlaylist[] => playlists.filter((p) => p.source === source)
   const counts: Record<LibraryFilter, number> = {
@@ -122,10 +123,15 @@ export function LibraryView() {
         )}
         {loaded && playlists.length === 0 && !error && (
           <div className="flex flex-col items-center gap-3 py-16 text-center text-sm text-zinc-500">
-            {t('No playlists yet. Connect an account to bring them in.')}
-            <Button size="sm" variant="secondary" onClick={() => openSettings(true)}>
-              {t('Open Settings')}
-            </Button>
+            {t('No playlists yet. Import one from a link or connect an account.')}
+            <div className="flex items-center gap-2">
+              <Button size="sm" variant="primary" onClick={() => openImportLink(true)}>
+                <Link2 size={14} /> {t('Import from link')}
+              </Button>
+              <Button size="sm" variant="secondary" onClick={() => openSettings(true)}>
+                {t('Open Settings')}
+              </Button>
+            </div>
           </div>
         )}
       </div>
@@ -153,6 +159,7 @@ function Section({ title, source, playlists }: { title: string; source: SourceId
 function HybridSection({ playlists }: { playlists: UnifiedPlaylist[] }) {
   const createHybrid = useLibraryStore((s) => s.createHybrid)
   const navigate = useLibraryStore((s) => s.navigate)
+  const openImportLink = useSettingsStore((s) => s.setImportLinkOpen)
 
   const create = async (): Promise<void> => {
     const count = playlists.length + 1
@@ -169,9 +176,14 @@ function HybridSection({ playlists }: { playlists: UnifiedPlaylist[] }) {
         <h2 className="flex items-center gap-2.5 text-xl font-bold tracking-tight">
           {t('My playlists')}
         </h2>
-        <Button size="sm" variant="ghost" onClick={() => void create()}>
-          <Plus size={14} /> {t('New playlist')}
-        </Button>
+        <div className="flex items-center gap-1.5">
+          <Button size="sm" variant="ghost" onClick={() => openImportLink(true)}>
+            <Link2 size={14} /> {t('Import from link')}
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => void create()}>
+            <Plus size={14} /> {t('New playlist')}
+          </Button>
+        </div>
       </div>
       {playlists.length ? (
         <div className={GRID}>

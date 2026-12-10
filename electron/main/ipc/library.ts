@@ -6,6 +6,7 @@ import type { SpotifyProvider } from '../providers/spotify/SpotifyProvider'
 import type { HybridProvider } from '../providers/hybrid/HybridProvider'
 import type { YouTubeClient } from '../services/youtube'
 import { getSettings, setProfileName, updateSettings } from '../services/store'
+import { exportHybridPlaylists, importHybridPlaylists } from '../services/playlistTransfer'
 import { requireValidStreamCandidate } from '../services/validate'
 import { broadcast, handle, requireString, requireTrack } from './handle'
 import { t } from '../i18n'
@@ -42,6 +43,7 @@ export function registerLibraryIpc({ registry, spotifyAuth, spotify, hybrid, you
     registry.getPlaylistTracks(requireString(playlistId, 'playlistId'))
   )
   handle(IpcChannels.librarySearch, (query: unknown) => registry.search(requireString(query, 'query')))
+  handle(IpcChannels.libraryOpenUrl, (url: unknown) => registry.openUrl(requireString(url, 'url')))
   handle(IpcChannels.libraryGetSimilar, (track: unknown) => registry.getSimilar(requireTrack(track)))
   handle(IpcChannels.libraryGetAlbum, (ref: unknown) => registry.getAlbum(requireRef(ref)))
   handle(IpcChannels.libraryGetArtist, (ref: unknown) => registry.getArtist(requireRef(ref)))
@@ -82,6 +84,24 @@ export function registerLibraryIpc({ registry, spotifyAuth, spotify, hybrid, you
     )
     notifyLibraryChanged()
     return playlist
+  })
+  handle(IpcChannels.hybridReorderTrack, (playlistId: unknown, fromIndex: unknown, toIndex: unknown) => {
+    if (typeof fromIndex !== 'number' || !Number.isInteger(fromIndex) || typeof toIndex !== 'number' || !Number.isInteger(toIndex)) {
+      throw new TypeError('Invalid reorder indices')
+    }
+    const playlist = hybrid.reorderTrack(hybridSourceId(playlistId), fromIndex, toIndex)
+    notifyLibraryChanged()
+    return playlist
+  })
+  handle(IpcChannels.hybridExport, (playlistId?: unknown, format?: unknown) => {
+    const id = playlistId === undefined ? undefined : hybridSourceId(playlistId)
+    const fmt = format === 'm3u' ? 'm3u' : 'json'
+    return exportHybridPlaylists(id, fmt)
+  })
+  handle(IpcChannels.hybridImport, async () => {
+    const result = await importHybridPlaylists(hybrid)
+    if (!result.canceled && result.importedCount > 0) notifyLibraryChanged()
+    return result
   })
 
   handle(IpcChannels.streamGetPlaybackSource, (track: unknown) =>

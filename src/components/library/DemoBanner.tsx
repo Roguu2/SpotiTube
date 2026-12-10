@@ -1,4 +1,4 @@
-import { Sparkles } from 'lucide-react'
+import { Link2, Sparkles } from 'lucide-react'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { useSettingsStore } from '@/store/useSettingsStore'
 import { Button } from '@/components/ui/IconButton'
@@ -8,6 +8,7 @@ import { t } from '@/i18n'
 export function DemoBanner() {
   const providers = useLibraryStore((s) => s.providers)
   const openSettings = useSettingsStore((s) => s.setSettingsOpen)
+  const openImportLink = useSettingsStore((s) => s.setImportLinkOpen)
   const demo = providers.filter((p) => p.showingDemo)
   if (!demo.length) return null
 
@@ -24,9 +25,14 @@ export function DemoBanner() {
         <span className="font-semibold text-zinc-100">{t('sample {services} playlists', { services: names })}</span>
         {after}
       </p>
-      <Button size="sm" variant="primary" onClick={() => openSettings(true)}>
-        {t('Connect accounts')}
-      </Button>
+      <div className="flex shrink-0 items-center gap-2">
+        <Button size="sm" variant="secondary" onClick={() => openImportLink(true)}>
+          <Link2 size={14} /> {t('Import from link')}
+        </Button>
+        <Button size="sm" variant="primary" onClick={() => openSettings(true)}>
+          {t('Connect accounts')}
+        </Button>
+      </div>
     </div>
   )
 }

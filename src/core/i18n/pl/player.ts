@@ -210,7 +210,30 @@ export const player: Dictionary = {
     'The YouTube player did not respond': 'Odtwarzacz YouTube nie odpowiada',
 
     // Fractional hours, e.g. "1,5 godziny"
-    '{n} hours': '{n} godziny'
+    '{n} hours': '{n} godziny',
+
+    // Player QoL, queue saving & shortcuts modal
+    '{label} ({shortcut})': '{label} ({shortcut})',
+    'Click to retry': 'Kliknij, aby spróbować ponownie',
+    'Playback failed · Retry': 'Błąd odtwarzania · Ponów',
+    'Queue · {name}': 'Kolejka · {name}',
+    'Saved queue': 'Zapisana kolejka',
+    'Save queue as playlist': 'Zapisz kolejkę jako playlistę',
+    Save: 'Zapisz',
+    'Keyboard shortcuts': 'Skróty klawiszowe',
+    'Play / pause': 'Odtwórz / pauza',
+    'Seek −5 s / +5 s': 'Przewiń −5 s / +5 s',
+    'Previous / next song': 'Poprzedni / następny utwór',
+    'Volume up / down': 'Głośniej / ciszej',
+    'Like / unlike current song': 'Polub / odlub obecny utwór',
+    'Toggle shuffle': 'Przełącz losowe odtwarzanie',
+    'Cycle repeat': 'Zmień tryb powtarzania',
+    'Navigation & views': 'Nawigacja i widoki',
+    'Find in playlist or open Search': 'Szukaj w playliście lub otwórz Szukaj',
+    'Go back (also mouse Back button)': 'Wstecz (również boczny przycisk myszy)',
+    'Show or hide the queue': 'Pokaż lub ukryj kolejkę',
+    'Cozy mode on / off': 'Tryb Cozy wł. / wył.',
+    'Mini player on / off': 'Mini odtwarzacz wł. / wył.'
   },
   plural: {
     '{n} minutes': ['{n} minuta', '{n} minuty', '{n} minut'],

@@ -17,6 +17,8 @@ import { EmbedMiniPlayer } from './components/player/EmbedMiniPlayer'
 import { MiniPlayer } from './components/player/MiniPlayer'
 import { QueuePanel } from './components/queue/QueuePanel'
 import { Toasts } from './components/ui/Toasts'
+import { ShortcutsModal } from './components/ui/ShortcutsModal'
+import { ImportLinkModal } from './components/library/ImportLinkModal'
 import { useAppBootstrap } from './hooks/useAppBootstrap'
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts'
 import { usePlaybackPersistence } from './hooks/usePlaybackPersistence'
@@ -77,6 +79,8 @@ export function App() {
       )}
       <EmbedMiniPlayer />
       <LazySettings />
+      <ShortcutsModal />
+      <ImportLinkModal />
       <Toasts />
     </div>
   )

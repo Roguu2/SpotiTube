@@ -1,3 +1,4 @@
+import type { AlbumRef } from '@core/ipc'
 import {
   makePlaylistId,
   makeTrackId,
@@ -174,6 +175,38 @@ export class SpotifyProvider implements IMusicProvider {
 
   resolveStreamUrl(track: UnifiedTrack): Promise<string> {
     return this.matcher.resolvePlayable(track, (videoId) => this.resolver.resolve(videoId))
+  }
+
+  async getTrack(trackId: string): Promise<UnifiedTrack> {
+    const raw = await this.api<SpotifyTrack>(`/tracks/${encodeURIComponent(trackId)}`)
+    const mapped = this.mapTracks([raw])[0]
+    if (!mapped) throw new Error(t('Track not found on Spotify'))
+    return mapped
+  }
+
+  async getPlaylistWithTracks(playlistId: string): Promise<{ playlist: UnifiedPlaylist; tracks: UnifiedTrack[] }> {
+    const [meta, tracks] = await Promise.all([
+      this.api<SpotifyPlaylist>(`/playlists/${encodeURIComponent(playlistId)}`),
+      this.getPlaylistTracks(playlistId)
+    ])
+    const playlist: UnifiedPlaylist = {
+      id: makePlaylistId('spotify', meta.id),
+      providerId: 'spotify',
+      source: 'spotify',
+      sourcePlaylistId: meta.id,
+      name: meta.name,
+      description: decodeDescription(meta.description),
+      owner: meta.owner.display_name ?? meta.owner.id,
+      artworkUrl: largestImage(meta.images),
+      trackCount: tracks.length || meta.items?.total || meta.tracks?.total || 0,
+      editable: false
+    }
+    return { playlist, tracks }
+  }
+
+  async getAlbumRef(albumId: string): Promise<AlbumRef> {
+    const album = await this.api<{ name: string; artists: { name: string }[] }>(`/albums/${encodeURIComponent(albumId)}`)
+    return { name: album.name, artist: album.artists[0]?.name }
   }
 
   private mapTracks(tracks: (SpotifyTrack | null | undefined)[]): UnifiedTrack[] {

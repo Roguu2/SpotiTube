@@ -91,7 +91,26 @@ export const main: Dictionary = {
       'Ta wersja nie jest podpisana, więc macOS nie zainstaluje aktualizacji automatycznie — pobierz nową wersję ręcznie',
     "GitHub isn't responding right now — SpotiTube will try again in a few minutes":
       'GitHub teraz nie odpowiada — SpotiTube spróbuje ponownie za kilka minut',
-    'No connection to the update server': 'Brak połączenia z serwerem aktualizacji'
+    'No connection to the update server': 'Brak połączenia z serwerem aktualizacji',
+
+    // Links & playlist backup
+    'Track not found on Spotify': 'Nie znaleziono tego utworu na Spotify',
+    'Unrecognized Spotify or YouTube link': 'Nierozpoznany link ze Spotify lub YouTube',
+    'Connect Spotify in Settings to open Spotify links': 'Połącz Spotify w Ustawieniach, aby otwierać linki ze Spotify',
+    'That file is not a valid SpotiTube playlist backup': 'Ten plik nie jest prawidłową kopią zapasową playlist SpotiTube',
+    'No playlists found in that backup file': 'W tym pliku kopii zapasowej nie znaleziono żadnych playlist',
+    'No playlists to export': 'Brak playlist do wyeksportowania',
+    'Export playlists': 'Eksportuj playlisty',
+    'Import playlists': 'Importuj playlisty',
+    'That backup file is too large (over 20 MB)': 'Ten plik kopii zapasowej jest za duży (ponad 20 MB)',
+    'Could not read that Spotify link — make sure the playlist is public':
+      'Nie udało się odczytać tego linku ze Spotify — upewnij się, że playlista jest publiczna',
+    'That Spotify playlist or track was not found (it may be private)':
+      'Nie znaleziono tej playlisty ani utworu ze Spotify (może być prywatna)',
+    'That Spotify playlist is empty or private': 'Ta playlista ze Spotify jest pusta lub prywatna',
+    'Spotify returned HTTP {status}': 'Spotify odpowiedział kodem HTTP {status}',
+    'No tracks found in that CSV file': 'W tym pliku CSV nie znaleziono żadnych utworów',
+    'That CSV file is missing a “Track Name” column': 'W tym pliku CSV brakuje kolumny „Track Name”'
   },
   plural: {}
 }

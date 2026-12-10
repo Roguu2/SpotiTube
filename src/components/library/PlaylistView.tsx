@@ -1,26 +1,32 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { ArrowDownUp, ArrowLeft, Check, ChevronDown, Ellipsis, ListEnd, ListPlus, LocateFixed, Pencil, Search, Shuffle, Trash } from 'lucide-react'
+import { ArrowDownUp, ArrowLeft, Check, ChevronDown, Download, Ellipsis, ListEnd, ListPlus, LocateFixed, Pencil, Search, Shuffle, Trash } from 'lucide-react'
 import { Artwork } from '@/components/ui/Artwork'
 import { PlayButton } from '@/components/ui/PlayButton'
 import { SourceBadge } from '@/components/ui/SourceBadge'
 import { Button, IconButton } from '@/components/ui/IconButton'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
-import { Menu, MenuItem, MenuLabel } from '@/components/ui/Menu'
+import { Menu, MenuItem, MenuLabel, MenuSeparator } from '@/components/ui/Menu'
 import { TrackList, TrackListSkeleton, type TrackListHandle } from './TrackList'
 import { AddToHybridMenu } from './AddToHybridMenu'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { usePlayerStore } from '@/store/usePlayerStore'
+import { toast } from '@/store/useToastStore'
 import { cx, formatTotalDuration, formatTrackCount } from '@/lib/format'
+import { errorText } from '@/lib/util'
 import { filterAndSortTracks, readPlaylistSort, TRACK_SORT_LABELS, writePlaylistSort, type TrackSort } from '@/lib/trackFilter'
 import { t } from '@/i18n'
 
 export function PlaylistView({ playlistId }: { playlistId: string }) {
-  const playlist = useLibraryStore((s) => s.playlists.find((p) => p.id === playlistId))
+  const playlist = useLibraryStore((s) => s.playlists.find((p) => p.id === playlistId) ?? s.externalPlaylists[playlistId])
+  const isExternal = useLibraryStore((s) => !s.playlists.some((p) => p.id === playlistId) && !!s.externalPlaylists[playlistId])
   const state = useLibraryStore((s) => s.tracks[playlistId])
   const loadTracks = useLibraryStore((s) => s.loadTracks)
   const back = useLibraryStore((s) => s.back)
+  const createHybrid = useLibraryStore((s) => s.createHybrid)
+  const navigate = useLibraryStore((s) => s.navigate)
   const renameHybrid = useLibraryStore((s) => s.renameHybrid)
   const deleteHybrid = useLibraryStore((s) => s.deleteHybrid)
+  const reorderHybridTrack = useLibraryStore((s) => s.reorderHybridTrack)
   const playQueue = usePlayerStore((s) => s.playQueue)
   const shuffleOn = usePlayerStore((s) => s.shuffle)
   const toggleShuffle = usePlayerStore((s) => s.toggleShuffle)
@@ -75,6 +81,15 @@ export function PlaylistView({ playlistId }: { playlistId: string }) {
     if (name.trim() && name.trim() !== playlist.name) void renameHybrid(playlistId, name)
   }
 
+  const exportAs = async (format: 'json' | 'm3u'): Promise<void> => {
+    try {
+      const result = await window.electronAPI.hybrid.exportPlaylists(playlistId, format)
+      if (result.saved) toast.success(t('Playlist exported'))
+    } catch (error) {
+      toast.error(errorText(error))
+    }
+  }
+
   const accent =
     playlist.source === 'spotify' ? 'from-spotify/25' : playlist.source === 'ytmusic' ? 'from-ytmusic/20' : 'from-spotify/15 via-ytmusic/10'
 
@@ -126,6 +141,18 @@ export function PlaylistView({ playlistId }: { playlistId: string }) {
         <Button variant="ghost" disabled={!tracks.length} onClick={() => void addToQueue(tracks)}>
           <ListEnd size={15} /> {t('Add to queue')}
         </Button>
+        {isExternal && allTracks.length > 0 && (
+          <Button
+            variant="secondary"
+            onClick={() =>
+              void createHybrid(playlist.name, allTracks).then(
+                (created) => created && navigate({ kind: 'playlist', playlistId: created.id })
+              )
+            }
+          >
+            <ListPlus size={15} /> {t('Save to My playlists')}
+          </Button>
+        )}
         {!isHybrid && tracks.length > 0 && (
           <AddToHybridMenu
             tracks={tracks}
@@ -156,6 +183,25 @@ export function PlaylistView({ playlistId }: { playlistId: string }) {
               >
                 {t('Rename')}
               </MenuItem>
+              <MenuItem
+                icon={<Download size={14} />}
+                onSelect={() => {
+                  setMenuOpen(false)
+                  void exportAs('json')
+                }}
+              >
+                {t('Export as JSON')}
+              </MenuItem>
+              <MenuItem
+                icon={<Download size={14} />}
+                onSelect={() => {
+                  setMenuOpen(false)
+                  void exportAs('m3u')
+                }}
+              >
+                {t('Export as M3U')}
+              </MenuItem>
+              <MenuSeparator />
               <MenuItem
                 danger
                 icon={<Trash size={14} />}
@@ -217,7 +263,13 @@ export function PlaylistView({ playlistId }: { playlistId: string }) {
             </Button>
           </div>
         ) : tracks.length ? (
-          <TrackList listRef={listRef} tracks={tracks} context={context} hybridPlaylistId={isHybrid ? playlistId : undefined} />
+          <TrackList
+            listRef={listRef}
+            tracks={tracks}
+            context={context}
+            hybridPlaylistId={isHybrid ? playlistId : undefined}
+            onReorder={isHybrid && !query.trim() && sort === 'custom' ? (from, to) => void reorderHybridTrack(playlistId, from, to) : undefined}
+          />
         ) : allTracks.length ? (
           <p className="px-3 py-12 text-center text-sm text-zinc-500">
             {t('No tracks match “{query}”.', { query })}{' '}

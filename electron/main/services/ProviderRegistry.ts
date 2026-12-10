@@ -7,8 +7,10 @@ import type {
   DiscoverCategory,
   LibrarySnapshot,
   ProviderStatus,
+  ResolvedLink,
   SearchResults
 } from '@core/ipc'
+import { parseMusicUrl } from '@core/url'
 import {
   parsePlaylistId,
   type IMusicProvider,
@@ -19,6 +21,7 @@ import {
   type UnifiedTrack
 } from '@core/types'
 import type { SpotifyProvider } from '../providers/spotify/SpotifyProvider'
+import { fetchSpotifyPublicEmbed } from '../providers/spotify/publicEmbed'
 import type { YouTubeMusicProvider } from '../providers/ytmusic/YouTubeMusicProvider'
 import type { DemoProvider } from '../providers/demo/DemoProvider'
 import type { HybridProvider } from '../providers/hybrid/HybridProvider'
@@ -137,6 +140,36 @@ export class ProviderRegistry {
     ])
 
     return { spotify: spotifyResults, ytmusic: ytResults, errors }
+  }
+
+  async openUrl(rawUrl: string): Promise<ResolvedLink> {
+    const parsed = parseMusicUrl(rawUrl)
+    if (!parsed) throw new Error(t('Unrecognized Spotify or YouTube link'))
+
+    if (parsed.service === 'ytmusic') {
+      if (parsed.kind === 'track') {
+        return { kind: 'track', track: await this.providers.ytmusic.getTrack(parsed.id) }
+      }
+      const { playlist, tracks } = await this.providers.ytmusic.getPlaylistWithTracks(parsed.id)
+      return { kind: 'playlist', playlist, tracks }
+    }
+
+    if (this.providers.spotify.isAuthenticated()) {
+      try {
+        if (parsed.kind === 'track') {
+          return { kind: 'track', track: await this.providers.spotify.getTrack(parsed.id) }
+        }
+        if (parsed.kind === 'album') {
+          return { kind: 'album', ref: await this.providers.spotify.getAlbumRef(parsed.id) }
+        }
+        const { playlist, tracks } = await this.providers.spotify.getPlaylistWithTracks(parsed.id)
+        return { kind: 'playlist', playlist, tracks }
+      } catch {
+        // Fall back to Spotify's public embed (e.g. for playlists Spotify's dev-mode API blocks).
+      }
+    }
+
+    return fetchSpotifyPublicEmbed(parsed.kind, parsed.id)
   }
 
   /**

@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import type { AlbumRef, ArtistRef, ProviderStatus, SearchResults } from '@core/ipc'
 import type { UnifiedPlaylist, UnifiedTrack } from '@core/types'
+import { parseMusicUrl } from '@core/url'
 import { toast } from './useToastStore'
 import { errorText, readStoredJson, writeStoredJson } from '@/lib/util'
 import { t, tn } from '@/i18n'
@@ -31,6 +32,8 @@ interface SearchState {
 
 interface LibraryState {
   playlists: UnifiedPlaylist[]
+  /** Playlists opened from an external link (not part of the user's saved library). */
+  externalPlaylists: Record<string, UnifiedPlaylist>
   providers: ProviderStatus[]
   loading: boolean
   loaded: boolean
@@ -40,19 +43,24 @@ interface LibraryState {
   history: View[]
   tracks: Record<string, TrackListState>
   search: SearchState
+  recentSearches: string[]
 
   loadLibrary(): Promise<void>
   setFilter(filter: LibraryFilter): void
   navigate(view: View): void
   back(): void
   loadTracks(playlistId: string, force?: boolean): Promise<UnifiedTrack[]>
+  openExternalPlaylist(playlist: UnifiedPlaylist, tracks: UnifiedTrack[]): void
   setSearchQuery(query: string): void
+  removeRecentSearch(query: string): void
+  clearRecentSearches(): void
 
   createHybrid(name: string, tracks?: UnifiedTrack[]): Promise<UnifiedPlaylist | null>
   renameHybrid(playlistId: string, name: string): Promise<void>
   deleteHybrid(playlistId: string): Promise<void>
   addToHybrid(playlistId: string, tracks: UnifiedTrack[]): Promise<void>
   removeFromHybrid(playlistId: string, trackIds: string[]): Promise<void>
+  reorderHybridTrack(playlistId: string, fromIndex: number, toIndex: number): Promise<void>
 }
 
 /** Built-in likes playlists are stored under English names (they sync between computers); show them in the app's language. */
@@ -70,8 +78,20 @@ function localizeBuiltIn(playlist: UnifiedPlaylist): UnifiedPlaylist {
 
 const SEARCH_DEBOUNCE_MS = 350
 const MAX_HISTORY = 30
+const RECENT_SEARCHES_KEY = 'spotitube.recentSearches'
+const MAX_RECENT_SEARCHES = 10
 let searchTimer: number | null = null
 let searchToken = 0
+
+function readRecentSearches(): string[] {
+  const saved = readStoredJson(RECENT_SEARCHES_KEY)
+  if (!Array.isArray(saved)) return []
+  return saved.filter((item): item is string => typeof item === 'string' && item.trim().length > 0).slice(0, MAX_RECENT_SEARCHES)
+}
+
+function writeRecentSearches(queries: string[]): void {
+  writeStoredJson(RECENT_SEARCHES_KEY, queries.slice(0, MAX_RECENT_SEARCHES))
+}
 
 const VIEW_KEY = 'spotitube.lastView'
 const FILTERS: LibraryFilter[] = ['all', 'spotify', 'ytmusic', 'split']
@@ -120,7 +140,14 @@ export const useLibraryStore = create<LibraryState>((set, get) => {
     try {
       const results = await window.electronAPI.library.search(query)
       if (token !== searchToken) return
-      set((s) => ({ search: { ...s.search, loading: false, results } }))
+      const hasResults = results.spotify.length > 0 || results.ytmusic.length > 0
+      set((s) => {
+        if (!hasResults) return { search: { ...s.search, loading: false, results } }
+        const lower = query.toLowerCase()
+        const recentSearches = [query, ...s.recentSearches.filter((q) => q.toLowerCase() !== lower)].slice(0, MAX_RECENT_SEARCHES)
+        writeRecentSearches(recentSearches)
+        return { search: { ...s.search, loading: false, results }, recentSearches }
+      })
     } catch (error) {
       if (token !== searchToken) return
       set((s) => ({ search: { ...s.search, loading: false, results: null } }))
@@ -137,6 +164,7 @@ export const useLibraryStore = create<LibraryState>((set, get) => {
 
   return {
     playlists: [],
+    externalPlaylists: {},
     providers: [],
     loading: false,
     loaded: false,
@@ -146,6 +174,7 @@ export const useLibraryStore = create<LibraryState>((set, get) => {
     history: [],
     tracks: {},
     search: { query: '', loading: false, results: null },
+    recentSearches: readRecentSearches(),
 
     async loadLibrary() {
       set({ loading: true, error: null })
@@ -175,7 +204,10 @@ export const useLibraryStore = create<LibraryState>((set, get) => {
           tracks,
           loading: false,
           loaded: true,
-          view: view.kind === 'playlist' && !ids.has(view.playlistId) ? { kind: 'library' } : view
+          view:
+            view.kind === 'playlist' && !ids.has(view.playlistId) && !get().externalPlaylists[view.playlistId]
+              ? { kind: 'library' }
+              : view
         })
         if (viewing && stale.includes(viewing)) void get().loadTracks(viewing, true)
         for (const status of snapshot.providers) {
@@ -221,17 +253,37 @@ export const useLibraryStore = create<LibraryState>((set, get) => {
       }
     },
 
+    openExternalPlaylist(playlist, tracks) {
+      set((s) => ({
+        externalPlaylists: { ...s.externalPlaylists, [playlist.id]: playlist },
+        tracks: { ...s.tracks, [playlist.id]: { tracks, loading: false, error: null } }
+      }))
+      get().navigate({ kind: 'playlist', playlistId: playlist.id })
+    },
+
     setSearchQuery(query) {
       // Every keystroke retires the search still in flight; the results on screen stay until the next one lands.
       searchToken++
       set({ search: { ...get().search, query } })
       if (searchTimer !== null) window.clearTimeout(searchTimer)
-      if (!query.trim()) {
+      const trimmed = query.trim()
+      if (!trimmed || parseMusicUrl(trimmed)) {
         searchToken++
         set({ search: { query, loading: false, results: null } })
         return
       }
-      searchTimer = window.setTimeout(() => void runSearch(query.trim()), SEARCH_DEBOUNCE_MS)
+      searchTimer = window.setTimeout(() => void runSearch(trimmed), SEARCH_DEBOUNCE_MS)
+    },
+
+    removeRecentSearch(query) {
+      const next = get().recentSearches.filter((q) => q !== query)
+      writeRecentSearches(next)
+      set({ recentSearches: next })
+    },
+
+    clearRecentSearches() {
+      writeRecentSearches([])
+      set({ recentSearches: [] })
     },
 
     async createHybrid(name, tracks) {
@@ -272,14 +324,38 @@ export const useLibraryStore = create<LibraryState>((set, get) => {
         const playlist = await window.electronAPI.hybrid.addTracks(playlistId, tracks)
         invalidateHybrid(playlistId)
         const added = playlist.trackCount - before
-        toast.success(
-          added === 1
-            ? t('Added “{title}” to {name}', { title: tracks[0].title, name: playlist.name })
-            : added > 1
-              ? tn(added, 'Added {n} track to {name}', 'Added {n} tracks to {name}', { name: playlist.name })
-              : t('Already in {name}', { name: playlist.name })
-        )
+        const skipped = tracks.length - added
+        if (added === 0) {
+          toast.info(t('Already in {name}', { name: playlist.name }))
+        } else if (skipped > 0) {
+          toast.success(
+            tn(added, 'Added {n} track to {name} ({skipped} already there)', 'Added {n} tracks to {name} ({skipped} already there)', {
+              name: playlist.name,
+              skipped
+            })
+          )
+        } else if (added === 1) {
+          toast.success(t('Added “{title}” to {name}', { title: tracks[0].title, name: playlist.name }))
+        } else {
+          toast.success(tn(added, 'Added {n} track to {name}', 'Added {n} tracks to {name}', { name: playlist.name }))
+        }
       } catch (error) {
+        toast.error(errorText(error))
+      }
+    },
+
+    async reorderHybridTrack(playlistId, fromIndex, toIndex) {
+      const cached = get().tracks[playlistId]
+      if (!cached || fromIndex === toIndex) return
+      const reordered = [...cached.tracks]
+      const [moved] = reordered.splice(fromIndex, 1)
+      if (!moved) return
+      reordered.splice(toIndex, 0, moved)
+      invalidateHybrid(playlistId, reordered)
+      try {
+        await window.electronAPI.hybrid.reorderTrack(playlistId, fromIndex, toIndex)
+      } catch (error) {
+        invalidateHybrid(playlistId, cached.tracks)
         toast.error(errorText(error))
       }
     },
