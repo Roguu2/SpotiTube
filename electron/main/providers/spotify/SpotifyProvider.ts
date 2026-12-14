@@ -52,6 +52,7 @@ interface SpotifyPlaylist {
 
 /** Playlist entries are `{ track }` on the classic endpoint and `{ item }` on the newer one. */
 interface PlaylistEntry {
+  added_at?: string | null
   track?: SpotifyTrack | null
   item?: SpotifyTrack | null
 }
@@ -64,6 +65,12 @@ interface SpotifyUser {
 function largestImage(images: SpotifyImage[] | null | undefined): string | undefined {
   if (!images?.length) return undefined
   return [...images].sort((a, b) => (b.width ?? 0) - (a.width ?? 0))[0].url
+}
+
+function parseIsoDate(value: string | null | undefined): number | undefined {
+  if (!value) return undefined
+  const ms = Date.parse(value)
+  return Number.isFinite(ms) && ms > 0 ? ms : undefined
 }
 
 function decodeDescription(html: string | null): string | undefined {
@@ -144,8 +151,8 @@ export class SpotifyProvider implements IMusicProvider {
 
   async getPlaylistTracks(playlistId: string): Promise<UnifiedTrack[]> {
     if (playlistId === LIKED_SONGS_ID) {
-      const saved = await this.paginate<{ track: SpotifyTrack }>('/me/tracks?limit=50', MAX_TRACKS_PER_PLAYLIST)
-      return this.mapTracks(saved.map((s) => s.track))
+      const saved = await this.paginate<{ added_at?: string | null; track: SpotifyTrack }>('/me/tracks?limit=50', MAX_TRACKS_PER_PLAYLIST)
+      return this.mapEntries(saved.map((s) => ({ track: s.track, addedAt: parseIsoDate(s.added_at) })))
     }
 
     const id = encodeURIComponent(playlistId)
@@ -157,7 +164,7 @@ export class SpotifyProvider implements IMusicProvider {
       if (!(error instanceof HttpError) || ![403, 404, 410].includes(error.status)) throw error
       entries = await this.paginate<PlaylistEntry>(`/playlists/${id}/items?limit=100`, MAX_TRACKS_PER_PLAYLIST)
     }
-    return this.mapTracks(entries.map((e) => e.track ?? e.item ?? null))
+    return this.mapEntries(entries.map((e) => ({ track: e.track ?? e.item ?? null, addedAt: parseIsoDate(e.added_at) })))
   }
 
   async searchTracks(query: string): Promise<UnifiedTrack[]> {
@@ -210,9 +217,13 @@ export class SpotifyProvider implements IMusicProvider {
   }
 
   private mapTracks(tracks: (SpotifyTrack | null | undefined)[]): UnifiedTrack[] {
-    return tracks
-      .filter((t): t is SpotifyTrack & { id: string } => !!t && t.type === 'track' && !!t.id && !t.is_local)
-      .map((t) => {
+    return this.mapEntries(tracks.map((track) => ({ track })))
+  }
+
+  private mapEntries(entries: { track: SpotifyTrack | null | undefined; addedAt?: number }[]): UnifiedTrack[] {
+    return entries
+      .filter((e): e is { track: SpotifyTrack & { id: string }; addedAt?: number } => !!e.track && e.track.type === 'track' && !!e.track.id && !e.track.is_local)
+      .map(({ track: t, addedAt }) => {
         const artworkUrl = largestImage(t.album.images)
         return {
           id: makeTrackId('spotify', t.id),
@@ -225,7 +236,8 @@ export class SpotifyProvider implements IMusicProvider {
           durationMs: t.duration_ms,
           artworkUrl,
           isrc: t.external_ids?.isrc,
-          explicit: t.explicit
+          explicit: t.explicit,
+          ...(addedAt !== undefined ? { addedAt } : {})
         }
       })
   }

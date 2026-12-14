@@ -35,6 +35,8 @@ export interface UnifiedTrack {
   explicit?: boolean
   /** YouTube video id the audio is streamed from, when already known. */
   streamVideoId?: string
+  /** When the track was added to its playlist (Unix ms), when known. */
+  addedAt?: number
 }
 
 export interface UnifiedPlaylist {

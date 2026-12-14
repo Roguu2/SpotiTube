@@ -66,11 +66,11 @@ describe('playlistTransfer', () => {
     expect(m3u).toContain('https://music.youtube.com/watch?v=dQw4w9WgXcQ')
   })
 
-  it('parses Exportify Spotify CSV files with quoted fields, multiple artists and ISRCs', () => {
+  it('parses Exportify Spotify CSV files with quoted fields, multiple artists, ISRCs and Added At dates', () => {
     const csv = [
-      '\uFEFFTrack URI,Track Name,Album Name,Artist Name(s),Duration (ms),Explicit,ISRC,Album Image URL',
-      'spotify:track:4cOdK2wGLETKBW3PvgPWqT,"Instant Crush, Pt. 1","Random Access Memories","Daft Punk; Julian Casablancas",337000,false,USQX91300108,https://i.scdn.co/image/1',
-      'spotify:track:2takcwOaAZWiXQijPHIx7B,"Time ""Live""",The Dark Side of the Moon,Pink Floyd,413000,true,GBAYE0601498,'
+      '\uFEFFTrack URI,Track Name,Album Name,Artist Name(s),Duration (ms),Explicit,ISRC,Album Image URL,Added At',
+      'spotify:track:4cOdK2wGLETKBW3PvgPWqT,"Instant Crush, Pt. 1","Random Access Memories","Daft Punk; Julian Casablancas",337000,false,USQX91300108,https://i.scdn.co/image/1,2024-03-15T18:22:10Z',
+      'spotify:track:2takcwOaAZWiXQijPHIx7B,"Time ""Live""",The Dark Side of the Moon,Pink Floyd,413000,true,GBAYE0601498,,'
     ].join('\r\n')
 
     const parsed = parseExportifyCsv(csv, 'my_favorites.csv')
@@ -81,10 +81,12 @@ describe('playlistTransfer', () => {
       title: 'Instant Crush, Pt. 1',
       isrc: 'USQX91300108',
       durationMs: 337000,
-      artworkUrl: 'https://i.scdn.co/image/1'
+      artworkUrl: 'https://i.scdn.co/image/1',
+      addedAt: Date.parse('2024-03-15T18:22:10Z')
     })
     expect(parsed.tracks[0].artists.map((a) => a.name)).toEqual(['Daft Punk', 'Julian Casablancas'])
     expect(parsed.tracks[1].title).toBe('Time "Live"')
     expect(parsed.tracks[1].explicit).toBe(true)
+    expect(parsed.tracks[1].addedAt).toBeUndefined()
   })
 })

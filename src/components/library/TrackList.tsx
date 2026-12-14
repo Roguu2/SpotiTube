@@ -20,7 +20,12 @@ import { useAudioEngineStore } from '@/store/useAudioEngineStore'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { cx, formatDurationMs } from '@/lib/format'
 import { isRadio } from '@/lib/radio'
-import { t } from '@/i18n'
+import { locale, t } from '@/i18n'
+
+function formatAddedDate(timestamp?: number): string {
+  if (timestamp === undefined) return '—'
+  return new Date(timestamp).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' })
+}
 
 /** Custom MIME type used when dragging a track row onto a sidebar playlist. */
 export const TRACK_DRAG_MIME = 'application/x-spotitube-track'
@@ -70,6 +75,8 @@ interface TrackListProps {
   onPlayTrack?: (track: UnifiedTrack) => void
   /** When set, rows can be dragged to reorder within this list. */
   onReorder?: (fromIndex: number, toIndex: number) => void
+  /** Show the Date added column on wide layouts when tracks carry timestamps. */
+  showAddedAt?: boolean
   /** Imperative handle for scrolling to an off-screen row in long virtualized playlists. */
   listRef?: Ref<TrackListHandle>
 }
@@ -84,6 +91,7 @@ export function TrackList({
   hideHeader = false,
   onPlayTrack,
   onReorder,
+  showAddedAt = false,
   listRef
 }: TrackListProps) {
   const currentId = usePlayerStore((s) => s.current?.id)
@@ -219,11 +227,17 @@ export function TrackList({
       {!compact && !hideHeader && (
         <div
           role="row"
-          className="grid grid-cols-[2.5rem_minmax(0,1fr)_minmax(0,0.7fr)_4.5rem_6.5rem] items-center gap-3 border-b border-white/6 px-3 pb-2 text-[11px] font-medium tracking-wider text-zinc-500 uppercase"
+          className={cx(
+            'grid items-center gap-3 border-b border-white/6 px-3 pb-2 text-[11px] font-medium tracking-wider text-zinc-500 uppercase',
+            showAddedAt
+              ? 'grid-cols-[2.5rem_minmax(0,1fr)_minmax(0,0.7fr)_4.5rem_6.5rem] lg:grid-cols-[2.5rem_minmax(0,1fr)_minmax(0,0.6fr)_7rem_4.5rem_6.5rem]'
+              : 'grid-cols-[2.5rem_minmax(0,1fr)_minmax(0,0.7fr)_4.5rem_6.5rem]'
+          )}
         >
           <span className="text-right">#</span>
           <span>{t('Title')}</span>
           <span>{t('Album')}</span>
+          {showAddedAt && <span className="hidden lg:block">{t('Date added')}</span>}
           <span className="flex justify-end">
             <Clock3 size={13} aria-label={t('Duration')} />
           </span>
@@ -250,6 +264,7 @@ export function TrackList({
               onPlayAt={playAt}
               onRemoveId={hybridPlaylistId ? remove : undefined}
               hybridPlaylistId={hybridPlaylistId}
+              showAddedAt={showAddedAt}
               canReorder={!!onReorder}
               dropIndicator={
                 dropAt === index ? 'before' : dropAt === index + 1 && index === tracks.length - 1 ? 'after' : null
@@ -277,6 +292,7 @@ interface TrackRowProps {
   onPlayAt: (localIndex: number, track: UnifiedTrack) => void
   onRemoveId?: (trackId: string) => void
   hybridPlaylistId?: string
+  showAddedAt: boolean
   canReorder: boolean
   dropIndicator: 'before' | 'after' | null
   onRowDragStart: (localIndex: number) => void
@@ -295,6 +311,7 @@ const TrackRow = memo(function TrackRow({
   onPlayAt,
   onRemoveId,
   hybridPlaylistId,
+  showAddedAt,
   canReorder,
   dropIndicator,
   onRowDragStart,
@@ -341,7 +358,9 @@ const TrackRow = memo(function TrackRow({
         'group grid cursor-pointer items-center gap-3 rounded-lg px-3 outline-none transition-colors duration-150 hover:bg-white/[0.06] focus-visible:bg-white/8 focus-visible:ring-1 focus-visible:ring-white/20 focus-visible:ring-inset',
         compact
           ? 'h-[52px] grid-cols-[minmax(0,1fr)_3.5rem_4rem]'
-          : 'h-14 grid-cols-[2.5rem_minmax(0,1fr)_minmax(0,0.7fr)_4.5rem_6.5rem]',
+          : showAddedAt
+            ? 'h-14 grid-cols-[2.5rem_minmax(0,1fr)_minmax(0,0.7fr)_4.5rem_6.5rem] lg:grid-cols-[2.5rem_minmax(0,1fr)_minmax(0,0.6fr)_7rem_4.5rem_6.5rem]'
+            : 'h-14 grid-cols-[2.5rem_minmax(0,1fr)_minmax(0,0.7fr)_4.5rem_6.5rem]',
         active && 'bg-white/[0.07]',
         dropIndicator === 'before' && 'border-t-2 border-spotify',
         dropIndicator === 'after' && 'border-b-2 border-spotify'
@@ -397,6 +416,12 @@ const TrackRow = memo(function TrackRow({
       {!compact && (
         <span role="cell" className="min-w-0 truncate text-zinc-400">
           <AlbumLink track={track} />
+        </span>
+      )}
+
+      {!compact && showAddedAt && (
+        <span role="cell" className="hidden truncate text-[12px] text-zinc-500 tabular-nums lg:block">
+          {formatAddedDate(track.addedAt)}
         </span>
       )}
 

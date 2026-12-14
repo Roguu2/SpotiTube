@@ -47,8 +47,13 @@ export function PlaylistView({ playlistId }: { playlistId: string }) {
   const totalMs = useMemo(() => allTracks.reduce((sum, t) => sum + t.durationMs, 0), [allTracks])
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<TrackSort>(() => readPlaylistSort(playlistId))
+  const newestFirstByDefault = playlist?.sourcePlaylistId === 'liked' || playlist?.sourcePlaylistId === 'LM'
+  const showAddedAt = useMemo(() => allTracks.some((track) => track.addedAt !== undefined), [allTracks])
   // What you see is what plays: the filtered, sorted list drives play, shuffle and queueing.
-  const tracks = useMemo(() => filterAndSortTracks(allTracks, query, sort), [allTracks, query, sort])
+  const tracks = useMemo(
+    () => filterAndSortTracks(allTracks, query, sort, { newestFirstByDefault }),
+    [allTracks, query, sort, newestFirstByDefault]
+  )
   const currentId = usePlayerStore((s) => s.current?.id)
   const playingIndex = useMemo(() => (currentId ? tracks.findIndex((t) => t.id === currentId) : -1), [currentId, tracks])
   const playingHere = playingIndex >= 0
@@ -268,6 +273,7 @@ export function PlaylistView({ playlistId }: { playlistId: string }) {
             tracks={tracks}
             context={context}
             hybridPlaylistId={isHybrid ? playlistId : undefined}
+            showAddedAt={showAddedAt}
             onReorder={isHybrid && !query.trim() && sort === 'custom' ? (from, to) => void reorderHybridTrack(playlistId, from, to) : undefined}
           />
         ) : allTracks.length ? (
@@ -314,7 +320,7 @@ function SortMenu({ sort, onChange }: { sort: TrackSort; onChange: (sort: TrackS
         {t(TRACK_SORT_LABELS[sort])}
         <ChevronDown size={13} className={cx('text-zinc-500 transition-transform', open && 'rotate-180')} />
       </button>
-      <Menu anchor={anchor} open={open} onClose={() => setOpen(false)} className="w-48">
+      <Menu anchor={anchor} open={open} onClose={() => setOpen(false)} className="w-56">
         <MenuLabel>{t('Sort by')}</MenuLabel>
         {(Object.keys(TRACK_SORT_LABELS) as TrackSort[]).map((key) => (
           <MenuItem

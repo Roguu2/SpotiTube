@@ -81,11 +81,16 @@ export class HybridProvider implements IMusicProvider {
   }
 
   /** Appends the tracks, or inserts them at `at` (used to undo a removal in place). */
-  addTracks(sourcePlaylistId: string, tracks: UnifiedTrack[], at?: number): UnifiedPlaylist {
+  addTracks(sourcePlaylistId: string, tracks: UnifiedTrack[], at?: number, preserveAddedAt = false): UnifiedPlaylist {
     return this.mutate(sourcePlaylistId, (record) => {
       const existing = new Set(record.tracks.map((t) => t.id))
+      const now = Date.now()
+      // Keep original dates when importing, undoing a removal, or cloning a full playlist into an empty one.
+      const keepDate = preserveAddedAt || at !== undefined || (record.tracks.length === 0 && tracks.length > 1)
       // Hybrid playlists only reference real catalog tracks, never other hybrids.
-      const additions = tracks.filter((t) => t.providerId !== 'hybrid' && !existing.has(t.id))
+      const additions = tracks
+        .filter((t) => t.providerId !== 'hybrid' && !existing.has(t.id))
+        .map((t, i) => ({ ...t, addedAt: keepDate && t.addedAt !== undefined ? t.addedAt : now + i }))
       const index = Math.min(at ?? record.tracks.length, record.tracks.length)
       return { ...record, tracks: [...record.tracks.slice(0, index), ...additions, ...record.tracks.slice(index)] }
     })
@@ -130,6 +135,7 @@ export class HybridProvider implements IMusicProvider {
     const playlists = getHybridPlaylists()
     const targetId = this.likesPlaylistId()
     const record = playlists.find((p) => p.id === targetId)
+    const stamped: UnifiedTrack = { ...track, addedAt: Date.now() }
     if (!record) {
       if (!liked) return
       // createdAt 0 keeps it first in the list on every computer.
@@ -139,7 +145,7 @@ export class HybridProvider implements IMusicProvider {
         description: 'Songs you ♥ in SpotiTube',
         createdAt: 0,
         updatedAt: Date.now(),
-        tracks: [track]
+        tracks: [stamped]
       }
       saveHybridPlaylists([created, ...playlists])
       return
@@ -148,7 +154,7 @@ export class HybridProvider implements IMusicProvider {
     if (has === liked) return
     this.mutate(targetId, (r) => ({
       ...r,
-      tracks: liked ? [track, ...r.tracks] : r.tracks.filter((t) => t.id !== track.id)
+      tracks: liked ? [stamped, ...r.tracks] : r.tracks.filter((t) => t.id !== track.id)
     }))
   }
 

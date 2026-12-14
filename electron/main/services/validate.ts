@@ -60,7 +60,8 @@ export function isTrack(value: unknown): value is UnifiedTrack {
     isOptional(track.artworkUrl, 'string') &&
     isOptional(track.isrc, 'string') &&
     isOptional(track.explicit, 'boolean') &&
-    isOptional(track.streamVideoId, 'string')
+    isOptional(track.streamVideoId, 'string') &&
+    (track.addedAt === undefined || (typeof track.addedAt === 'number' && Number.isFinite(track.addedAt)))
   )
 }
 
@@ -86,6 +87,7 @@ export function cleanTrack(track: UnifiedTrack): UnifiedTrack {
   if (track.isrc !== undefined) clean.isrc = track.isrc
   if (track.explicit !== undefined) clean.explicit = track.explicit
   if (track.streamVideoId !== undefined) clean.streamVideoId = track.streamVideoId
+  if (track.addedAt !== undefined) clean.addedAt = track.addedAt
   return clean
 }
 

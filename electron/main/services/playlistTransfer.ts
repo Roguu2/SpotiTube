@@ -150,6 +150,7 @@ export function parseExportifyCsv(raw: string, fallbackName: string): ExportedPl
   const explicitCol = col('explicit')
   const isrcCol = col('isrc')
   const imageCol = col('album image url', 'artwork url', 'image url')
+  const addedAtCol = col('added at', 'added_at', 'date added', 'added')
 
   if (titleCol < 0) throw new Error(t('That CSV file is missing a “Track Name” column'))
 
@@ -172,6 +173,9 @@ export function parseExportifyCsv(raw: string, fallbackName: string): ExportedPl
     const artworkUrl = artwork.startsWith('https://') ? artwork : undefined
     const isrc = isrcCol >= 0 ? (r[isrcCol] ?? '').trim() || undefined : undefined
     const explicit = explicitCol >= 0 ? /^true|1|yes$/i.test((r[explicitCol] ?? '').trim()) : undefined
+    const rawAddedAt = addedAtCol >= 0 ? (r[addedAtCol] ?? '').trim() : ''
+    const parsedAddedAt = rawAddedAt ? Date.parse(rawAddedAt) : Number.NaN
+    const addedAt = Number.isFinite(parsedAddedAt) && parsedAddedAt > 0 ? parsedAddedAt : undefined
 
     tracks.push({
       id: makeTrackId('spotify', sourceTrackId),
@@ -184,7 +188,8 @@ export function parseExportifyCsv(raw: string, fallbackName: string): ExportedPl
       durationMs,
       ...(artworkUrl ? { artworkUrl } : {}),
       ...(isrc ? { isrc } : {}),
-      ...(explicit !== undefined ? { explicit } : {})
+      ...(explicit !== undefined ? { explicit } : {}),
+      ...(addedAt !== undefined ? { addedAt } : {})
     })
   }
 
@@ -249,11 +254,11 @@ export async function importHybridPlaylists(hybrid: HybridProvider): Promise<Imp
     const match = existingByName.get(item.name.toLowerCase())
     if (match) {
       const before = match.tracks.length
-      const updated = hybrid.addTracks(match.id, item.tracks)
+      const updated = hybrid.addTracks(match.id, item.tracks, undefined, true)
       trackCount += Math.max(0, updated.trackCount - before)
     } else {
       const created = hybrid.create(item.name, item.description)
-      if (item.tracks.length) hybrid.addTracks(created.sourcePlaylistId, item.tracks)
+      if (item.tracks.length) hybrid.addTracks(created.sourcePlaylistId, item.tracks, undefined, true)
       trackCount += item.tracks.length
     }
   }
