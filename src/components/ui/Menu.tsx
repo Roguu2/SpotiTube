@@ -62,7 +62,10 @@ export function Menu({ anchor, open, onClose, align = 'end', placement = 'below'
       onClose()
     }
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') onClose()
+      if (event.key === 'Escape') {
+        event.stopImmediatePropagation()
+        onClose()
+      }
     }
     // Arrows move between items, wrapping; Tab leaves the menu like it leaves any popup.
     const onPanelKey = (event: KeyboardEvent): void => {
@@ -86,12 +89,12 @@ export function Menu({ anchor, open, onClose, align = 'end', placement = 'below'
     const panel = panelRef.current
     panel?.addEventListener('keydown', onPanelKey)
     window.addEventListener('pointerdown', onPointer, true)
-    window.addEventListener('keydown', onKey)
+    window.addEventListener('keydown', onKey, true)
     window.addEventListener('blur', onClose)
     window.addEventListener('resize', onClose)
     return () => {
       window.removeEventListener('pointerdown', onPointer, true)
-      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('keydown', onKey, true)
       window.removeEventListener('blur', onClose)
       window.removeEventListener('resize', onClose)
       panel?.removeEventListener('keydown', onPanelKey)
