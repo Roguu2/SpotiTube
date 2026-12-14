@@ -179,8 +179,11 @@ async function bootstrap(): Promise<void> {
   })
   registry = new ProviderRegistry({ spotify, ytmusic, hybrid, demo }, matcher, resolver, proxy)
 
+  const presence = new DiscordPresence()
+  presence.setDisplay(getSettings().discordStatusDisplay)
+
   registerWindowIpc()
-  registerLibraryIpc({ registry, spotifyAuth, spotify, hybrid, youtube })
+  registerLibraryIpc({ registry, spotifyAuth, spotify, hybrid, youtube, presence })
   registerHistoryIpc()
   registerLyricsIpc()
   registerLikesIpc({ hybrid, spotify, youtube, serviceLikes: new ServiceLikes({ spotify, ytmusic, youtube, matcher }) })
@@ -196,9 +199,9 @@ async function bootstrap(): Promise<void> {
   registerYtSyncIpc(ytSync)
   ytSync.start()
 
-  const presence = new DiscordPresence()
   ipcMain.on(IpcChannels.presenceUpdate, (event, enabled: unknown, info: unknown) => {
     if (!isTrustedSender(event) || (info !== null && !isPresenceInfo(info))) return
+    presence.setDisplay(getSettings().discordStatusDisplay)
     presence.setEnabled(enabled === true)
     presence.update(
       enabled === true && info ? { ...info, duration: Number.isFinite(info.duration) ? info.duration : 0 } : null

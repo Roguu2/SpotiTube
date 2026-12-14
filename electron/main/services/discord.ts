@@ -1,6 +1,6 @@
 import { connect, type Socket } from 'node:net'
 import { join } from 'node:path'
-import type { PresenceInfo } from '@core/ipc'
+import type { DiscordStatusDisplay, PresenceInfo } from '@core/ipc'
 
 /**
  * Discord Rich Presence ("Listening to SpotiTube") over Discord's local IPC
@@ -45,30 +45,49 @@ const clip = (text: string, max: number): string => (text.length > max ? `${text
 /** Discord rejects strings shorter than two characters. */
 const field = (text: string, max: number): string => clip(text.padEnd(2, ' '), max)
 
-function activityFor(info: PresenceInfo): Record<string, unknown> {
+/** Discord StatusDisplayType enum: 0 = app name ("SpotiTube"), 1 = state (artist), 2 = details (song title). */
+const STATUS_DISPLAY: Record<DiscordStatusDisplay, number> = {
+  app: 0,
+  artist: 1,
+  track: 2
+}
+
+export function activityFor(info: PresenceInfo, display: DiscordStatusDisplay = 'track'): Record<string, unknown> {
   const now = Date.now()
+  const linkUrl = info.url?.startsWith('https://') && info.url.length <= 256 ? info.url : undefined
   const activity: Record<string, unknown> = {
     type: 2, // "Listening to"
+    status_display_type: STATUS_DISPLAY[display],
     details: field(info.title, 128),
-    state: field(`by ${info.artists}`, 128),
+    ...(linkUrl ? { details_url: linkUrl } : {}),
+    state: field(info.artists, 128),
     timestamps:
       info.duration > 0
         ? { start: Math.round(now - info.position * 1000), end: Math.round(now + (info.duration - info.position) * 1000) }
         : { start: Math.round(now - info.position * 1000) },
     instance: false
   }
+  const largeText =
+    info.source === 'radio'
+      ? field(info.album ? `LIVE · ${info.album}` : 'LIVE · Radio', 128)
+      : field(info.album ?? info.title, 128)
   // Discord shows web images directly; inline images (the sample playlists') can't be used, so those
   // get the logo uploaded to the Discord application's Art Assets under LOGO_ASSET instead.
   activity.assets =
     info.artworkUrl?.startsWith('https://') && info.artworkUrl.length <= 256
       ? {
           large_image: info.artworkUrl,
-          large_text: field(info.album ?? info.title, 128),
+          large_text: largeText,
+          ...(linkUrl ? { large_url: linkUrl } : {}),
           small_image: LOGO_ASSET,
           small_text: 'SpotiTube'
         }
-      : { large_image: LOGO_ASSET, large_text: 'SpotiTube' }
-  if (info.url) activity.buttons = [{ label: info.source === 'spotify' ? 'Open on Spotify' : 'Open on YouTube Music', url: info.url }]
+      : {
+          large_image: LOGO_ASSET,
+          large_text: info.source === 'radio' ? largeText : 'SpotiTube',
+          ...(linkUrl ? { large_url: linkUrl } : {})
+        }
+  if (linkUrl) activity.buttons = [{ label: info.source === 'spotify' ? 'Open on Spotify' : 'Open on YouTube Music', url: linkUrl }]
   return activity
 }
 
@@ -76,6 +95,7 @@ export class DiscordPresence {
   private socket: Socket | null = null
   private ready = false
   private enabled = false
+  private display: DiscordStatusDisplay = 'track'
   private buffer = Buffer.alloc(0)
   private reconnectTimer: NodeJS.Timeout | null = null
   private updateTimer: NodeJS.Timeout | null = null
@@ -86,6 +106,12 @@ export class DiscordPresence {
 
   get available(): boolean {
     return DISCORD_APPLICATION_ID !== ''
+  }
+
+  setDisplay(display: DiscordStatusDisplay): void {
+    if (display === this.display) return
+    this.display = display
+    if (this.wanted) this.schedule()
   }
 
   setEnabled(enabled: boolean): void {
@@ -116,7 +142,7 @@ export class DiscordPresence {
     this.socket.write(
       encode(Op.Frame, {
         cmd: 'SET_ACTIVITY',
-        args: { pid: process.pid, activity: this.wanted ? activityFor(this.wanted) : null },
+        args: { pid: process.pid, activity: this.wanted ? activityFor(this.wanted, this.display) : null },
         nonce: String(++this.nonce)
       })
     )

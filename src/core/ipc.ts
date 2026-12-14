@@ -180,6 +180,8 @@ export interface AppSettings {
   smoothFades: boolean
   /** Show what's playing as your Discord status. */
   discordPresence: boolean
+  /** What Discord shows next to the music note under your name in member lists. */
+  discordStatusDisplay: DiscordStatusDisplay
   /** A system notification when a new song starts while SpotiTube is in the background. */
   trackNotifications: boolean
   /** Keep SpotiTube playlists in the connected YouTube Music account, so every device has them. */
@@ -191,6 +193,8 @@ export interface AppSettings {
   /** The app's language; 'auto' follows the system. */
   language: 'auto' | 'en' | 'pl'
 }
+
+export type DiscordStatusDisplay = 'track' | 'artist' | 'app'
 
 export type SearchSources = 'both' | 'spotify' | 'ytmusic'
 

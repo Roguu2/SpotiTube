@@ -139,6 +139,9 @@ export const settings: Dictionary = {
     "Show what you're playing on Discord": 'Pokazuj na Discordzie, czego słuchasz',
     'Your Discord profile shows the song while it plays. Discord has to be running on this computer.':
       'Twój profil na Discordzie pokazuje utwór, gdy gra. Discord musi być uruchomiony na tym komputerze.',
+    'Under your name on Discord': 'Pod nickiem na Discordzie',
+    'What appears next to the music note in server member lists.': 'Co wyświetla się obok nutki na liście użytkowników.',
+    Song: 'Utwór',
     'Not available in this build yet.': 'W tej wersji jeszcze niedostępne.',
     'Show sample playlists': 'Pokazuj przykładowe playlisty',
     'Until an account is connected, show a few example Spotify and YouTube Music playlists to try things out.':

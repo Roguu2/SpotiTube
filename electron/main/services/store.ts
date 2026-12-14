@@ -47,6 +47,7 @@ const DEFAULT_SETTINGS: PersistedSettings = {
   autoplay: true,
   smoothFades: true,
   discordPresence: false,
+  discordStatusDisplay: 'track',
   trackNotifications: false,
   ytmusicSync: false,
   likesPlaylistId: '',
@@ -122,6 +123,9 @@ export function updateSettings(patch: AppSettingsPatch): AppSettings {
     if (typeof value === 'boolean') next[key] = value
   }
   if (typeof patch.likesPlaylistId === 'string') next.likesPlaylistId = patch.likesPlaylistId.trim().slice(0, 100)
+  if (patch.discordStatusDisplay === 'track' || patch.discordStatusDisplay === 'artist' || patch.discordStatusDisplay === 'app') {
+    next.discordStatusDisplay = patch.discordStatusDisplay
+  }
   if (patch.searchSources === 'both' || patch.searchSources === 'spotify' || patch.searchSources === 'ytmusic') {
     next.searchSources = patch.searchSources
   }

@@ -5,6 +5,7 @@ import type { SpotifyAuth } from '../providers/spotify/SpotifyAuth'
 import type { SpotifyProvider } from '../providers/spotify/SpotifyProvider'
 import type { HybridProvider } from '../providers/hybrid/HybridProvider'
 import type { YouTubeClient } from '../services/youtube'
+import type { DiscordPresence } from '../services/discord'
 import { getSettings, setProfileName, updateSettings } from '../services/store'
 import { exportHybridPlaylists, importHybridPlaylists } from '../services/playlistTransfer'
 import { requireValidStreamCandidate } from '../services/validate'
@@ -17,6 +18,7 @@ interface LibraryIpcDeps {
   spotify: SpotifyProvider
   hybrid: HybridProvider
   youtube: YouTubeClient
+  presence: DiscordPresence
 }
 
 export function notifyLibraryChanged(): void {
@@ -37,7 +39,7 @@ function hybridSourceId(playlistId: unknown): string {
   return sourcePlaylistId
 }
 
-export function registerLibraryIpc({ registry, spotifyAuth, spotify, hybrid, youtube }: LibraryIpcDeps): void {
+export function registerLibraryIpc({ registry, spotifyAuth, spotify, hybrid, youtube, presence }: LibraryIpcDeps): void {
   handle(IpcChannels.libraryGetPlaylists, () => registry.getLibrary())
   handle(IpcChannels.libraryGetPlaylistTracks, (playlistId: unknown) =>
     registry.getPlaylistTracks(requireString(playlistId, 'playlistId'))
@@ -159,6 +161,9 @@ export function registerLibraryIpc({ registry, spotifyAuth, spotify, hybrid, you
     } else if (before.likesPlaylistId !== after.likesPlaylistId) {
       // The hearts follow the newly picked playlist.
       notifyLibraryChanged()
+    }
+    if (before.discordStatusDisplay !== after.discordStatusDisplay) {
+      presence.setDisplay(after.discordStatusDisplay)
     }
     return after
   })

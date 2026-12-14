@@ -1,8 +1,16 @@
 import { useEffect, useState } from 'react'
 import type { LanguageChoice } from '@core/i18n'
+import type { DiscordStatusDisplay } from '@core/ipc'
 import { useSettingsStore } from '@/store/useSettingsStore'
+import { cx } from '@/lib/format'
 import { languageChoice, setLanguageChoice, t } from '@/i18n'
 import { Card, Row, SettingToggle } from './parts'
+
+const DISCORD_DISPLAY_CHOICES: { value: DiscordStatusDisplay; label: () => string }[] = [
+  { value: 'track', label: () => t('Song') },
+  { value: 'artist', label: () => t('Artist') },
+  { value: 'app', label: () => 'SpotiTube' }
+]
 
 /** Language names are written in their own language, so anyone can find theirs. */
 const LANGUAGES: { value: LanguageChoice; label: () => string }[] = [
@@ -94,6 +102,30 @@ export function AppTab() {
           disabled={!appInfo?.discordAvailable}
           onChange={(v) => void update({ discordPresence: v })}
         />
+        {settings.discordPresence && appInfo?.discordAvailable && (
+          <Row
+            label={t('Under your name on Discord')}
+            description={t('What appears next to the music note in server member lists.')}
+          >
+            <div role="radiogroup" aria-label={t('Under your name on Discord')} className="flex rounded-full bg-white/[0.06] p-0.5 text-[12.5px]">
+              {DISCORD_DISPLAY_CHOICES.map((choice) => (
+                <button
+                  key={choice.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={settings.discordStatusDisplay === choice.value}
+                  onClick={() => void update({ discordStatusDisplay: choice.value })}
+                  className={cx(
+                    'rounded-full px-3 py-1.5 font-medium whitespace-nowrap text-zinc-400 transition duration-150 hover:text-zinc-100',
+                    settings.discordStatusDisplay === choice.value && 'bg-white/15 text-white shadow-sm'
+                  )}
+                >
+                  {choice.label()}
+                </button>
+              ))}
+            </div>
+          </Row>
+        )}
       </Card>
       <Card title={t('Library')}>
         <SettingToggle
