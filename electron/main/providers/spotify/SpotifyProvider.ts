@@ -247,9 +247,10 @@ export class SpotifyProvider implements IMusicProvider {
     const url = `${API}/me/library?${new URLSearchParams({ uris: `spotify:track:${sourceTrackId}` })}`
     const send = async (token: string): Promise<Response> =>
       fetch(url, { method: saved ? 'PUT' : 'DELETE', headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15_000) })
-    let response = await send(await this.auth.getAccessToken())
+    const token = await this.auth.getAccessToken()
+    let response = await send(token)
     if (response.status === 401) {
-      await this.auth.refresh()
+      await this.auth.refresh(token)
       response = await send(await this.auth.getAccessToken())
     }
     if (response.status === 403) throw new Error(t('Reconnect Spotify in Settings to let SpotiTube save likes there'))
@@ -267,9 +268,10 @@ export class SpotifyProvider implements IMusicProvider {
         signal: AbortSignal.timeout(15_000)
       })
     const attempt = async (endpoint: 'items' | 'tracks'): Promise<Response> => {
-      let response = await send(endpoint, await this.auth.getAccessToken())
+      const token = await this.auth.getAccessToken()
+      let response = await send(endpoint, token)
       if (response.status === 401) {
-        await this.auth.refresh()
+        await this.auth.refresh(token)
         response = await send(endpoint, await this.auth.getAccessToken())
       }
       return response
@@ -306,7 +308,7 @@ export class SpotifyProvider implements IMusicProvider {
       return await fetchJson<T>(url, { headers: { Authorization: `Bearer ${token}` } })
     } catch (error) {
       if (allowRefresh && error instanceof HttpError && error.status === 401) {
-        await this.auth.refresh()
+        await this.auth.refresh(token)
         return this.api<T>(pathOrUrl, false)
       }
       throw error

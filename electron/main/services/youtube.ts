@@ -2,6 +2,7 @@ import vm from 'node:vm'
 import { join } from 'node:path'
 import { app } from 'electron'
 import type { Innertube, UniversalCache } from 'youtubei.js'
+import { timedFetch } from './http'
 import { getSecret, setSecret } from './store'
 import { t } from '../i18n'
 
@@ -80,6 +81,7 @@ export class YouTubeClient {
           cache: this.cacheOf(module),
           retrieve_player: true,
           generate_session_locally: true,
+          fetch: timedFetch(20_000),
           // The computer's country, so charts, search and Discover lean local (e.g. Polish hip-hop in Poland).
           location: app.getLocaleCountryCode() || undefined
         })
@@ -102,6 +104,7 @@ export class YouTubeClient {
       .then((module) =>
         module.Innertube.create({
           retrieve_player: false,
+          fetch: timedFetch(20_000),
           location: app.getLocaleCountryCode() || undefined
         })
       )
@@ -119,6 +122,18 @@ export class YouTubeClient {
       throw error
     })
     return this.authenticated
+  }
+
+  /** Drops the cached authenticated session so the next request builds a fresh one (keeps the cookie). */
+  resetAuthenticated(): void {
+    this.authenticated = null
+  }
+
+  /** Drops all cached InnerTube sessions (e.g. after system sleep/wake) while keeping credentials. */
+  resetSessions(): void {
+    this.anonymous = null
+    this.issued = null
+    this.authenticated = null
   }
 
   /** Validates a browser cookie header, persists it and returns the account name. */
@@ -140,7 +155,12 @@ export class YouTubeClient {
 
   private async createAuthenticated(cookie: string): Promise<Innertube> {
     const module = await loadYoutubei()
-    const session = await module.Innertube.create({ cookie, cache: this.cacheOf(module), retrieve_player: false })
+    const session = await module.Innertube.create({
+      cookie,
+      cache: this.cacheOf(module),
+      retrieve_player: false,
+      fetch: timedFetch(20_000)
+    })
     if (!session.session.logged_in) {
       throw new Error(t('YouTube did not accept the cookie — copy it again from a signed-in music.youtube.com tab'))
     }

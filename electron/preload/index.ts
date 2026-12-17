@@ -46,6 +46,7 @@ const electronAPI: ElectronAPI = {
   },
   library: {
     getPlaylists: () => invoke(IpcChannels.libraryGetPlaylists),
+    getCachedPlaylists: () => invoke(IpcChannels.libraryGetCachedPlaylists),
     getPlaylistTracks: (playlistId) => invoke(IpcChannels.libraryGetPlaylistTracks, playlistId),
     search: (query) => invoke(IpcChannels.librarySearch, query),
     openUrl: (url) => invoke(IpcChannels.libraryOpenUrl, url),

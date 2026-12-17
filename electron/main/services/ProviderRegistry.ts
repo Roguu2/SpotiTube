@@ -28,9 +28,16 @@ import type { HybridProvider } from '../providers/hybrid/HybridProvider'
 import type { TrackMatcher } from './trackMatcher'
 import type { StreamResolver } from './streamResolver'
 import type { StreamProxy } from './streamProxy'
-import { errorMessage } from './http'
+import { errorMessage, withTimeout } from './http'
 import { requireProviderId } from './validate'
-import { getProfileName, getSettings, getStreamOverride, setStreamOverride } from './store'
+import {
+  getCachedPlaylists,
+  getProfileName,
+  getSettings,
+  getStreamOverride,
+  setCachedPlaylists,
+  setStreamOverride
+} from './store'
 import { broadcastRadioTitle, resolveStreamUrl as resolveRadioStream } from './radio'
 import { t } from '../i18n'
 
@@ -38,6 +45,8 @@ import { t } from '../i18n'
 const MAX_CANDIDATES = 6
 /** Uploads tried for a direct stream before giving up on it. */
 const MAX_STREAM_ATTEMPTS = 3
+/** Upper bound per remote provider so a dead socket never stalls the whole library. */
+const PROVIDER_LOAD_TIMEOUT_MS = 20_000
 
 interface Providers {
   spotify: SpotifyProvider
@@ -69,6 +78,39 @@ export class ProviderRegistry {
     return this.providers[known]
   }
 
+  /** Fast local snapshot: own playlists plus the last cached lists for connected accounts. */
+  async getCachedLibrary(): Promise<LibrarySnapshot> {
+    const { showDemoContent } = getSettings()
+    const cached = async (
+      providerId: 'spotify' | 'ytmusic',
+      provider: SpotifyProvider | YouTubeMusicProvider
+    ): Promise<{ playlists: UnifiedPlaylist[]; status: ProviderStatus }> => {
+      if (!provider.isAuthenticated()) {
+        const playlists = showDemoContent ? await this.providers.demo.getPlaylists(providerId) : []
+        return { playlists, status: { providerId, authenticated: false, showingDemo: showDemoContent } }
+      }
+      return {
+        playlists: getCachedPlaylists(providerId),
+        status: { providerId, authenticated: true, showingDemo: false }
+      }
+    }
+
+    const [hybrid, spotify, ytmusic] = await Promise.all([
+      this.providers.hybrid.getPlaylists(),
+      cached('spotify', this.providers.spotify),
+      cached('ytmusic', this.providers.ytmusic)
+    ])
+
+    return {
+      playlists: [...hybrid, ...spotify.playlists, ...ytmusic.playlists.filter((p) => !this.hiddenPlaylists().has(p.sourcePlaylistId))],
+      providers: [
+        { providerId: 'hybrid', authenticated: true, showingDemo: false },
+        spotify.status,
+        ytmusic.status
+      ]
+    }
+  }
+
   async getLibrary(): Promise<LibrarySnapshot> {
     const { showDemoContent } = getSettings()
     const load = async (
@@ -79,15 +121,34 @@ export class ProviderRegistry {
         const playlists = showDemoContent ? await this.providers.demo.getPlaylists(providerId) : []
         return { playlists, status: { providerId, authenticated: false, showingDemo: showDemoContent } }
       }
+      const serviceName = providerId === 'spotify' ? 'Spotify' : 'YouTube Music'
       try {
+        const playlists = await withTimeout(
+          provider.getPlaylists(),
+          PROVIDER_LOAD_TIMEOUT_MS,
+          t('{service} did not respond in time', { service: serviceName })
+        )
+        setCachedPlaylists(providerId, playlists)
         return {
-          playlists: await provider.getPlaylists(),
+          playlists,
           status: { providerId, authenticated: true, showingDemo: false }
         }
       } catch (error) {
+        const stillConnected = provider.isAuthenticated()
+        // Keep the last known playlists when a refresh fails transiently instead of wiping the sidebar.
+        const fallback = stillConnected
+          ? getCachedPlaylists(providerId)
+          : showDemoContent
+            ? await this.providers.demo.getPlaylists(providerId)
+            : []
         return {
-          playlists: [],
-          status: { providerId, authenticated: true, showingDemo: false, error: errorMessage(error) }
+          playlists: fallback,
+          status: {
+            providerId,
+            authenticated: stillConnected,
+            showingDemo: !stillConnected && showDemoContent,
+            error: errorMessage(error)
+          }
         }
       }
     }

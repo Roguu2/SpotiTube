@@ -6,7 +6,7 @@ import type { SpotifyProvider } from '../providers/spotify/SpotifyProvider'
 import type { HybridProvider } from '../providers/hybrid/HybridProvider'
 import type { YouTubeClient } from '../services/youtube'
 import type { DiscordPresence } from '../services/discord'
-import { getSettings, setProfileName, updateSettings } from '../services/store'
+import { clearCachedPlaylists, getSettings, setProfileName, updateSettings } from '../services/store'
 import { exportHybridPlaylists, importHybridPlaylists } from '../services/playlistTransfer'
 import { requireValidStreamCandidate } from '../services/validate'
 import { broadcast, handle, requireString, requireTrack } from './handle'
@@ -41,6 +41,7 @@ function hybridSourceId(playlistId: unknown): string {
 
 export function registerLibraryIpc({ registry, spotifyAuth, spotify, hybrid, youtube, presence }: LibraryIpcDeps): void {
   handle(IpcChannels.libraryGetPlaylists, () => registry.getLibrary())
+  handle(IpcChannels.libraryGetCachedPlaylists, () => registry.getCachedLibrary())
   handle(IpcChannels.libraryGetPlaylistTracks, (playlistId: unknown) =>
     registry.getPlaylistTracks(requireString(playlistId, 'playlistId'))
   )
@@ -144,6 +145,7 @@ export function registerLibraryIpc({ registry, spotifyAuth, spotify, hybrid, you
   })
   handle(IpcChannels.authDisconnectYouTubeMusic, () => {
     youtube.disconnect()
+    clearCachedPlaylists('ytmusic')
     setProfileName('ytmusic', undefined)
     notifyLibraryChanged()
     return registry.getAuthStatus()
@@ -156,6 +158,7 @@ export function registerLibraryIpc({ registry, spotifyAuth, spotify, hybrid, you
     const after = updateSettings(patch as AppSettingsPatch)
     // Tokens are bound to the client id; demo visibility changes the playlist list.
     if (before.spotifyClientId !== after.spotifyClientId || before.showDemoContent !== after.showDemoContent) {
+      if (before.spotifyClientId !== after.spotifyClientId) clearCachedPlaylists('spotify')
       spotify.resetSession()
       notifyLibraryChanged()
     } else if (before.likesPlaylistId !== after.likesPlaylistId) {

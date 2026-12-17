@@ -1,10 +1,9 @@
-import { app, BrowserWindow, dialog, ipcMain, session } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, powerMonitor, session } from 'electron'
 import { electronApp, optimizer } from '@electron-toolkit/utils'
-import { Agent, setGlobalDispatcher } from 'undici'
 import { IpcChannels, type PresenceInfo, type TrackNotice } from '@core/ipc'
 import { createMainWindow } from './window'
 import { registerWindowIpc } from './ipc/window'
-import { registerLibraryIpc } from './ipc/library'
+import { notifyLibraryChanged, registerLibraryIpc } from './ipc/library'
 import { registerUpdateIpc } from './ipc/updates'
 import { registerHistoryIpc } from './ipc/history'
 import { registerLyricsIpc } from './ipc/lyrics'
@@ -17,7 +16,7 @@ import { closeCozyScreen } from './services/cozyScreen'
 import { registerRadioIpc } from './ipc/radio'
 import { registerStatsIpc } from './ipc/stats'
 import { flushStats } from './services/yearStats'
-import { errorMessage } from './services/http'
+import { errorMessage, resetHttpDispatcher } from './services/http'
 import { isSourceId } from './services/validate'
 import { registerMediaScheme, serveMedia } from './services/companionImage'
 import { YtMusicSync } from './services/ytmusicSync'
@@ -48,14 +47,7 @@ import { t } from './i18n'
 
 const APP_ID = 'com.spotitube.app'
 
-/**
- * YouTube now answers with more than 16 KB of response headers, Node's default
- * limit, so every request to it failed with UND_ERR_HEADERS_OVERFLOW: nothing
- * could be matched and every song fell back to the synthesized preview.
- * `fetch` (YouTube, Spotify, lyrics…) goes through this dispatcher.
- */
-const MAX_RESPONSE_HEADER_BYTES = 256 * 1024
-setGlobalDispatcher(new Agent({ maxHeaderSize: MAX_RESPONSE_HEADER_BYTES }))
+resetHttpDispatcher()
 
 // Before the app is ready: the page loads your companion picture from this scheme.
 registerMediaScheme()
@@ -229,7 +221,23 @@ async function bootstrap(): Promise<void> {
     }
   })
 
+  let resumeTimer: NodeJS.Timeout | null = null
+  const onResume = (): void => {
+    // Sleep leaves half-open TCP sockets and stale InnerTube sessions behind; reset both
+    // and refresh the library once the OS network stack finishes reconnecting.
+    resetHttpDispatcher()
+    youtube.resetSessions()
+    if (resumeTimer) clearTimeout(resumeTimer)
+    resumeTimer = setTimeout(() => {
+      resumeTimer = null
+      notifyLibraryChanged()
+    }, 2_000)
+  }
+  powerMonitor.on('resume', onResume)
+
   app.on('will-quit', () => {
+    powerMonitor.off('resume', onResume)
+    if (resumeTimer) clearTimeout(resumeTimer)
     flushStats()
     unregisterMediaKeys()
     presence.destroy()

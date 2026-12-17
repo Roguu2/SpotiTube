@@ -2,7 +2,7 @@ import { createServer, type Server } from 'node:http'
 import { createHash, randomBytes } from 'node:crypto'
 import { shell } from 'electron'
 import { fetchJson, HttpError } from '../../services/http'
-import { SPOTIFY_REDIRECT_PORT, SPOTIFY_REDIRECT_URI, getSecret, setSecret } from '../../services/store'
+import { SPOTIFY_REDIRECT_PORT, SPOTIFY_REDIRECT_URI, clearCachedPlaylists, getSecret, setSecret } from '../../services/store'
 import { t } from '../../i18n'
 
 const AUTHORIZE_URL = 'https://accounts.spotify.com/authorize'
@@ -67,6 +67,7 @@ export class SpotifyAuth {
   logout(): void {
     this.tokens = null
     setSecret('spotifyTokens', null)
+    clearCachedPlaylists('spotify')
   }
 
   async getAccessToken(): Promise<string> {
@@ -75,9 +76,13 @@ export class SpotifyAuth {
     return (await this.refresh()).accessToken
   }
 
-  /** Forces a token refresh, e.g. after the API rejected the current token. */
-  async refresh(): Promise<StoredTokens> {
+  /** Forces a token refresh, e.g. after the API rejected `failedToken`. */
+  async refresh(failedToken?: string): Promise<StoredTokens> {
     if (!this.tokens) throw new Error(t('Spotify is not connected'))
+    // Another concurrent request may already have refreshed past the rejected token.
+    if (failedToken && this.tokens.accessToken !== failedToken && Date.now() < this.tokens.expiresAt - EXPIRY_SKEW_MS) {
+      return this.tokens
+    }
     this.refreshing ??= this.requestRefresh(this.tokens).finally(() => {
       this.refreshing = null
     })

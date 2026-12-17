@@ -41,8 +41,15 @@ export class YouTubeMusicProvider implements IMusicProvider {
   }
 
   async getPlaylists(): Promise<UnifiedPlaylist[]> {
-    const yt = await this.youtube.getAuthenticated()
-    const library = await yt.music.getLibrary()
+    let library
+    try {
+      const yt = await this.youtube.getAuthenticated()
+      library = await yt.music.getLibrary()
+    } catch (error) {
+      // Drop the cached InnerTube session so a stale post-sleep session recovers on the next try.
+      this.youtube.resetAuthenticated()
+      throw error
+    }
 
     const items: YTNodes.MusicTwoRowItem[] = []
     const collect = (nodes: Helpers.ObservedArray<Helpers.YTNode> | undefined): void => {
@@ -55,10 +62,14 @@ export class YouTubeMusicProvider implements IMusicProvider {
     }
     collect(library.contents)
 
-    let continuation = library.has_continuation ? await library.getContinuation() : null
-    for (let i = 0; continuation && i < MAX_LIBRARY_PAGES; i++) {
-      collect(continuation.contents.contents ?? undefined)
-      continuation = continuation.has_continuation ? await continuation.getContinuation() : null
+    try {
+      let continuation = library.has_continuation ? await library.getContinuation() : null
+      for (let i = 0; continuation && i < MAX_LIBRARY_PAGES; i++) {
+        collect(continuation.contents.contents ?? undefined)
+        continuation = continuation.has_continuation ? await continuation.getContinuation() : null
+      }
+    } catch {
+      // Keep the playlists already fetched from earlier pages instead of dropping the whole library.
     }
 
     const playlists = new Map<string, UnifiedPlaylist>()

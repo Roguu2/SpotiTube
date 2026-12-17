@@ -11,6 +11,7 @@ vi.mock('electron-store', () => ({
   }
 }))
 vi.mock('../electron/main/ipc/handle', () => ({ broadcast: () => undefined }))
+vi.mock('../electron/main/services/youtube', () => ({ bestThumbnail: () => undefined, ytNodes: () => ({}) }))
 vi.mock('../electron/main/services/store', () => ({
   getHybridPlaylists: () => [],
   getSettings: () => ({ ytmusicSync: false }),

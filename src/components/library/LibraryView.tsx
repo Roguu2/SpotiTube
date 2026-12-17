@@ -1,4 +1,4 @@
-import { LayoutGrid, Link2, LoaderCircle, Plus, Columns2 } from 'lucide-react'
+import { LayoutGrid, Link2, Plus, Columns2, RefreshCw } from 'lucide-react'
 import type { SourceId, UnifiedPlaylist } from '@core/types'
 import { PlaylistCard } from './PlaylistCard'
 import { DemoBanner } from './DemoBanner'
@@ -21,6 +21,7 @@ const NARROW_GRID = 'grid grid-cols-[repeat(auto-fill,minmax(128px,1fr))] gap-3'
 
 export function LibraryView() {
   const playlists = useLibraryStore((s) => s.playlists)
+  const providers = useLibraryStore((s) => s.providers)
   const filter = useLibraryStore((s) => s.filter)
   const setFilter = useLibraryStore((s) => s.setFilter)
   const loading = useLibraryStore((s) => s.loading)
@@ -29,6 +30,7 @@ export function LibraryView() {
   const loadLibrary = useLibraryStore((s) => s.loadLibrary)
   const openSettings = useSettingsStore((s) => s.setSettingsOpen)
   const openImportLink = useSettingsStore((s) => s.setImportLinkOpen)
+  const providerErrors = providers.filter((p) => p.error)
 
   const by = (source: SourceId): UnifiedPlaylist[] => playlists.filter((p) => p.source === source)
   const counts: Record<LibraryFilter, number> = {
@@ -45,8 +47,17 @@ export function LibraryView() {
           <h1 className="text-3xl font-extrabold tracking-tight">{t('Your Library')}</h1>
           <p className="mt-1 text-[14px] text-zinc-400">{t('Spotify and YouTube Music, side by side.')}</p>
         </div>
-        <div className="flex items-center gap-3">
-          {loading && <LoaderCircle className="animate-spin text-zinc-500" size={18} aria-label={t('Loading library')} />}
+        <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={loading}
+            aria-label={t('Refresh playlists')}
+            onClick={() => void loadLibrary()}
+          >
+            <RefreshCw size={14} className={cx(loading && 'animate-spin')} />
+            {t('Refresh playlists')}
+          </Button>
           <Button size="sm" variant="secondary" onClick={() => openImportLink(true)}>
             <Link2 size={14} /> {t('Import from link')}
           </Button>
@@ -82,11 +93,32 @@ export function LibraryView() {
       <DemoBanner />
 
       {error && (
-        <div className="mt-6 flex items-center justify-between rounded-xl bg-red-500/10 px-4 py-3 text-sm text-red-300 ring-1 ring-red-500/25">
+        <div className="mt-6 flex items-center justify-between gap-4 rounded-xl bg-red-500/10 px-4 py-3 text-sm text-red-300 ring-1 ring-red-500/25">
           <span>{t('Could not load your library: {error}', { error })}</span>
           <Button size="sm" variant="danger" onClick={() => void loadLibrary()}>
             {t('Retry')}
           </Button>
+        </div>
+      )}
+
+      {!error && providerErrors.length > 0 && (
+        <div className="mt-5 space-y-2">
+          {providerErrors.map((status) => (
+            <div
+              key={status.providerId}
+              className="flex items-center justify-between gap-4 rounded-xl bg-amber-500/10 px-4 py-2.5 text-[13px] text-amber-200 ring-1 ring-amber-500/25"
+            >
+              <span>
+                {t('Could not refresh {service}: {error}', {
+                  service: status.providerId === 'spotify' ? 'Spotify' : 'YouTube Music',
+                  error: status.error ?? ''
+                })}
+              </span>
+              <Button size="sm" variant="secondary" disabled={loading} onClick={() => void loadLibrary()}>
+                {t('Retry')}
+              </Button>
+            </div>
+          ))}
         </div>
       )}
 

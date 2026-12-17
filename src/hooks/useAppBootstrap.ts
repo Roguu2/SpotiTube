@@ -21,16 +21,32 @@ export function useAppBootstrap(): void {
   useEffect(() => {
     void useSettingsStore.getState().load()
     const offUpdates = useUpdateStore.getState().init()
-    void useLibraryStore.getState().loadLibrary()
+    void useLibraryStore.getState().loadCachedLibrary()
+    void useLibraryStore.getState().loadLibrary({ silent: true })
     useAudioEngineStore
       .getState()
       .init()
       .catch((error: unknown) => toast.error(t('Audio engine failed to start: {error}', { error: errorText(error) })))
 
     const offLibrary = window.electronAPI.library.onChanged(() => {
-      void useLibraryStore.getState().loadLibrary()
+      void useLibraryStore.getState().loadLibrary({ silent: true })
       void useSettingsStore.getState().refreshAuth()
     })
+
+    const recoverLibraryIfNeeded = (): void => {
+      const lib = useLibraryStore.getState()
+      if (lib.loading) return
+      const hasProviderError = lib.providers.some((p) => Boolean(p.error))
+      if (lib.error || hasProviderError || !lib.loaded || lib.playlists.length === 0) {
+        void lib.loadLibrary({ silent: true })
+      }
+    }
+    const onOnline = (): void => recoverLibraryIfNeeded()
+    const onVisibilityChange = (): void => {
+      if (!document.hidden) recoverLibraryIfNeeded()
+    }
+    window.addEventListener('online', onOnline)
+    document.addEventListener('visibilitychange', onVisibilityChange)
 
     const player = usePlayerStore.getState
     const offMedia = window.electronAPI.media.onCommand((command) => {
@@ -102,6 +118,8 @@ export function useAppBootstrap(): void {
     })
 
     return () => {
+      window.removeEventListener('online', onOnline)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
       offLibrary()
       offMedia()
       offTransport()

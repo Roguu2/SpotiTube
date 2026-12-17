@@ -26,6 +26,7 @@ export const main: Dictionary = {
     'Playlist name cannot be empty': 'Nazwa playlisty nie może być pusta',
     'Playlist not found': 'Nie znaleziono playlisty',
     'Only your own SpotiTube playlists can be edited here': 'Tutaj można edytować tylko własne playlisty SpotiTube',
+    '{service} did not respond in time': '{service} nie odpowiedział na czas',
     'your sign-in has expired — reconnect it in Settings': 'logowanie wygasło — połącz konto ponownie w Ustawieniach',
     'it refused (HTTP {status})': 'odmowa (HTTP {status})',
     "couldn't find this song on YouTube": 'nie znaleziono tego utworu na YouTube',

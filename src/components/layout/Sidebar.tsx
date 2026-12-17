@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react'
-import { Compass, GripVertical, History, Keyboard, Library, Link2, Plus, RadioTower, Search, Settings, Sparkles } from 'lucide-react'
+import { Compass, GripVertical, History, Keyboard, Library, Link2, Plus, RadioTower, RefreshCw, Search, Settings, Sparkles } from 'lucide-react'
 import type { UnifiedPlaylist, UnifiedTrack } from '@core/types'
 import { Artwork } from '@/components/ui/Artwork'
 import { UpdateBanner } from './UpdateBanner'
@@ -24,6 +24,8 @@ const FILTERS: { id: Exclude<LibraryFilter, 'split'>; label: string }[] = [
 
 export function Sidebar() {
   const playlists = useLibraryStore((s) => s.playlists)
+  const loading = useLibraryStore((s) => s.loading)
+  const loadLibrary = useLibraryStore((s) => s.loadLibrary)
   const view = useLibraryStore((s) => s.view)
   const navigate = useLibraryStore((s) => s.navigate)
   const createHybrid = useLibraryStore((s) => s.createHybrid)
@@ -77,6 +79,16 @@ export function Sidebar() {
       <div className="flex items-center justify-between px-5 pt-2 pb-2">
         <span className="text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">{t('Playlists')}</span>
         <div className="flex items-center gap-0.5">
+          <button
+            type="button"
+            disabled={loading}
+            aria-label={t('Refresh playlists')}
+            title={t('Refresh playlists')}
+            onClick={() => void loadLibrary()}
+            className="flex size-7 items-center justify-center rounded-full text-zinc-500 transition hover:bg-white/10 hover:text-zinc-200 active:scale-95 disabled:opacity-50"
+          >
+            <RefreshCw size={13} className={cx(loading && 'animate-spin')} />
+          </button>
           <button
             type="button"
             aria-label={t('Import from link')}

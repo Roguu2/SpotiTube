@@ -112,6 +112,8 @@ export const library: Dictionary = {
     'Loading library': 'Wczytywanie biblioteki',
     'Library filter': 'Filtr biblioteki',
     'Could not load your library: {error}': 'Nie udało się wczytać biblioteki: {error}',
+    'Could not refresh {service}: {error}': 'Nie udało się odświeżyć {service}: {error}',
+    'Refresh playlists': 'Odśwież playlisty',
     'Retry': 'Ponów',
     'No {service} playlists here yet.': 'Nie ma tu jeszcze playlist z {service}.',
     'Accounts in Settings': 'Konta w Ustawieniach',

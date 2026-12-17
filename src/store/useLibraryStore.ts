@@ -46,7 +46,8 @@ interface LibraryState {
   search: SearchState
   recentSearches: string[]
 
-  loadLibrary(): Promise<void>
+  loadCachedLibrary(): Promise<void>
+  loadLibrary(options?: { silent?: boolean; retry?: boolean }): Promise<void>
   setFilter(filter: LibraryFilter): void
   navigate(view: View): void
   back(): void
@@ -80,11 +81,23 @@ function localizeBuiltIn(playlist: UnifiedPlaylist): UnifiedPlaylist {
 
 const SEARCH_DEBOUNCE_MS = 350
 const MAX_HISTORY = 30
+/** Automatic retries when a provider fails (e.g. PC just booted or woke up before Wi-Fi reconnected). */
+const RETRY_DELAYS_MS = [3_000, 8_000, 15_000]
 const RECENT_SEARCHES_KEY = 'spotitube.recentSearches'
 const MAX_RECENT_SEARCHES = 10
 const PLAYLIST_ORDER_KEY = 'spotitube.playlistOrder'
 let searchTimer: number | null = null
 let searchToken = 0
+let libraryToken = 0
+let retryTimer: number | null = null
+let retryAttempt = 0
+
+function clearRetryTimer(): void {
+  if (retryTimer !== null) {
+    window.clearTimeout(retryTimer)
+    retryTimer = null
+  }
+}
 
 function readPlaylistOrder(): string[] {
   const saved = readStoredJson(PLAYLIST_ORDER_KEY)
@@ -189,14 +202,47 @@ export const useLibraryStore = create<LibraryState>((set, get) => {
     search: { query: '', loading: false, results: null },
     recentSearches: readRecentSearches(),
 
-    async loadLibrary() {
+    async loadCachedLibrary() {
+      try {
+        const snapshot = await window.electronAPI.library.getCachedPlaylists()
+        // Never overwrite a live load that already completed.
+        if (get().loaded || snapshot.playlists.length === 0) return
+        set({
+          playlists: applyPlaylistOrder(snapshot.playlists.map(localizeBuiltIn), readPlaylistOrder()),
+          providers: snapshot.providers
+        })
+      } catch {
+        // Cache is best-effort; the live load right behind it is authoritative.
+      }
+    },
+
+    async loadLibrary(options) {
+      const silent = options?.silent ?? false
+      if (!options?.retry) retryAttempt = 0
+      clearRetryTimer()
+      const token = ++libraryToken
       set({ loading: true, error: null })
       try {
         const snapshot = await window.electronAPI.library.getPlaylists()
-        const ids = new Set(snapshot.playlists.map((p) => p.id))
+        if (token !== libraryToken) return
+
+        // If an authenticated provider failed and returned nothing, keep any playlists we already had in memory.
+        const previous = get().playlists
+        const failedIds = new Set(
+          snapshot.providers.filter((p) => p.authenticated && p.error).map((p) => p.providerId)
+        )
+        const incoming = snapshot.playlists.map(localizeBuiltIn)
+        const merged = [...incoming]
+        for (const providerId of failedIds) {
+          if (!incoming.some((p) => p.providerId === providerId)) {
+            merged.push(...previous.filter((p) => p.providerId === providerId))
+          }
+        }
+
+        const ids = new Set(merged.map((p) => p.id))
         // Drop cached tracks of playlists that disappeared (e.g. demo → real account), and of
         // playlists whose length changed behind our back (sync, likes).
-        const counts = new Map(snapshot.playlists.map((p) => [p.id, p.trackCount]))
+        const counts = new Map(merged.map((p) => [p.id, p.trackCount]))
         const view = get().view
         const viewing = view.kind === 'playlist' ? view.playlistId : null
         const stale: string[] = []
@@ -212,7 +258,7 @@ export const useLibraryStore = create<LibraryState>((set, get) => {
           })
         )
         set({
-          playlists: applyPlaylistOrder(snapshot.playlists.map(localizeBuiltIn), readPlaylistOrder()),
+          playlists: applyPlaylistOrder(merged, readPlaylistOrder()),
           providers: snapshot.providers,
           tracks,
           loading: false,
@@ -223,11 +269,36 @@ export const useLibraryStore = create<LibraryState>((set, get) => {
               : view
         })
         if (viewing && stale.includes(viewing)) void get().loadTracks(viewing, true)
-        for (const status of snapshot.providers) {
-          if (status.error) toast.error(`${status.providerId === 'spotify' ? 'Spotify' : 'YouTube Music'}: ${status.error}`)
+
+        const errors = snapshot.providers.filter((status) => status.error)
+        if (errors.length === 0) {
+          retryAttempt = 0
+        } else {
+          const canRetry = retryAttempt < RETRY_DELAYS_MS.length
+          if (canRetry) {
+            const delay = RETRY_DELAYS_MS[retryAttempt++]
+            retryTimer = window.setTimeout(() => {
+              retryTimer = null
+              void get().loadLibrary({ silent: true, retry: true })
+            }, delay)
+          }
+          // Avoid noisy toasts during boot/wake auto-retries; surface immediately on manual refresh or after retries run out.
+          if (!silent || !canRetry) {
+            for (const status of errors) {
+              toast.error(`${status.providerId === 'spotify' ? 'Spotify' : 'YouTube Music'}: ${status.error}`)
+            }
+          }
         }
       } catch (error) {
+        if (token !== libraryToken) return
         set({ loading: false, loaded: true, error: errorText(error) })
+        if (retryAttempt < RETRY_DELAYS_MS.length) {
+          const delay = RETRY_DELAYS_MS[retryAttempt++]
+          retryTimer = window.setTimeout(() => {
+            retryTimer = null
+            void get().loadLibrary({ silent: true, retry: true })
+          }, delay)
+        }
       }
     },
 

@@ -19,6 +19,7 @@ export const IpcChannels = {
   windowMiniChanged: 'window:mini-changed',
 
   libraryGetPlaylists: 'library:get-playlists',
+  libraryGetCachedPlaylists: 'library:get-cached-playlists',
   libraryGetPlaylistTracks: 'library:get-playlist-tracks',
   librarySearch: 'library:search',
   libraryOpenUrl: 'library:open-url',
@@ -582,6 +583,7 @@ export interface ElectronAPI {
   }
   library: {
     getPlaylists(): Promise<LibrarySnapshot>
+    getCachedPlaylists(): Promise<LibrarySnapshot>
     getPlaylistTracks(playlistId: string): Promise<UnifiedTrack[]>
     search(query: string): Promise<SearchResults>
     /** Resolves a pasted Spotify or YouTube / YouTube Music link into a playable track, playlist or album. */

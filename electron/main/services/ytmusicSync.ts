@@ -4,7 +4,7 @@ import { IpcChannels, type YtSyncStatus } from '@core/ipc'
 import type { UnifiedPlaylist, UnifiedTrack } from '@core/types'
 import type { YouTubeClient } from './youtube'
 import type { TrackMatcher } from './trackMatcher'
-import { errorMessage } from './http'
+import { errorMessage, isTransientNetworkError } from './http'
 import {
   getHybridPlaylists,
   getSettings,
@@ -378,7 +378,9 @@ export class YtMusicSync {
     let playlist
     try {
       playlist = await yt.music.getPlaylist(playlistId)
-    } catch {
+    } catch (error) {
+      // Never mistake a transient network/timeout error for a deleted playlist.
+      if (isTransientNetworkError(error)) throw error
       return null
     }
     let header: string

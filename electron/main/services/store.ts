@@ -3,7 +3,7 @@ import { rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { app, safeStorage } from 'electron'
 import type { AppSettings, AppSettingsPatch } from '@core/ipc'
-import type { StreamCandidate, UnifiedTrack } from '@core/types'
+import type { StreamCandidate, UnifiedPlaylist, UnifiedTrack } from '@core/types'
 import { ytDlpPathProblem } from './ytdlp'
 
 export const SPOTIFY_REDIRECT_PORT = 43821
@@ -31,6 +31,7 @@ interface PersistedState {
   secrets: Partial<Record<SecretKey, SecretEnvelope>>
   profiles: { spotify?: string; ytmusic?: string }
   hybridPlaylists: HybridPlaylistRecord[]
+  cachedPlaylists: Partial<Record<'spotify' | 'ytmusic', UnifiedPlaylist[]>>
   streamOverrides: Record<string, StreamCandidate>
 }
 
@@ -80,6 +81,7 @@ const store = new Store<PersistedState>({
     secrets: {},
     profiles: {},
     hybridPlaylists: [],
+    cachedPlaylists: {},
     streamOverrides: {}
   }
 })
@@ -186,6 +188,23 @@ export function saveHybridPlaylists(playlists: HybridPlaylistRecord[]): void {
 export function onHybridPlaylistsChanged(listener: () => void): () => void {
   hybridListeners.add(listener)
   return () => hybridListeners.delete(listener)
+}
+
+export function getCachedPlaylists(provider: 'spotify' | 'ytmusic'): UnifiedPlaylist[] {
+  const cached = store.get('cachedPlaylists')
+  return cached?.[provider] ?? []
+}
+
+export function setCachedPlaylists(provider: 'spotify' | 'ytmusic', playlists: UnifiedPlaylist[]): void {
+  const cached = { ...store.get('cachedPlaylists'), [provider]: playlists }
+  store.set('cachedPlaylists', cached)
+}
+
+export function clearCachedPlaylists(provider: 'spotify' | 'ytmusic'): void {
+  const cached = { ...store.get('cachedPlaylists') }
+  if (!(provider in cached)) return
+  delete cached[provider]
+  store.set('cachedPlaylists', cached)
 }
 
 export function getStreamOverride(trackId: string): StreamCandidate | undefined {
