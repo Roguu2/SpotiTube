@@ -288,6 +288,10 @@ export class StreamProxy {
     this.server = null
   }
 
+  getPort(): number {
+    return this.port
+  }
+
   /** Registers (or replaces) the stream for `key` and returns its local URL. */
   register(key: string, resolve: UpstreamResolver, initialUpstream?: string): string {
     if (!this.server) throw new Error('Stream proxy is not running')

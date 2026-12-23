@@ -30,6 +30,7 @@ import { YouTubeClient } from './services/youtube'
 import { StreamResolver } from './services/streamResolver'
 import { TrackMatcher } from './services/trackMatcher'
 import { StreamProxy } from './services/streamProxy'
+import { TvBridge } from './services/tvBridge'
 import { ProviderRegistry } from './services/ProviderRegistry'
 import {
   AppTray,
@@ -171,6 +172,9 @@ async function bootstrap(): Promise<void> {
   })
   registry = new ProviderRegistry({ spotify, ytmusic, hybrid, demo }, matcher, resolver, proxy)
 
+  const tvBridge = new TvBridge({ registry, proxy })
+  await tvBridge.start().catch(() => undefined)
+
   const presence = new DiscordPresence()
   presence.setDisplay(getSettings().discordStatusDisplay)
 
@@ -243,6 +247,7 @@ async function bootstrap(): Promise<void> {
     presence.destroy()
     ytSync.stop()
     updates.stop()
+    tvBridge.stop()
     proxy.stop()
     tray?.destroy()
     taskbar?.destroy()
